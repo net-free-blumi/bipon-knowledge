@@ -1,7 +1,7 @@
 /** אתחול Firebase. ההגדרות מגיעות ממשתני סביבה (VITE_FIREBASE_*), ראו .env.example */
 import { initializeApp } from 'firebase/app'
-import { getAuth, browserLocalPersistence, setPersistence, GoogleAuthProvider, connectAuthEmulator, signInWithCredential } from 'firebase/auth'
-import { doc as fsDoc, setDoc as fsSetDoc, getDoc as fsGetDoc, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, memoryLocalCache, connectFirestoreEmulator } from 'firebase/firestore'
+import { initializeAuth, indexedDBLocalPersistence, browserLocalPersistence, browserPopupRedirectResolver, GoogleAuthProvider, connectAuthEmulator, signInWithCredential } from 'firebase/auth'
+import { doc as fsDoc, setDoc as fsSetDoc, getDoc as fsGetDoc, initializeFirestore, memoryLocalCache, connectFirestoreEmulator } from 'firebase/firestore'
 import { getDatabase, connectDatabaseEmulator, ref as dbRef, set as dbSet } from 'firebase/database'
 
 const env = import.meta.env
@@ -22,16 +22,18 @@ export const firebaseConfig = {
 export const isConfigured = Boolean(firebaseConfig.apiKey && firebaseConfig.projectId && firebaseConfig.databaseURL)
 
 export const app = isConfigured ? initializeApp(firebaseConfig) : (null as never)
-export const auth = isConfigured ? getAuth(app) : (null as never)
-if (isConfigured) void setPersistence(auth, browserLocalPersistence)
+// שמירת ההתחברות נקבעת כבר באתחול (ולא setPersistence אחר כך – זה התנגש עם החזרה מגוגל ונתק משתמשים מיד)
+export const auth = isConfigured
+  ? initializeAuth(app, { persistence: [indexedDBLocalPersistence, browserLocalPersistence], popupRedirectResolver: browserPopupRedirectResolver })
+  : (null as never)
 
-/** Firestore עם מטמון מקומי קבוע – טעינה מהירה ופחות קריאות */
 /** מצב פיתוח מקומי מול Firebase Emulators (לבדיקות בלבד) */
 export const useEmulators = env.VITE_USE_EMULATORS === 'true'
 
 export const db = isConfigured
   ? initializeFirestore(app, {
-    localCache: useEmulators ? memoryLocalCache() : persistentLocalCache({ tabManager: persistentMultipleTabManager() }),
+    // מטמון בזיכרון: המטמון הקבוע (IndexedDB) נתקע ב-Chrome אצל המשתמש (במחשב ובטלפון) – זה אמין יותר
+    localCache: memoryLocalCache(),
     // זיהוי אוטומטי: streaming כשאפשר, long polling כשרשת/פרוקסי חוסמים streaming
     experimentalAutoDetectLongPolling: true,
   })
