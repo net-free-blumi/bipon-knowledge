@@ -13,6 +13,7 @@ import NodeEditor from '../components/NodeEditor'
 import MoveDialog from '../components/MoveDialog'
 import Comments from '../components/Comments'
 import ContentUpdates from '../components/ContentUpdates'
+import { Loading } from './Gate'
 import { Empty, TagChip } from '../components/ui'
 import { commitOps } from '../lib/data'
 import { buildSeed } from '../lib/seed'
@@ -72,7 +73,7 @@ export default function NodePage() {
   const lockedByOther = lock && lock.uid !== actor?.uid && lock.expiresAt > Date.now()
   const pendingHere = pending.filter((p) => p.ops.some((o) => o.id === nodeId || (o.after as { parentId?: string } | null)?.parentId === nodeId))
 
-  if (!ready) return <div className="p-10 text-center opacity-60">טוען…</div>
+  if (!ready) return <Loading full={false} />
   if (nodeId && (!node || !isVisible(nodes, node))) {
     return <Empty icon="🔍" text="הכרטיסייה לא נמצאה או שנמחקה"><Link to="/" className="btn btn-primary">לדף הבית</Link></Empty>
   }

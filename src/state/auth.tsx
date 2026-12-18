@@ -28,6 +28,8 @@ interface AuthCtx {
 const Ctx = createContext<AuthCtx>(null as never)
 export const useAuth = () => useContext(Ctx)
 
+const OK_KEY = 'kb-approved-email'
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null)
   const [appUser, setAppUser] = useState<AppUser | null>(null)
@@ -36,7 +38,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => onAuthStateChanged(auth, (u) => {
     setUser(u)
-    setStatus(u ? 'checking' : 'signedOut')
+    if (!u?.email) { setStatus('signedOut'); return }
+    // פתיחה מהירה: מנהל, או עובד שכבר אושר במכשיר הזה – נכנסים מיד בלי לחכות לשרת.
+    // (האבטחה האמיתית נאכפת בשרת בכל מקרה; אם ההרשאה בוטלה – המסך יתעדכן כשהשרת יענה)
+    const fast = isAdminEmail(u.email) && u.emailVerified
+    const known = localStorage.getItem(OK_KEY) === emailKey(u.email)
+    setStatus(fast || known ? 'allowed' : 'checking')
   }), [])
 
   const isAdmin = !!user?.email && isAdminEmail(user.email) && user.emailVerified
@@ -51,13 +58,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       (s) => {
         const d = s.data() as AppUser | undefined
         setAppUser(d ?? null)
+        // תשובה מהמטמון המקומי שאומרת "אין רשומה" – לא מסיקים ממנה כלום, מחכים לשרת
+        if (!d && !isAdmin && s.metadata.fromCache) return
         if (isAdmin) setStatus('allowed')
-        else if (!d) setStatus('denied')
-        else if (d.status === 'blocked') setStatus('blocked')
-        else setStatus('allowed')
+        else if (!d) { localStorage.removeItem(OK_KEY); setStatus('denied') }
+        else if (d.status === 'blocked') { localStorage.removeItem(OK_KEY); setStatus('blocked') }
+        else { localStorage.setItem(OK_KEY, email); setStatus('allowed') }
         if (d && d.status === 'active') void touchSelf(email, { name: user.displayName || '', photo: user.photoURL || '', uid: user.uid })
       },
-      () => setStatus(isAdmin ? 'allowed' : 'denied'),
+      () => { if (isAdmin) setStatus('allowed'); else { localStorage.removeItem(OK_KEY); setStatus('denied') } },
     )
   }, [user, isAdmin])
 

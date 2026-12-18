@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react'
 /** מסכי כניסה: התחברות, ממתין לאישור, חסום, חסר הגדרות */
 import { useAuth } from '../state/auth'
 import { APP_NAME, ADMIN_EMAIL } from '../lib/config'
@@ -52,6 +53,22 @@ export function NotConfigured() {
   )
 }
 
-export function Loading() {
-  return <div className="min-h-dvh flex items-center justify-center text-4xl animate-pulse">📱</div>
+export function Loading({ full = true }: { full?: boolean }) {
+  const [slow, setSlow] = useState(false)
+  useEffect(() => { const t = window.setTimeout(() => setSlow(true), 6000); return () => window.clearTimeout(t) }, [])
+  return (
+    <div className={`${full ? 'min-h-dvh' : 'py-16'} flex flex-col items-center justify-center gap-4 p-6 text-center`}>
+      <div className="text-4xl animate-pulse">📱</div>
+      <div className="text-sm opacity-60">טוען…</div>
+      {slow && (
+        <div className="text-sm space-y-2 max-w-xs">
+          <p className="opacity-80">החיבור לשרת איטי כרגע.</p>
+          <div className="flex gap-2 justify-center">
+            <button className="btn btn-primary" onClick={() => location.reload()}>רענון</button>
+            <a className="btn btn-soft" href="/diag">בדיקת חיבור</a>
+          </div>
+        </div>
+      )}
+    </div>
+  )
 }
