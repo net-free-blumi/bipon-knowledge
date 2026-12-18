@@ -6,7 +6,7 @@ import { getDatabase, connectDatabaseEmulator, ref as dbRef, set as dbSet } from
 
 const env = import.meta.env
 /** דומיינים שבהם ההתחברות עוברת דרך האתר עצמו (אחרי שהכתובת אושרה ב-Google Cloud) */
-const SAME_ORIGIN_AUTH_HOSTS: string[] = []
+const SAME_ORIGIN_AUTH_HOSTS: string[] = ['bipon-1.vercel.app']
 export const firebaseConfig = {
   apiKey: env.VITE_FIREBASE_API_KEY,
   // התחברות דרך הדומיין של האתר עצמו (vercel.json מעביר את /__/auth לפיירבייס).
