@@ -4,7 +4,7 @@
  * המסמך מנוטר בזמן אמת – הסרה/חסימה מנתקת את המשתמש מיד.
  */
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
-import { onAuthStateChanged, signInWithPopup, signInWithRedirect, signOut, type User } from 'firebase/auth'
+import { getRedirectResult, onAuthStateChanged, signInWithPopup, signInWithRedirect, signOut, type User } from 'firebase/auth'
 import { doc, onSnapshot } from 'firebase/firestore'
 import { auth, db, googleProvider } from '../lib/firebase'
 import { isAdminEmail } from '../lib/config'
@@ -74,9 +74,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     ? { uid: user.uid, email: emailKey(user.email), name: user.displayName || user.email, photo: user.photoURL || '', isAdmin }
     : null, [user, isAdmin])
 
+  // אחרי חזרה מגוגל (התחברות בהפניה) – אם הייתה תקלה, מציגים אותה במקום להיתקע בשקט
+  useEffect(() => {
+    getRedirectResult(auth).catch((e) => {
+      const code = (e as { code?: string }).code
+      console.error(e)
+      setError(`ההתחברות נכשלה. נסו שוב. (קוד: ${code ?? 'לא ידוע'})`)
+    })
+  }, [])
+
   const signIn = async () => {
     setError('')
     try {
+      // בטלפון: התחברות בהפניה (כל הדף עובר לגוגל וחוזר) – אמין יותר מחלון קופץ
+      if (/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)) {
+        await signInWithRedirect(auth, googleProvider)
+        return
+      }
       await signInWithPopup(auth, googleProvider)
     } catch (e) {
       const code = (e as { code?: string }).code
