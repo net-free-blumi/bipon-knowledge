@@ -80,7 +80,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       await signInWithPopup(auth, googleProvider)
     } catch (e) {
       const code = (e as { code?: string }).code
-      if (code === 'auth/popup-blocked' || code === 'auth/operation-not-supported-in-this-environment') {
+      if (code === 'auth/popup-blocked' || code === 'auth/operation-not-supported-in-this-environment' || code === 'auth/internal-error' || code === 'auth/web-storage-unsupported') {
+        // בטלפונים החלון הקופץ נכשל לפעמים – עוברים להתחברות בהפניה (כל הדף עובר לגוגל וחוזר)
         await signInWithRedirect(auth, googleProvider)
       } else if (code !== 'auth/popup-closed-by-user' && code !== 'auth/cancelled-popup-request') {
         console.error(e)
@@ -91,6 +92,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           'auth/invalid-api-key': 'מפתח ה-API ב-Vercel שגוי.',
           'auth/api-key-not-valid.-please-pass-a-valid-api-key.': 'מפתח ה-API ב-Vercel שגוי.',
           'auth/network-request-failed': 'בעיית רשת. בדקו חיבור ונסו שוב.',
+          'auth/internal-error': 'תקלה זמנית. נסו שוב, או פתחו את האתר ב-Chrome רגיל (לא מתוך אפליקציה אחרת).',
         }
         setError(`ההתחברות נכשלה. ${hints[code ?? ''] ?? ''} (קוד: ${code ?? 'לא ידוע'})`)
       }
