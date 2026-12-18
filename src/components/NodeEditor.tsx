@@ -29,7 +29,10 @@ export default function NodeEditor({ nodeId, parentId, onClose, initialTab = 'co
   const original = nodeId ? nodes.get(nodeId) : undefined
   const isNew = !original
   const [draft, setDraft] = useState<KNode>(() =>
-    original ? structuredClone(original) : makeNode({ parentId: parentId ?? null, title: '', order: nextOrder(nodes, parentId ?? null) }, actor!))
+    original ? structuredClone(original) : makeNode({
+      parentId: parentId ?? null, title: '', order: nextOrder(nodes, parentId ?? null),
+      private: parentId ? !!nodes.get(parentId)?.private : false,
+    }, actor!))
   const [tab, setTab] = useState<Tab>(isNew ? 'details' : initialTab)
   const [lockState, setLockState] = useState<'pending' | 'ok' | 'denied'>(isNew ? 'ok' : 'pending')
   const [holder, setHolder] = useState('')
@@ -124,6 +127,13 @@ export default function NodeEditor({ nodeId, parentId, onClose, initialTab = 'co
             <Field label="שם הכרטיסייה"><input className="input text-lg" autoFocus value={draft.title} onChange={(e) => set({ title: e.target.value })} /></Field>
             <div><div className="text-sm mb-1 opacity-80">אייקון</div><EmojiPicker value={draft.icon} onChange={(icon) => set({ icon })} /></div>
             <div><div className="text-sm mb-1 opacity-80">תגיות</div><TagInput value={draft.tags} onChange={(t) => set({ tags: t })} /></div>
+            {isAdmin && isNew && !draft.parentId && (
+              <label className="flex items-start gap-2 p-3 rounded-xl bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-400/30">
+                <input type="checkbox" checked={!!draft.private} onChange={(e) => set({ private: e.target.checked })} className="w-5 h-5 mt-0.5 accent-[var(--primary)]" />
+                <span><b>🔒 אזור נעול – מנהלים בלבד</b><br /><span className="text-sm opacity-80">עובדים לא יראו את הכרטיסייה הזו ואת כל מה שבתוכה (נאכף בשרת). מתאים לסיסמאות, פרטי בנק וקודי אזעקה.</span></span>
+              </label>
+            )}
+            {draft.private && !(isNew && !draft.parentId) && <div className="text-sm p-2 rounded-lg bg-amber-50 dark:bg-amber-500/10">🔒 הכרטיסייה נמצאת באזור הנעול – רק מנהלים רואים אותה.</div>}
             <label className="flex items-center gap-2"><input type="checkbox" checked={draft.pinned} onChange={(e) => set({ pinned: e.target.checked })} className="w-5 h-5 accent-[var(--primary)]" /> 📌 נעיצה בדף הבית לכל העובדים</label>
           </div>
         )}

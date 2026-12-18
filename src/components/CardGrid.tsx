@@ -147,13 +147,16 @@ function CardFace({ node, overlay }: { node: KNode; overlay?: boolean }) {
         background: st.bg || (dark ? theme.cardBgDark : theme.cardBg),
         color,
         borderRadius: st.radius ?? theme.radius,
-        border: st.border ? `2px solid ${st.border}` : '1px solid rgb(0 0 0 / .06)',
+        border: node.private ? '3px dashed #f59e0b' : st.border ? `2px solid ${st.border}` : '1px solid rgb(0 0 0 / .06)',
         boxShadow: SHADOWS[overlay ? 'lg' : st.shadow || theme.shadow],
         padding: st.padding ?? 16,
         textAlign: st.align,
         alignItems: st.align === 'center' ? 'center' : st.align === 'left' ? 'flex-end' : 'flex-start',
       }}>
-      <div className="text-3xl sm:text-4xl leading-none mb-2">{node.icon}</div>
+      {node.private && (
+        <div className="absolute top-0 inset-x-0 bg-amber-400 text-amber-950 text-[11px] font-bold text-center py-0.5">🔒 מנהלים בלבד – עובדים לא רואים</div>
+      )}
+      <div className={`text-3xl sm:text-4xl leading-none mb-2 ${node.private ? 'mt-4' : ''}`}>{node.icon}</div>
       <div className="min-w-0 w-full">
         <div className="font-semibold leading-tight break-words" style={{ fontSize: st.titleSize ?? 18 }}>{node.title}</div>
         {preview && <div dir="ltr" className="font-mono text-sm opacity-80 truncate mt-1 text-left">{preview.content}</div>}

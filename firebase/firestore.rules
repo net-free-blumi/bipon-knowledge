@@ -32,6 +32,14 @@ service cloud.firestore {
       allow read: if isAllowed();
       allow write: if isAdmin();
     }
+    // ---------- אזור נעול: מנהלים בלבד (קריאה וכתיבה) ----------
+    match /privateNodes/{id} {
+      allow read, write: if isAdmin();
+    }
+    match /privateVersions/{id} {
+      allow read, create: if isAdmin();
+      allow update, delete: if false;
+    }
     match /tags/{id} {
       allow read: if isAllowed();
       allow write: if isAdmin();

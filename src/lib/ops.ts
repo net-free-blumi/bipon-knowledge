@@ -1,16 +1,18 @@
 /** בניית פעולות שינוי (ChangeOp) נפוצות */
-import type { ChangeOp, KNode, Tag } from './types'
+import type { ChangeOp, Collection, KNode, Tag } from './types'
 import { descendants, nextOrder, type NodeMap } from './tree'
 import { clean, hashColor, normTag, uid } from './util'
 
 const asRec = (n: unknown) => clean(n) as Record<string, unknown>
 
+export const colOf = (n: KNode): Collection => (n.private ? 'privateNodes' : 'nodes')
+
 export function updateNodeOp(before: KNode, after: KNode): ChangeOp {
-  return { col: 'nodes', id: before.id, action: 'update', before: asRec(before), after: asRec(after), baseRev: before.rev }
+  return { col: colOf(before), id: before.id, action: 'update', before: asRec(before), after: asRec(after), baseRev: before.rev }
 }
 
 export function createNodeOp(n: KNode): ChangeOp {
-  return { col: 'nodes', id: n.id, action: 'create', before: null, after: asRec(n) }
+  return { col: colOf(n), id: n.id, action: 'create', before: null, after: asRec(n) }
 }
 
 /** תגיות חדשות שאינן קיימות עדיין במאגר התגיות */
@@ -75,6 +77,8 @@ export function moveOps(map: NodeMap, id: string, newParent: string | null): Cha
   if (newParent === id) return 'אי אפשר להעביר כרטיסייה לתוך עצמה'
   if (newParent && descendants(map, id).some((d) => d.id === newParent)) return 'אי אפשר להעביר כרטיסייה לתוך תת-כרטיסייה שלה'
   if (n.parentId === newParent) return []
+  const target = newParent ? map.get(newParent) : null
+  if (!!target?.private !== !!n.private) return n.private ? 'אי אפשר להוציא כרטיסייה מהאזור הנעול' : 'אי אפשר להעביר כרטיסייה רגילה לאזור הנעול (צרו אותה מחדש בתוכו)'
   return [updateNodeOp(n, { ...n, parentId: newParent, order: nextOrder(map, newParent) })]
 }
 

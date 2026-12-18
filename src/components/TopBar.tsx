@@ -145,7 +145,7 @@ export default function TopBar() {
                 <MItem to="/tags" icon={<Tags size={17} />} label="תגיות" />
                 <MItem to="/design" icon={<Palette size={17} />} label="עיצוב ותצוגה" />
                 <MItem to="/trash" icon={<Trash2 size={17} />} label="סל מחזור" />
-                {isAdmin && <MItem to="/users" icon={<ShieldCheck size={17} />} label="ניהול משתמשים וגיבויים" />}
+                {isAdmin && <MItem to="/users" icon={<ShieldCheck size={17} />} label="ניהול משתמשים וגיבויים 🔒" />}
                 <MItem to="/diag" icon={<CloudOff size={17} />} label="בדיקת חיבור" />
                 <MItem to="/export" icon={<Download size={17} />} label="ייצוא המידע (Excel / PDF / Word)" />
                 <button onClick={() => setPrefs({ dark: !dark })} className="w-full flex items-center gap-2 px-3 py-2.5 hover:bg-black/5 dark:hover:bg-white/10">{dark ? <Sun size={17} /> : <Moon size={17} />}{dark ? 'מצב בהיר' : 'מצב כהה'}</button>

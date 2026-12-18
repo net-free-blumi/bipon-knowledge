@@ -68,6 +68,8 @@ export interface KNode {
   style: CardStyle
   pinned: boolean
   deleted: boolean
+  /** כרטיסייה באזור הנעול – רק מנהלים רואים אותה ואת כל מה שבתוכה */
+  private?: boolean
   deleteBatch?: string | null
   /** מונה גרסה – עולה בכל שינוי. משמש לזיהוי התנגשויות באישור הצעות */
   rev: number
@@ -104,7 +106,9 @@ export interface ThemeSettings {
 }
 
 export type ChangeAction = 'create' | 'update' | 'delete' | 'restore'
-export type Collection = 'nodes' | 'tags' | 'settings'
+/** privateNodes = אזור נעול שרק מנהלים רואים (נאכף בחוקי האבטחה) */
+export type Collection = 'nodes' | 'privateNodes' | 'tags' | 'settings'
+export const isNodeCol = (c: Collection) => c === 'nodes' || c === 'privateNodes'
 
 export interface ChangeOp {
   col: Collection

@@ -19,6 +19,15 @@ import { setPresenceWhere } from '../lib/realtime'
 import type { AuditLog } from '../lib/types'
 import { timeAgo } from '../lib/util'
 
+/** פס מודגש שמסמן תוכן/מסך שרק מנהלים רואים */
+export function AdminOnlyBanner({ text }: { text: string }) {
+  return (
+    <div className="mb-4 rounded-xl bg-amber-400 text-amber-950 px-4 py-2.5 font-semibold flex items-center gap-2">
+      <span className="text-xl">🔒</span><span>מנהלים בלבד · <span className="font-normal">{text}</span></span>
+    </div>
+  )
+}
+
 export function Breadcrumbs({ id }: { id: string | null }) {
   const { nodes } = useStore()
   const path = id ? pathTo(nodes, id) : []
@@ -82,7 +91,8 @@ export default function NodePage() {
       <Breadcrumbs id={nodeId} />
 
       {node && (
-        <section className="panel p-4 sm:p-6 shadow-sm">
+        <section className={`panel p-4 sm:p-6 shadow-sm ${node.private ? 'ring-4 ring-amber-400' : ''}`}>
+          {node.private && <AdminOnlyBanner text="הכרטיסייה הזו נמצאת באזור הנעול. רק מנהלים רואים אותה ואת כל מה שבתוכה." />}
           <div className="flex flex-wrap items-start gap-3">
             <div className="text-4xl sm:text-5xl leading-none">{node.icon}</div>
             <div className="flex-1 min-w-0">
@@ -139,7 +149,7 @@ export default function NodePage() {
       </section>
 
       {!nodeId && <RecentUpdates />}
-      {node && <Comments nodeId={node.id} />}
+      {node && !node.private && <Comments nodeId={node.id} />}
 
       {editor && <NodeEditor nodeId={editor.id} parentId={editor.parentId} initialTab={editor.tab} onClose={() => setEditor(null)} />}
       {moving && <MoveDialog nodeId={moving} onClose={() => setMoving(null)} />}

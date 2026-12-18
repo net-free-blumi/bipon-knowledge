@@ -86,6 +86,22 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     setReady(true)
   }, (e) => { console.error(e); setReady(true) }), [])
 
+  // אזור נעול – רק למנהלים (לעובדים השרת חוסם, ולכן לא מאזינים בכלל)
+  useEffect(() => {
+    if (!isAdmin) return
+    return onSnapshot(collection(db, 'privateNodes'), (s) => {
+      const changes = s.docChanges()
+      if (changes.length) setNodes((prev) => {
+        const m = new Map(prev)
+        for (const ch of changes) {
+          if (ch.type === 'removed') m.delete(ch.doc.id)
+          else m.set(ch.doc.id, { ...(ch.doc.data() as KNode), id: ch.doc.id, private: true })
+        }
+        return m
+      })
+    }, (e) => console.warn('privateNodes', e.code))
+  }, [isAdmin])
+
   useEffect(() => onSnapshot(collection(db, 'tags'), (s) => {
     setTags(new Map(s.docs.map((d) => [d.id, { ...(d.data() as Tag), id: d.id }])))
   }), [])

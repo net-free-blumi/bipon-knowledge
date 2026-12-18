@@ -9,7 +9,7 @@ import {
 } from 'firebase/firestore'
 import { ref, set, remove } from 'firebase/database'
 import { db, rtdb } from './firebase'
-import type { AppUser, ChangeOp, KNode, Proposal, ThemeSettings, UserPrefs, Collection } from './types'
+import { isNodeCol, type AppUser, type ChangeOp, type KNode, type Proposal, type ThemeSettings, type UserPrefs, type Collection } from './types'
 import { clean, emailKey, rtdbEmailKey, uid } from './util'
 import { isAdminEmail } from './config'
 
@@ -89,11 +89,11 @@ export async function commitOps(
     for (const op of chunk) {
       const dref = doc(db, op.col, op.id)
       let after = op.after ? { ...op.after } : null
-      if (op.col === 'nodes' && after) {
+      if (isNodeCol(op.col) && after) {
         const prevRev = (op.before as { rev?: number } | null)?.rev ?? 0
         after = { ...after, id: op.id, rev: prevRev + 1, updatedAt: now, updatedBy: meta.proposal?.authorEmail ?? actor.email }
       }
-      if (op.action === 'delete' && op.col !== 'nodes') batch.delete(dref)
+      if (op.action === 'delete' && !isNodeCol(op.col)) batch.delete(dref)
       else if (after) batch.set(dref, clean(after))
 
       const logRef = doc(collection(db, 'auditLogs'))
@@ -105,18 +105,19 @@ export async function commitOps(
         action: op.action,
         col: op.col,
         itemId: op.id,
-        itemTitle: titleOf(op),
+        // היסטוריה גלויה לכל העובדים – לכן פריטים מהאזור הנעול נרשמים בלי תוכן
+        itemTitle: op.col === 'privateNodes' ? '🔒 אזור מנהלים' : titleOf(op),
         rootId: op.col === 'nodes' && meta.rootOf ? meta.rootOf(op.id) : null,
-        before: op.before ?? null,
-        after: after ?? null,
-        summary: meta.summary,
+        before: op.col === 'privateNodes' ? null : op.before ?? null,
+        after: op.col === 'privateNodes' ? null : after ?? null,
+        summary: ops.some((o) => o.col === 'privateNodes') ? '🔒 שינוי באזור המנהלים' : meta.summary,
         batchId,
         proposalId: meta.proposal?.id ?? null,
         proposedBy: meta.proposal?.authorName ?? null,
         proposedByEmail: meta.proposal?.authorEmail ?? null,
       }))
-      if (op.before && op.col === 'nodes') {
-        const vRef = doc(collection(db, 'versions'))
+      if (op.before && isNodeCol(op.col)) {
+        const vRef = doc(collection(db, op.col === 'privateNodes' ? 'privateVersions' : 'versions'))
         batch.set(vRef, clean({ itemId: op.id, col: op.col, at: now, by: actor.email, snapshot: op.before }))
       }
     }
@@ -162,8 +163,8 @@ export async function applyChange(
 export async function findConflicts(p: Proposal): Promise<string[]> {
   const out: string[] = []
   for (const op of p.ops) {
-    if (op.col !== 'nodes' || op.action === 'create') continue
-    const snap = await getDoc(doc(db, 'nodes', op.id))
+    if (!isNodeCol(op.col) || op.action === 'create') continue
+    const snap = await getDoc(doc(db, op.col, op.id))
     const cur = snap.data() as KNode | undefined
     if (cur && op.baseRev !== undefined && cur.rev !== op.baseRev) out.push(cur.title)
   }
@@ -174,8 +175,8 @@ export async function approveProposal(p: Proposal, admin: Actor, rootOf?: (id: s
   // מעדכנים את ה-before למצב הנוכחי כדי שההיסטוריה והגרסאות יהיו מדויקות
   const ops: ChangeOp[] = []
   for (const op of p.ops) {
-    if (op.col === 'nodes' && op.action !== 'create') {
-      const snap = await getDoc(doc(db, 'nodes', op.id))
+    if (isNodeCol(op.col) && op.action !== 'create') {
+      const snap = await getDoc(doc(db, op.col, op.id))
       ops.push({ ...op, before: (snap.data() as Record<string, unknown>) ?? op.before ?? null })
     } else ops.push(op)
   }
@@ -250,11 +251,15 @@ export async function loadComments(nodeId: string) {
 /* ---------------- גיבוי / ייצוא ---------------- */
 
 export async function exportAll(): Promise<Record<string, unknown>> {
-  const cols: string[] = ['nodes', 'tags', 'settings']
+  const cols: string[] = ['nodes', 'privateNodes', 'tags', 'settings']
   const out: Record<string, unknown> = { exportedAt: new Date().toISOString(), version: 1 }
   for (const c of cols) {
-    const s = await getDocs(collection(db, c))
-    out[c] = s.docs.map((d) => ({ _id: d.id, ...d.data() }))
+    try {
+      const s = await getDocs(collection(db, c))
+      out[c] = s.docs.map((d) => ({ _id: d.id, ...d.data() }))
+    } catch {
+      /* אזור המנהלים לא זמין לעובדים – מדלגים */
+    }
   }
   return out
 }
@@ -262,14 +267,14 @@ export async function exportAll(): Promise<Record<string, unknown>> {
 /** שחזור מגיבוי: כותב מחדש את כל הכרטיסיות/תגיות/הגדרות מקובץ JSON (מנהל בלבד) */
 export async function importAll(data: Record<string, unknown>, actor: Actor, current: Map<string, KNode>) {
   const ops: ChangeOp[] = []
-  for (const c of ['nodes', 'tags', 'settings'] as Collection[]) {
+  for (const c of ['nodes', 'privateNodes', 'tags', 'settings'] as Collection[]) {
     const arr = (data[c] as Array<Record<string, unknown>>) || []
     for (const item of arr) {
       const { _id, ...rest } = item
       const id = String(_id)
       ops.push({
         col: c, id, action: 'restore', after: rest,
-        before: c === 'nodes' ? ((current.get(id) as unknown as Record<string, unknown>) ?? null) : null,
+        before: isNodeCol(c) ? ((current.get(id) as unknown as Record<string, unknown>) ?? null) : null,
       })
     }
   }

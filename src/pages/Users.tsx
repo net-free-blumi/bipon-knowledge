@@ -8,12 +8,15 @@ import { importAll, removeUser, setUserStatus, upsertUser } from '../lib/data'
 import { forceReleaseLock } from '../lib/realtime'
 import type { AppUser } from '../lib/types'
 import { Avatar, Empty } from '../components/ui'
+import { AdminOnlyBanner } from './NodePage'
+import { buildImportOps, isImportFile } from '../lib/importer'
 import { formatTime, timeAgo } from '../lib/util'
 import { isAdminEmail } from '../lib/config'
 
 export default function Users() {
   const { isAdmin, actor } = useAuth()
-  const { presence, locks, nodes, toast } = useStore()
+  const { presence, locks, nodes, tags, toast, change } = useStore()
+  const importRef = useRef<HTMLInputElement>(null)
   const [users, setUsers] = useState<AppUser[]>([])
   const [email, setEmail] = useState('')
   const [name, setName] = useState('')
@@ -35,6 +38,23 @@ export default function Users() {
   const onlineByEmail = new Map(Object.values(presence).map((p) => [p.email, p]))
   const activeLocks = Object.entries(locks)
 
+  const doMerge = async (file: File) => {
+    try {
+      const data = JSON.parse(await file.text())
+      if (!isImportFile(data)) return toast('זה לא קובץ ייבוא תוכן (אולי זה קובץ גיבוי?)', 'err')
+      const { ops, newCards, newBlocks, updatedCards } = buildImportOps(data, nodes, tags, actor!)
+      if (!ops.length) return toast('כל התוכן בקובץ כבר קיים באתר ✓', 'info')
+      if (!window.confirm(`להוסיף ${newCards} כרטיסיות חדשות ו-${newBlocks} פריטי תוכן (עדכון ${updatedCards} כרטיסיות קיימות)? שום דבר קיים לא יימחק.`)) return
+      const r = await change(ops, `ייבוא תוכן מקובץ (${newCards} כרטיסיות, ${newBlocks} פריטים)`, 'import')
+      if (r !== 'error') toast('התוכן יובא ✓')
+    } catch (e) {
+      console.error(e)
+      toast('קובץ לא תקין', 'err')
+    } finally {
+      if (importRef.current) importRef.current.value = ''
+    }
+  }
+
   const doImport = async (file: File) => {
     try {
       const data = JSON.parse(await file.text())
@@ -49,6 +69,7 @@ export default function Users() {
 
   return (
     <div className="space-y-6">
+      <AdminOnlyBanner text="המסך הזה מוצג רק למנהלים." />
       <h1 className="text-2xl font-bold">ניהול משתמשים</h1>
       <section className="panel p-4 shadow-sm">
         <h2 className="font-semibold mb-3">הוספת עובד מורשה</h2>
@@ -94,6 +115,13 @@ export default function Users() {
             <button className="btn btn-soft" onClick={() => void forceReleaseLock(nid).then(() => toast('הנעילה שוחררה'))}>שחרור נעילה</button>
           </div>
         ))}
+      </section>
+
+      <section className="panel p-4 shadow-sm space-y-2">
+        <h2 className="font-semibold">📥 ייבוא תוכן</h2>
+        <p className="text-sm opacity-70">מוסיף כרטיסיות ופריטים מקובץ ייבוא (kb-import) לתוך הקטגוריות הקיימות. לא מוחק ולא דורס כלום, ותוכן שכבר קיים לא ייכנס פעמיים.</p>
+        <input ref={importRef} type="file" accept="application/json,.json" hidden onChange={(e) => e.target.files?.[0] && void doMerge(e.target.files[0])} />
+        <button className="btn btn-primary" onClick={() => importRef.current?.click()}>בחירת קובץ ייבוא…</button>
       </section>
 
       <section className="panel p-4 shadow-sm space-y-2">

@@ -5,7 +5,7 @@ import { htmlToText } from '../lib/util'
 import { BLOCK_ICONS, BLOCK_LABELS } from './BlockView'
 
 const ACTION: Record<string, string> = { create: '➕ יצירה', update: '✏️ עריכה', delete: '🗑️ מחיקה', restore: '♻️ שחזור' }
-const COL: Record<string, string> = { nodes: 'כרטיסייה', tags: 'תגית', settings: 'הגדרות עיצוב' }
+const COL: Record<string, string> = { nodes: 'כרטיסייה', privateNodes: '🔒 כרטיסייה נעולה', tags: 'תגית', settings: 'הגדרות עיצוב' }
 
 const blockText = (b: Block) => b.type === 'codes'
   ? `${b.content} ${(b.items ?? []).map((i) => `[${i.title}] ${i.code} – ${i.note}`).join(' | ')}`
@@ -32,13 +32,13 @@ export function OpDiff({ op }: { op: ChangeOp }) {
   const parentName = (id?: string | null) => (id ? nodes.get(id)?.title ?? '?' : 'דף הבית')
 
   let action = ACTION[op.action] ?? op.action
-  if (op.col === 'nodes' && op.action === 'update') {
+  if ((op.col === 'nodes' || op.col === 'privateNodes') && op.action === 'update') {
     if (a.deleted && !b.deleted) action = ACTION.delete
     else if (!a.deleted && b.deleted) action = ACTION.restore
   }
 
   const rows: React.ReactNode[] = []
-  if (op.col === 'nodes') {
+  if (op.col === 'nodes' || op.col === 'privateNodes') {
     rows.push(<Row key="t" label="שם" before={b.title ?? ''} after={a.title ?? ''} />)
     rows.push(<Row key="i" label="אייקון" before={b.icon ?? ''} after={a.icon ?? ''} />)
     if (op.action !== 'create') rows.push(<Row key="p" label="מיקום" before={'parentId' in b ? parentName(b.parentId) : ''} after={'parentId' in a ? parentName(a.parentId) : ''} />)

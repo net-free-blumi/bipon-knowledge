@@ -13,6 +13,7 @@ import { approveProposal, cancelProposal, findConflicts, markProposalSeen, rejec
 import type { Proposal } from '../lib/types'
 import { Avatar, Empty } from '../components/ui'
 import { OpDiff } from '../components/Diff'
+import { AdminOnlyBanner } from './NodePage'
 import { formatTime } from '../lib/util'
 
 const STATUS: Record<string, string> = { pending: '⏳ ממתין', approved: '✅ אושר', rejected: '❌ נדחה', cancelled: '↩️ בוטל' }
@@ -65,6 +66,7 @@ export default function Review() {
 
   return (
     <div className="space-y-5">
+      {isAdmin && <AdminOnlyBanner text="אישור הצעות מוצג רק למנהלים. עובדים רואים כאן רק את ההצעות שלהם." />}
       <div className="flex items-center justify-between gap-2 flex-wrap">
         <h1 className="text-2xl font-bold">{isAdmin ? 'אישור הצעות שינוי' : 'ההצעות שלי'}</h1>
         {isAdmin && pending.length > 1 && <button className="btn btn-primary" onClick={approveAll}><Check size={18} />אישור הכל</button>}
