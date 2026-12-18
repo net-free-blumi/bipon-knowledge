@@ -74,7 +74,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (code === 'auth/popup-blocked' || code === 'auth/operation-not-supported-in-this-environment') {
         await signInWithRedirect(auth, googleProvider)
       } else if (code !== 'auth/popup-closed-by-user' && code !== 'auth/cancelled-popup-request') {
-        setError('ההתחברות נכשלה. נסו שוב.')
+        console.error(e)
+        const hints: Record<string, string> = {
+          'auth/unauthorized-domain': 'הדומיין לא מאושר ב-Firebase (Authentication > Settings > Authorized domains).',
+          'auth/operation-not-allowed': 'התחברות Google לא מופעלת ב-Firebase (Authentication > Sign-in method > Google > Enable).',
+          'auth/configuration-not-found': 'התחברות Google לא הוגדרה ב-Firebase (Authentication > Get started > Google).',
+          'auth/invalid-api-key': 'מפתח ה-API ב-Vercel שגוי.',
+          'auth/api-key-not-valid.-please-pass-a-valid-api-key.': 'מפתח ה-API ב-Vercel שגוי.',
+          'auth/network-request-failed': 'בעיית רשת. בדקו חיבור ונסו שוב.',
+        }
+        setError(`ההתחברות נכשלה. ${hints[code ?? ''] ?? ''} (קוד: ${code ?? 'לא ידוע'})`)
       }
     }
   }
