@@ -12,6 +12,7 @@ import BlockView from '../components/BlockView'
 import NodeEditor from '../components/NodeEditor'
 import MoveDialog from '../components/MoveDialog'
 import Comments from '../components/Comments'
+import ContentUpdates from '../components/ContentUpdates'
 import { Empty, TagChip } from '../components/ui'
 import { commitOps } from '../lib/data'
 import { buildSeed } from '../lib/seed'
@@ -89,6 +90,8 @@ export default function NodePage() {
   return (
     <div className="space-y-5">
       <Breadcrumbs id={nodeId} />
+
+      {!nodeId && <ContentUpdates />}
 
       {node && (
         <section className={`panel p-4 sm:p-6 shadow-sm ${node.private ? 'ring-4 ring-amber-400' : ''}`}>

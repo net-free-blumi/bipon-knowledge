@@ -1,0 +1,58 @@
+/** כפתור "יש תוכן חדש" למנהל – מוסיף חבילות תוכן מהקוד בלחיצה אחת, בלי קבצים */
+import { useEffect, useState } from 'react'
+import { arrayUnion, doc, onSnapshot, setDoc } from 'firebase/firestore'
+import { db } from '../lib/firebase'
+import { useStore } from '../state/store'
+import { useAuth } from '../state/auth'
+import { CONTENT_PACKS, type ContentPack } from '../content/packs'
+import { buildImportOps } from '../lib/importer'
+
+export default function ContentUpdates() {
+  const { isAdmin, actor } = useAuth()
+  const { nodes, tags, change, toast, ready } = useStore()
+  const [applied, setApplied] = useState<string[] | null>(null)
+  const [busy, setBusy] = useState(false)
+
+  useEffect(() => {
+    if (!isAdmin) return
+    return onSnapshot(doc(db, 'settings', 'contentPacks'), (s) => setApplied((s.data()?.applied as string[]) ?? []), () => setApplied(null))
+  }, [isAdmin])
+
+  if (!isAdmin || !ready || !applied) return null
+  const waiting = CONTENT_PACKS.filter((p) => !applied.includes(p.id))
+  if (!waiting.length) return null
+
+  const mark = (p: ContentPack) => setDoc(doc(db, 'settings', 'contentPacks'), { applied: arrayUnion(p.id) }, { merge: true })
+
+  const apply = async (p: ContentPack) => {
+    if (!actor) return
+    setBusy(true)
+    try {
+      const { ops, newCards, newBlocks } = buildImportOps(await p.load(), nodes, tags, actor)
+      if (ops.length) {
+        const r = await change(ops, `עדכון תוכן: ${p.title} (${newCards} כרטיסיות, ${newBlocks} פריטים)`, 'import')
+        if (r === 'error') return
+        toast(`נוספו ${newCards} כרטיסיות ו-${newBlocks} פריטים ✓`)
+      } else toast('התוכן כבר קיים באתר ✓', 'info')
+      await mark(p)
+    } catch (e) {
+      console.error(e); toast('ההוספה נכשלה', 'err')
+    } finally { setBusy(false) }
+  }
+
+  return (
+    <section className="space-y-2">
+      {waiting.map((p) => (
+        <div key={p.id} className="panel p-4 shadow-sm ring-2 ring-[var(--primary)]/50 flex flex-wrap items-center gap-3">
+          <span className="text-2xl">📦</span>
+          <div className="flex-1 min-w-[12rem]">
+            <div className="font-semibold">יש תוכן חדש להוספה <span className="text-xs bg-amber-400 text-amber-950 rounded px-1.5 py-0.5 ms-1">🔒 רק מנהלים רואים</span></div>
+            <div className="text-sm opacity-70">{p.title}. שום דבר קיים לא יימחק, ומה שכבר קיים לא ייכנס פעמיים.</div>
+          </div>
+          <button className="btn btn-primary" disabled={busy} onClick={() => void apply(p)}>{busy ? 'מוסיף…' : 'הוספה לאתר'}</button>
+          <button className="btn btn-soft" disabled={busy} onClick={() => window.confirm('לדלג על העדכון הזה?') && void mark(p)}>דילוג</button>
+        </div>
+      ))}
+    </section>
+  )
+}

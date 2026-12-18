@@ -1,0 +1,475 @@
+{
+ "kind": "kb-import",
+ "version": 1,
+ "tags": [
+  {
+   "id": "בלו-פון",
+   "name": "בלו פון",
+   "color": "#3b82f6"
+  }
+ ],
+ "tree": [
+  {
+   "title": "קודים לפלאפון *#",
+   "icon": "📟",
+   "style": {
+    "bg": "#7c3aed",
+    "color": "#ffffff"
+   },
+   "children": [
+    {
+     "title": "קודים לשיאומי",
+     "icon": "🟧",
+     "children": [
+      {
+       "title": "קודים לשיאומי",
+       "icon": "🔢",
+       "tags": [
+        "קודים",
+        "שיאומי"
+       ],
+       "blocks": [
+        {
+         "type": "codes",
+         "content": "קודי שיאומי",
+         "items": [
+          {
+           "title": "צפייה ב-IMEI",
+           "code": "*#*#0#*#*",
+           "note": ""
+          },
+          {
+           "title": "שינוי IMEI",
+           "code": "*#*#12345#*#*",
+           "note": ""
+          },
+          {
+           "title": "איפוס גרסה",
+           "code": "*#*#45678#*#*",
+           "note": ""
+          },
+          {
+           "title": "לא ידוע",
+           "code": "*#*#856472#*#*",
+           "note": "קוד שעוד לא ברור מה הוא עושה"
+          },
+          {
+           "title": "פתיחת התקנת אפליקציות",
+           "code": "*#*#100101#*#*",
+           "note": ""
+          },
+          {
+           "title": "איפוס גרסה QIN 3",
+           "code": "*#*#808080#*#*",
+           "note": ""
+          },
+          {
+           "title": "שינוי IMEI בפיג",
+           "code": "*#*#1122#*#*",
+           "note": ""
+          },
+          {
+           "title": "הסרת רוט",
+           "code": "*#*#4433#*#*",
+           "note": ""
+          }
+         ],
+         "tags": [
+          "קודים",
+          "שיאומי",
+          "imei"
+         ]
+        }
+       ]
+      },
+      {
+       "title": "גרסה של גדסי",
+       "icon": "🧩",
+       "tags": [
+        "קודים",
+        "שיאומי"
+       ],
+       "blocks": [
+        {
+         "type": "codes",
+         "content": "קודים לגרסה של גדסי",
+         "items": [
+          {
+           "title": "פתיחה / סגירה להתקנות",
+           "code": "*#*#9913#*#*",
+           "note": ""
+          },
+          {
+           "title": "שחזור בחירת גרסה",
+           "code": "*#*#4576982356#*#*",
+           "note": ""
+          },
+          {
+           "title": "שינוי IMEI",
+           "code": "*#*#3663#*#*",
+           "note": ""
+          },
+          {
+           "title": "סגירת חנות",
+           "code": "*#*#1#*#*",
+           "note": ""
+          },
+          {
+           "title": "קוד ADB",
+           "code": "*#*#234565767545#*#*",
+           "note": ""
+          },
+          {
+           "title": "פתיחת חנות",
+           "code": "*#*#6843#*#*",
+           "note": ""
+          }
+         ],
+         "tags": [
+          "קודים",
+          "imei"
+         ]
+        }
+       ]
+      },
+      {
+       "title": "שיאומי J36 (מכשיר חדש)",
+       "icon": "🆕",
+       "tags": [
+        "קודים",
+        "שיאומי"
+       ],
+       "blocks": [
+        {
+         "type": "codes",
+         "content": "",
+         "items": [
+          {
+           "title": "קוד",
+           "code": "*#*#1144225536#*#*",
+           "note": "כוכבית סולמית פעמיים, 1144225536, סולמית כוכבית פעמיים"
+          }
+         ],
+         "tags": [
+          "קודים"
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "title": "בלו פון",
+     "icon": "🔵",
+     "tags": [
+      "קודים",
+      "בלו-פון"
+     ],
+     "blocks": [
+      {
+       "type": "info",
+       "content": "<p>מקישים את הקודים בחייגן.</p>",
+       "tags": []
+      },
+      {
+       "type": "codes",
+       "content": "קודי בלו פון",
+       "items": [
+        {
+         "title": "פתיחה / חסימה להתקנת APK",
+         "code": "*#*#25625#*#*",
+         "note": "בכל הדגמים חוץ מ-F22S, Qin 1s+2"
+        },
+        {
+         "title": "הסתרת רוט",
+         "code": "*#*#7668#*#*",
+         "note": "בכל הדגמים חוץ מ-Qin 1s+3"
+        },
+        {
+         "title": "שחזור למצב בחירת גרסה",
+         "code": "*#*#856472#*#*",
+         "note": "בכל הדגמים חוץ מ-F21 Pro ישן, F22 Pro, F22S, Tab 50 WiFi, Qin 1s+"
+        },
+        {
+         "title": "איפוס יצרן",
+         "code": "*#*#21#*#*",
+         "note": "בכל הדגמים חוץ מ-Tab 50 WiFi, Qin 1s+"
+        },
+        {
+         "title": "שינוי IMEI (כשר / לא כשר)",
+         "code": "*#*#12345#*#*",
+         "note": "בכל הדגמים חוץ מ-F21 Pro ישן, Tab 50 WiFi, Qin 1s+"
+        },
+        {
+         "title": "הפעלה / כיבוי ADB",
+         "code": "*#*#43574357#*#*",
+         "note": ""
+        }
+       ],
+       "tags": [
+        "קודים",
+        "imei"
+       ]
+      }
+     ]
+    },
+    {
+     "title": "UV מבוגרים F33 – שינוי IMEI",
+     "icon": "👴",
+     "tags": [
+      "imei"
+     ],
+     "blocks": [
+      {
+       "type": "codes",
+       "content": "",
+       "items": [
+        {
+         "title": "קוד כניסה",
+         "code": "#*8378#1#",
+         "note": "מקישים: # * 8378 # 1 #"
+        }
+       ],
+       "tags": [
+        "קודים",
+        "imei"
+       ]
+      },
+      {
+       "type": "note",
+       "content": "<ol><li><p>אחרי הקוד – שורה 11 בתפריט.</p></li><li><p>לאחר מכן – שורה 19 בתפריט.</p></li><li><p>עכשיו אפשר לערוך את ה-IMEI.</p></li></ol><p><strong>שימו לב:</strong> לפני ה-IMEI צריך לרשום את האות <strong>a</strong> באנגלית.</p>",
+       "tags": [
+        "imei"
+       ]
+      }
+     ]
+    },
+    {
+     "title": "W35 – עדכון IMEI",
+     "icon": "📱",
+     "tags": [
+      "imei"
+     ],
+     "blocks": [
+      {
+       "type": "codes",
+       "content": "",
+       "items": [
+        {
+         "title": "עדכון IMEI",
+         "code": "#66#*",
+         "note": ""
+        }
+       ],
+       "tags": [
+        "קודים",
+        "imei"
+       ]
+      },
+      {
+       "type": "note",
+       "content": "<p>למחוק את המספר הקיים ולהזין את המספר הכשר.</p>",
+       "tags": [
+        "imei"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "סינונים לפלאפון",
+   "icon": "🛡️",
+   "children": [
+    {
+     "title": "קודי משווק",
+     "icon": "🏷️",
+     "tags": [
+      "סינון"
+     ],
+     "blocks": [
+      {
+       "type": "codes",
+       "content": "קודי משווק לסינונים",
+       "items": [
+        {
+         "title": "כשר פליי",
+         "code": "1667",
+         "note": "קוד משווק"
+        },
+        {
+         "title": "הדרן",
+         "code": "202",
+         "note": "קוד משווק"
+        }
+       ],
+       "tags": [
+        "סינון"
+       ]
+      }
+     ]
+    },
+    {
+     "title": "הדרן",
+     "icon": "🧩",
+     "blocks": [
+      {
+       "type": "link",
+       "content": "ממשק ניהול הדרן",
+       "url": "https://admin-prod.koshersvr.com/web/login"
+      }
+     ]
+    },
+    {
+     "title": "כושר אפ",
+     "icon": "🧩",
+     "tags": [
+      "סינון"
+     ],
+     "blocks": [
+      {
+       "type": "link",
+       "content": "אתר כושר אפ",
+       "url": "https://kosherqin.bsx.co.il/"
+      }
+     ]
+    },
+    {
+     "title": "כשר פליי",
+     "icon": "🧩",
+     "tags": [
+      "סינון"
+     ]
+    }
+   ]
+  },
+  {
+   "title": "כללי",
+   "icon": "🗂️",
+   "children": [
+    {
+     "title": "קוד מחשב",
+     "icon": "💻",
+     "blocks": [
+      {
+       "type": "codes",
+       "content": "קוד מחשב",
+       "items": [
+        {
+         "title": "קוד מחשב",
+         "code": "1661",
+         "note": ""
+        }
+       ],
+       "tags": []
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "החנות",
+   "icon": "🏪",
+   "children": [
+    {
+     "title": "פתיחת החנות – צ׳קליסט",
+     "icon": "🔑",
+     "pinned": true,
+     "blocks": [
+      {
+       "type": "note",
+       "content": "<ol><li><p>מנעולה למטה</p></li><li><p>תריס</p></li><li><p>מפתח דלת</p></li><li><p>נטרול אזעקה (הקוד באזור המנהלים)</p></li><li><p>תאורה</p></li><li><p>פתיחת קופה / כניסת עובד</p></li><li><p>פתיחת כספת (הקוד באזור המנהלים)</p></li><li><p>כסאות, שולחן ועמדת תפילין לבחוץ</p></li><li><p>מוזיקה</p></li></ol><p><strong>בהצלחה! 🙂</strong></p>",
+       "tags": []
+      }
+     ]
+    },
+    {
+     "title": "פרטי העסק",
+     "icon": "🧾",
+     "blocks": [
+      {
+       "type": "info",
+       "content": "<p><strong>ביפון תקשורת סלולרית בע״מ</strong></p><p>דרך יצחק רבין 19 א׳ דירה 1, בית שמש 9958582</p>",
+       "tags": []
+      },
+      {
+       "type": "codes",
+       "content": "קווי טלפון",
+       "items": [
+        {
+         "title": "קו",
+         "code": "02-9911213",
+         "note": ""
+        },
+        {
+         "title": "קו",
+         "code": "02-6786024",
+         "note": ""
+        },
+        {
+         "title": "קו",
+         "code": "91-4485612",
+         "note": ""
+        }
+       ],
+       "tags": []
+      }
+     ]
+    },
+    {
+     "title": "אתרים לעבודה",
+     "icon": "🌐",
+     "blocks": [
+      {
+       "type": "link",
+       "content": "פלאטוק – ספקים",
+       "url": "https://www.peletok.co.il/providers"
+      },
+      {
+       "type": "link",
+       "content": "עדכון גרסה i9 (בסט גרופ)",
+       "url": "https://best-group.co.il/%d7%a9%d7%93%d7%a8%d7%95%d7%92-%d7%92%d7%a8%d7%a1%d7%94/#"
+      },
+      {
+       "type": "codes",
+       "content": "",
+       "items": [
+        {
+         "title": "קוד יבואן לעדכון i9",
+         "code": "8965",
+         "note": ""
+        }
+       ],
+       "tags": []
+      },
+      {
+       "type": "link",
+       "content": "טעינת טוקמן הוט (WeCodes)",
+       "url": "https://app.wecodes.co.il/he/reports"
+      },
+      {
+       "type": "link",
+       "content": "פרפקטו CRM – הוט סיבים (חדש)",
+       "url": "https://perfect.perfectocrm.co.il/"
+      },
+      {
+       "type": "link",
+       "content": "פרפקטו – Info Hub",
+       "url": "https://perfect.perfectocrm.co.il/info-hub"
+      },
+      {
+       "type": "link",
+       "content": "מוקד CRM (ישן)",
+       "url": "https://makomedia.moked-crm.co.il"
+      },
+      {
+       "type": "link",
+       "content": "אחריות פירסט פון",
+       "url": "https://firstphone.aysko.com/login"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}
