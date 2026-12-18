@@ -14,6 +14,7 @@ const Users = lazy(() => import('./pages/Users'))
 const Tags = lazy(() => import('./pages/Tags'))
 const Design = lazy(() => import('./pages/Design'))
 const Export = lazy(() => import('./pages/Export'))
+import Diag from './pages/Diag'
 const Favorites = lazy(() => import('./pages/Misc').then((m) => ({ default: m.Favorites })))
 const Trash = lazy(() => import('./pages/Misc').then((m) => ({ default: m.Trash })))
 const Online = lazy(() => import('./pages/Misc').then((m) => ({ default: m.Online })))
@@ -54,6 +55,7 @@ function Shell() {
               <Route path="/tags/:tag" element={<Tags />} />
               <Route path="/design" element={<Design />} />
               <Route path="/export" element={<Export />} />
+              <Route path="/diag" element={<Diag />} />
               <Route path="/favorites" element={<Favorites />} />
               <Route path="/trash" element={<Trash />} />
               <Route path="/online" element={<Online />} />

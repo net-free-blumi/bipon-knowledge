@@ -146,6 +146,7 @@ export default function TopBar() {
                 <MItem to="/design" icon={<Palette size={17} />} label="עיצוב ותצוגה" />
                 <MItem to="/trash" icon={<Trash2 size={17} />} label="סל מחזור" />
                 {isAdmin && <MItem to="/users" icon={<ShieldCheck size={17} />} label="ניהול משתמשים וגיבויים" />}
+                <MItem to="/diag" icon={<CloudOff size={17} />} label="בדיקת חיבור" />
                 <MItem to="/export" icon={<Download size={17} />} label="ייצוא המידע (Excel / PDF / Word)" />
                 <button onClick={() => setPrefs({ dark: !dark })} className="w-full flex items-center gap-2 px-3 py-2.5 hover:bg-black/5 dark:hover:bg-white/10">{dark ? <Sun size={17} /> : <Moon size={17} />}{dark ? 'מצב בהיר' : 'מצב כהה'}</button>
                 {prefs.dark !== null && <button onClick={() => setPrefs({ dark: null })} className="w-full px-3 py-1.5 text-xs opacity-60 text-right hover:bg-black/5">לפי הגדרות המכשיר</button>}
@@ -155,7 +156,7 @@ export default function TopBar() {
           </div>
         </div>
         {editMode && <div className="h-1 bg-[var(--primary)]" />}
-        {!connected && <div className="text-center text-xs bg-red-600 text-white py-1">אין חיבור לאינטרנט – אפשר להמשיך לצפות, השינויים יישלחו כשהחיבור יחזור</div>}
+        {!connected && <div className="text-center text-xs bg-red-600 text-white py-1">אין חיבור לשרת – אפשר להמשיך לצפות, השינויים יישלחו כשהחיבור יחזור · <Link to="/diag" className="underline font-semibold">בדיקת חיבור</Link></div>}
       </header>
       {searchOpen && <SearchPanel onClose={() => setSearchOpen(false)} />}
     </>
