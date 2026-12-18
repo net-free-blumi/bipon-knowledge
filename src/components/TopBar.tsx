@@ -9,12 +9,12 @@ import { useStore } from '../state/store'
 import { useAuth } from '../state/auth'
 import { Avatar } from './ui'
 import SearchPanel from './SearchPanel'
-import { exportAll, markProposalSeen } from '../lib/data'
+import { markProposalSeen } from '../lib/data'
 import { timeAgo } from '../lib/util'
 import { APP_NAME } from '../lib/config'
 
 export default function TopBar() {
-  const { editMode, setEditMode, presence, pending, myUpdates, saveState, connected, prefs, setPrefs, dark, toast } = useStore()
+  const { editMode, setEditMode, presence, pending, myUpdates, saveState, connected, prefs, setPrefs, dark } = useStore()
   const { actor, isAdmin, logout } = useAuth()
   const nav = useNavigate()
   const loc = useLocation()
@@ -36,19 +36,6 @@ export default function TopBar() {
   const online = useMemo(() => Object.values(presence).filter((p) => p.online).sort((a, b) => a.name.localeCompare(b.name)), [presence])
   const offline = useMemo(() => Object.values(presence).filter((p) => !p.online).sort((a, b) => b.lastActive - a.lastActive).slice(0, 10), [presence])
   const bellCount = isAdmin ? pending.length : myUpdates.length
-
-  const doExport = async () => {
-    try {
-      const data = await exportAll()
-      const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' })
-      const a = document.createElement('a')
-      a.href = URL.createObjectURL(blob)
-      a.download = `knowledge-backup-${new Date().toISOString().slice(0, 10)}.json`
-      a.click()
-      URL.revokeObjectURL(a.href)
-      toast('הקובץ ירד ✓')
-    } catch { toast('הייצוא נכשל', 'err') }
-  }
 
   return (
     <>
@@ -156,7 +143,7 @@ export default function TopBar() {
                 <MItem to="/design" icon={<Palette size={17} />} label="עיצוב ותצוגה" />
                 <MItem to="/trash" icon={<Trash2 size={17} />} label="סל מחזור" />
                 {isAdmin && <MItem to="/users" icon={<ShieldCheck size={17} />} label="ניהול משתמשים וגיבויים" />}
-                <button onClick={doExport} className="w-full flex items-center gap-2 px-3 py-2.5 hover:bg-black/5 dark:hover:bg-white/10"><Download size={17} />ייצוא כל המידע (JSON)</button>
+                <MItem to="/export" icon={<Download size={17} />} label="ייצוא המידע (Excel / PDF / Word)" />
                 <button onClick={() => setPrefs({ dark: !dark })} className="w-full flex items-center gap-2 px-3 py-2.5 hover:bg-black/5 dark:hover:bg-white/10">{dark ? <Sun size={17} /> : <Moon size={17} />}{dark ? 'מצב בהיר' : 'מצב כהה'}</button>
                 {prefs.dark !== null && <button onClick={() => setPrefs({ dark: null })} className="w-full px-3 py-1.5 text-xs opacity-60 text-right hover:bg-black/5">לפי הגדרות המכשיר</button>}
                 <button onClick={() => void logout()} className="w-full flex items-center gap-2 px-3 py-2.5 hover:bg-black/5 dark:hover:bg-white/10 text-red-600 border-t border-black/5 dark:border-white/10"><LogOut size={17} />התנתקות</button>

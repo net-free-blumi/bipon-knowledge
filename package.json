@@ -27,6 +27,7 @@
     "@tiptap/react": "^3.35.2",
     "@tiptap/starter-kit": "^3.35.2",
     "dompurify": "^3.5.1",
+    "exceljs": "^4.4.0",
     "firebase": "^13.5.1",
     "lucide-react": "^1.94.0",
     "minisearch": "^7.2.0",
