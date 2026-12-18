@@ -1,0 +1,190 @@
+/**
+ * עורך כרטיסייה: פרטים, תוכן (בלוקים) ועיצוב.
+ * בעת פתיחה לעריכה נלקחת נעילה בענן על הכרטיסייה הזו בלבד.
+ */
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { DndContext, closestCenter, PointerSensor, TouchSensor, KeyboardSensor, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core'
+import { SortableContext, arrayMove, verticalListSortingStrategy, sortableKeyboardCoordinates } from '@dnd-kit/sortable'
+import { Lock, Plus } from 'lucide-react'
+import type { Block, BlockType, KNode } from '../lib/types'
+import { useStore } from '../state/store'
+import { useAuth } from '../state/auth'
+import { acquireLock, setPresenceWhere } from '../lib/realtime'
+import { makeNode } from '../lib/data'
+import { createNodeOp, newTagOps, updateNodeOp, allTagsOf } from '../lib/ops'
+import { nextOrder } from '../lib/tree'
+import { uid, formatTime } from '../lib/util'
+import { Modal, EmojiPicker, ColorField, Range, Field } from './ui'
+import { TagInput } from './TagInput'
+import BlockEditor, { defaultClick } from './BlockEditor'
+import { BLOCK_ICONS, BLOCK_LABELS } from './BlockView'
+
+type Tab = 'content' | 'details' | 'design'
+
+export default function NodeEditor({ nodeId, parentId, onClose, initialTab = 'content' }: {
+  nodeId?: string; parentId?: string | null; onClose: () => void; initialTab?: Tab
+}) {
+  const { nodes, tags, change, pending, toast } = useStore()
+  const { actor, isAdmin } = useAuth()
+  const original = nodeId ? nodes.get(nodeId) : undefined
+  const isNew = !original
+  const [draft, setDraft] = useState<KNode>(() =>
+    original ? structuredClone(original) : makeNode({ parentId: parentId ?? null, title: '', order: nextOrder(nodes, parentId ?? null) }, actor!))
+  const [tab, setTab] = useState<Tab>(isNew ? 'details' : initialTab)
+  const [lockState, setLockState] = useState<'pending' | 'ok' | 'denied'>(isNew ? 'ok' : 'pending')
+  const [holder, setHolder] = useState('')
+  const [saving, setSaving] = useState(false)
+  const releaseRef = useRef<(() => Promise<void>) | null>(null)
+
+  useEffect(() => {
+    if (isNew || !actor) return
+    let alive = true
+    void acquireLock(nodeId!, { uid: actor.uid, name: actor.name, email: actor.email }).then((r) => {
+      if (!alive) { if (r.ok) void r.release(); return }
+      if (r.ok) { releaseRef.current = r.release; setLockState('ok'); setPresenceWhere(actor.uid, location.pathname, nodeId!) }
+      else { setLockState('denied'); setHolder(r.holder?.name || 'עובד אחר') }
+    }).catch(() => { if (alive) { setLockState('denied'); setHolder('?') } })
+    return () => {
+      alive = false
+      void releaseRef.current?.()
+      setPresenceWhere(actor.uid, location.pathname, null)
+    }
+  }, [isNew, nodeId, actor])
+
+  const pendingHere = useMemo(() => pending.filter((p) => p.ops.some((o) => o.id === nodeId)), [pending, nodeId])
+
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
+    useSensor(TouchSensor, { activationConstraint: { delay: 200, tolerance: 8 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+  )
+
+  const set = (p: Partial<KNode>) => setDraft((d) => ({ ...d, ...p }))
+  const setStyle = (p: Partial<KNode['style']>) => setDraft((d) => ({ ...d, style: { ...d.style, ...p } }))
+  const setBlocks = (fn: (b: Block[]) => Block[]) => setDraft((d) => ({ ...d, blocks: fn(d.blocks) }))
+  const addBlock = (type: BlockType) => setBlocks((b) => [...b, { id: uid(), type, content: '', tags: [], onClick: defaultClick(type) }])
+
+  const onDragEnd = (e: DragEndEvent) => {
+    if (!e.over || e.active.id === e.over.id) return
+    setBlocks((b) => arrayMove(b, b.findIndex((x) => x.id === e.active.id), b.findIndex((x) => x.id === e.over!.id)))
+  }
+
+  const dirty = isNew || JSON.stringify(original) !== JSON.stringify(draft)
+
+  const save = async () => {
+    if (!draft.title.trim()) { toast('חובה לתת שם לכרטיסייה', 'err'); setTab('details'); return }
+    if (!dirty) { onClose(); return }
+    setSaving(true)
+    const ops = [
+      ...newTagOps(allTagsOf(draft), tags),
+      isNew ? createNodeOp(draft) : updateNodeOp(original!, draft),
+    ]
+    const r = await change(ops, isNew ? `יצירת "${draft.title}"` : `עריכת "${draft.title}"`, isNew ? 'create' : 'edit')
+    setSaving(false)
+    if (r !== 'error') onClose()
+  }
+
+  const readOnly = lockState !== 'ok'
+
+  return (
+    <Modal open onClose={onClose} wide
+      title={<span className="flex items-center gap-2">{draft.icon} {isNew ? 'כרטיסייה חדשה' : `עריכת ${original!.title}`}</span>}
+      footer={<>
+        {!isAdmin && !readOnly && <span className="text-xs opacity-70 self-center ml-auto">השינוי יישלח לאישור המנהל</span>}
+        <button className="btn btn-soft" onClick={onClose}>ביטול</button>
+        <button className="btn btn-primary" disabled={readOnly || saving} onClick={save}>
+          {saving ? 'שומר…' : isAdmin ? 'שמירה' : 'שליחה לאישור'}
+        </button>
+      </>}>
+      {lockState === 'pending' && <div className="mb-3 text-sm opacity-70">בודק נעילה…</div>}
+      {lockState === 'denied' && (
+        <div className="mb-3 p-3 rounded-xl bg-amber-100 text-amber-900 flex items-center gap-2">
+          <Lock size={18} /> {holder} עורך את הכרטיסייה הזו כרגע. אפשר לצפות, ואפשר לערוך אחרי שישחרר.
+        </div>
+      )}
+      {pendingHere.length > 0 && (
+        <div className="mb-3 p-3 rounded-xl bg-sky-100 text-sky-900 text-sm">
+          יש {pendingHere.length} הצעות ממתינות לאישור על הכרטיסייה הזו ({pendingHere.map((p) => `${p.authorName}, ${formatTime(p.createdAt)}`).join(' · ')}).
+        </div>
+      )}
+      <div className="flex gap-1 mb-4 p-1 rounded-xl bg-black/5 dark:bg-white/5 w-fit">
+        {(['content', 'details', 'design'] as Tab[]).map((t) => (
+          <button key={t} onClick={() => setTab(t)} className={`px-4 py-1.5 rounded-lg text-sm font-medium ${tab === t ? 'bg-[var(--card)] shadow' : 'opacity-70'}`}>
+            {t === 'content' ? 'תוכן' : t === 'details' ? 'פרטים ותגיות' : 'עיצוב'}
+          </button>
+        ))}
+      </div>
+
+      <fieldset disabled={readOnly} className="min-w-0">
+        {tab === 'details' && (
+          <div className="space-y-4">
+            <Field label="שם הכרטיסייה"><input className="input text-lg" autoFocus value={draft.title} onChange={(e) => set({ title: e.target.value })} /></Field>
+            <div><div className="text-sm mb-1 opacity-80">אייקון</div><EmojiPicker value={draft.icon} onChange={(icon) => set({ icon })} /></div>
+            <div><div className="text-sm mb-1 opacity-80">תגיות</div><TagInput value={draft.tags} onChange={(t) => set({ tags: t })} /></div>
+            <label className="flex items-center gap-2"><input type="checkbox" checked={draft.pinned} onChange={(e) => set({ pinned: e.target.checked })} className="w-5 h-5 accent-[var(--primary)]" /> 📌 נעיצה בדף הבית לכל העובדים</label>
+          </div>
+        )}
+
+        {tab === 'content' && (
+          <div className="space-y-3">
+            {draft.blocks.length === 0 && <div className="text-center opacity-60 py-6">עדיין אין תוכן. הוסיפו בלוק למטה 👇</div>}
+            <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
+              <SortableContext items={draft.blocks.map((b) => b.id)} strategy={verticalListSortingStrategy}>
+                {draft.blocks.map((b, i) => (
+                  <BlockEditor key={b.id} block={b} first={i === 0} last={i === draft.blocks.length - 1}
+                    onChange={(nb) => setBlocks((bs) => bs.map((x) => (x.id === b.id ? nb : x)))}
+                    onDelete={() => setBlocks((bs) => bs.filter((x) => x.id !== b.id))}
+                    onDuplicate={() => setBlocks((bs) => { const c = [...bs]; c.splice(i + 1, 0, { ...structuredClone(b), id: uid() }); return c })}
+                    onMove={(dir) => setBlocks((bs) => arrayMove(bs, i, i + dir))} />
+                ))}
+              </SortableContext>
+            </DndContext>
+            <div className="pt-2">
+              <div className="text-sm opacity-70 mb-2 flex items-center gap-1"><Plus size={14} /> הוספת בלוק</div>
+              <div className="flex flex-wrap gap-2">
+                {(Object.keys(BLOCK_LABELS) as BlockType[]).map((t) => (
+                  <button key={t} className="btn btn-soft !min-h-9 !py-1 text-sm" onClick={() => addBlock(t)}>{BLOCK_ICONS[t]} {BLOCK_LABELS[t]}</button>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {tab === 'design' && (
+          <div className="grid sm:grid-cols-2 gap-5">
+            <ColorField label="צבע רקע" value={draft.style.bg} onChange={(bg) => setStyle({ bg })} />
+            <ColorField label="צבע טקסט" value={draft.style.color} onChange={(color) => setStyle({ color })} />
+            <ColorField label="צבע מסגרת" value={draft.style.border} onChange={(border) => setStyle({ border })} />
+            <Field label="צל">
+              <select className="input" value={draft.style.shadow || ''} onChange={(e) => setStyle({ shadow: (e.target.value || undefined) as never })}>
+                <option value="">לפי ההגדרה הכללית</option><option value="none">ללא</option><option value="sm">עדין</option><option value="md">בינוני</option><option value="lg">חזק</option>
+              </select>
+            </Field>
+            <Range label="רוחב (עמודות)" value={draft.style.colSpan || 1} min={1} max={6} onChange={(colSpan) => setStyle({ colSpan })} />
+            <Range label="גובה (שורות)" value={draft.style.rowSpan || 1} min={1} max={4} onChange={(rowSpan) => setStyle({ rowSpan })} />
+            <Range label="עיגול פינות" value={draft.style.radius ?? 16} min={0} max={40} unit="px" onChange={(radius) => setStyle({ radius })} />
+            <Range label="ריווח פנימי" value={draft.style.padding ?? 16} min={4} max={48} unit="px" onChange={(padding) => setStyle({ padding })} />
+            <Range label="גודל כותרת" value={draft.style.titleSize ?? 18} min={12} max={40} unit="px" onChange={(titleSize) => setStyle({ titleSize })} />
+            <Field label="יישור">
+              <select className="input" value={draft.style.align || ''} onChange={(e) => setStyle({ align: (e.target.value || undefined) as never })}>
+                <option value="">ימין (ברירת מחדל)</option><option value="center">מרכז</option><option value="left">שמאל</option>
+              </select>
+            </Field>
+            <Range label="עמודות לתתי-כרטיסיות (0 = אוטומטי)" value={draft.style.childColumns ?? 0} min={0} max={8} onChange={(childColumns) => setStyle({ childColumns })} />
+            <div>
+              <div className="text-sm mb-1 opacity-80">תצוגה מקדימה</div>
+              <div className="p-4 flex flex-col gap-1 shadow" style={{
+                background: draft.style.bg || 'var(--card)', color: draft.style.color, borderRadius: draft.style.radius ?? 16,
+                border: draft.style.border ? `2px solid ${draft.style.border}` : undefined, textAlign: draft.style.align,
+              }}>
+                <span className="text-3xl">{draft.icon}</span>
+                <span className="font-semibold" style={{ fontSize: draft.style.titleSize ?? 18 }}>{draft.title || 'שם הכרטיסייה'}</span>
+              </div>
+            </div>
+            <button className="btn btn-soft sm:col-span-2" onClick={() => set({ style: {} })}>איפוס העיצוב</button>
+          </div>
+        )}
+      </fieldset>
+    </Modal>
+  )
+}

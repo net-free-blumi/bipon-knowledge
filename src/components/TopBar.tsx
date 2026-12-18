@@ -1,0 +1,186 @@
+/** תפריט עליון קבוע – מופיע בכל עמוד, מותאם למחשב ולמובייל */
+import { useEffect, useMemo, useState } from 'react'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
+import {
+  ArrowRight, ArrowLeft, Home, Search, Eye, PenLine, Star, History, Users, Bell, Moon, Sun, LogOut, Palette, Tags, Trash2,
+  ShieldCheck, Download, CloudOff, Check, Loader2, AlertTriangle, Inbox, Menu,
+} from 'lucide-react'
+import { useStore } from '../state/store'
+import { useAuth } from '../state/auth'
+import { Avatar } from './ui'
+import SearchPanel from './SearchPanel'
+import { exportAll, markProposalSeen } from '../lib/data'
+import { timeAgo } from '../lib/util'
+import { APP_NAME } from '../lib/config'
+
+export default function TopBar() {
+  const { editMode, setEditMode, presence, pending, myUpdates, saveState, connected, prefs, setPrefs, dark, toast } = useStore()
+  const { actor, isAdmin, logout } = useAuth()
+  const nav = useNavigate()
+  const loc = useLocation()
+  const [searchOpen, setSearchOpen] = useState(false)
+  const [menu, setMenu] = useState<'' | 'online' | 'profile' | 'bell'>('')
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement)?.tagName
+      const typing = tag === 'INPUT' || tag === 'TEXTAREA' || (e.target as HTMLElement)?.isContentEditable
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); setSearchOpen(true) }
+      else if (e.key === '/' && !typing) { e.preventDefault(); setSearchOpen(true) }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
+  useEffect(() => setMenu(''), [loc.pathname])
+
+  const online = useMemo(() => Object.values(presence).filter((p) => p.online).sort((a, b) => a.name.localeCompare(b.name)), [presence])
+  const offline = useMemo(() => Object.values(presence).filter((p) => !p.online).sort((a, b) => b.lastActive - a.lastActive).slice(0, 10), [presence])
+  const bellCount = isAdmin ? pending.length : myUpdates.length
+
+  const doExport = async () => {
+    try {
+      const data = await exportAll()
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' })
+      const a = document.createElement('a')
+      a.href = URL.createObjectURL(blob)
+      a.download = `knowledge-backup-${new Date().toISOString().slice(0, 10)}.json`
+      a.click()
+      URL.revokeObjectURL(a.href)
+      toast('הקובץ ירד ✓')
+    } catch { toast('הייצוא נכשל', 'err') }
+  }
+
+  return (
+    <>
+      <header className="sticky top-0 z-40 bg-[var(--card)]/90 dark:text-slate-100 backdrop-blur border-b border-black/5 dark:border-white/10" style={{ paddingTop: 'env(safe-area-inset-top)' }}>
+        <div className="max-w-[1800px] mx-auto flex items-center gap-1 px-2 sm:px-4 h-14">
+          <button className="icon-btn" onClick={() => nav(-1)} aria-label="אחורה" title="אחורה"><ArrowRight size={20} /></button>
+          <button className="icon-btn hidden sm:inline-flex" onClick={() => nav(1)} aria-label="קדימה" title="קדימה"><ArrowLeft size={20} /></button>
+          <Link to="/" className="icon-btn" aria-label="בית" title="דף הבית"><Home size={20} /></Link>
+          <Link to="/" className="font-bold text-primary hidden md:block mx-1 whitespace-nowrap">{APP_NAME}</Link>
+
+          <button onClick={() => setSearchOpen(true)} className="flex-1 min-w-0 mx-1 flex items-center gap-2 h-10 px-3 rounded-xl bg-black/5 dark:bg-white/10 text-sm opacity-80 hover:opacity-100 max-w-xl">
+            <Search size={18} className="shrink-0" /><span className="truncate">חיפוש…</span>
+            <kbd className="hidden lg:inline mr-auto text-xs opacity-60 border rounded px-1">Ctrl K</kbd>
+          </button>
+
+          <div className="flex rounded-xl bg-black/5 dark:bg-white/10 p-0.5 shrink-0" role="group" aria-label="מצב תצוגה">
+            <button onClick={() => setEditMode(false)} className={`flex items-center gap-1 px-2 sm:px-3 h-9 rounded-lg text-sm ${!editMode ? 'bg-[var(--card)] shadow font-semibold' : 'opacity-70'}`} title="מצב צפייה"><Eye size={17} /><span className="hidden lg:inline">צפייה</span></button>
+            <button onClick={() => setEditMode(true)} className={`flex items-center gap-1 px-2 sm:px-3 h-9 rounded-lg text-sm ${editMode ? 'bg-[var(--primary)] text-white shadow font-semibold' : 'opacity-70'}`} title="מצב עריכה"><PenLine size={17} /><span className="hidden lg:inline">עריכה</span></button>
+          </div>
+
+          <div className="w-7 flex justify-center shrink-0" title={!connected ? 'אין חיבור – שינויים יישמרו כשהחיבור יחזור' : saveState === 'saving' ? 'שומר…' : saveState === 'error' ? 'שגיאת שמירה' : 'הכל שמור'}>
+            {!connected ? <CloudOff size={18} className="text-red-500" /> : saveState === 'saving' ? <Loader2 size={18} className="animate-spin opacity-70" /> : saveState === 'error' ? <AlertTriangle size={18} className="text-red-500" /> : <Check size={18} className="text-emerald-500 opacity-70" />}
+          </div>
+
+          <Link to="/favorites" className="icon-btn hidden md:inline-flex" title="מועדפים"><Star size={20} /></Link>
+          <Link to="/history" className="icon-btn hidden md:inline-flex" title="היסטוריית שינויים"><History size={20} /></Link>
+
+          <div className="relative hidden sm:block">
+            <button className="icon-btn relative" onClick={() => setMenu(menu === 'online' ? '' : 'online')} title="מחוברים עכשיו">
+              <Users size={20} />
+              <span className="absolute -top-0.5 -left-0.5 bg-emerald-500 text-white text-[10px] rounded-full min-w-4 h-4 px-1 flex items-center justify-center">{online.length}</span>
+            </button>
+            {menu === 'online' && (
+              <Dropdown onClose={() => setMenu('')}>
+                <div className="px-3 py-2 text-xs opacity-60">מחוברים עכשיו</div>
+                {online.map((p) => (
+                  <div key={p.uid} className="flex items-center gap-2 px-3 py-2">
+                    <Avatar src={p.photo} name={p.name} size={30} ring="#22c55e" />
+                    <div className="min-w-0"><div className="text-sm font-medium truncate">{p.name}</div>
+                      <div className="text-xs opacity-60 truncate">{p.editing ? '✏️ עורך עכשיו' : 'פעיל'} · {timeAgo(p.lastActive)}</div></div>
+                  </div>
+                ))}
+                {offline.length > 0 && <div className="px-3 py-2 text-xs opacity-60 border-t border-black/5 dark:border-white/10">לא מחוברים</div>}
+                {offline.map((p) => (
+                  <div key={p.uid} className="flex items-center gap-2 px-3 py-1.5 opacity-60">
+                    <Avatar src={p.photo} name={p.name} size={24} />
+                    <div className="text-sm truncate">{p.name} · {timeAgo(p.lastActive)}</div>
+                  </div>
+                ))}
+              </Dropdown>
+            )}
+          </div>
+
+          <div className="relative">
+            <button className="icon-btn relative" onClick={() => setMenu(menu === 'bell' ? '' : 'bell')} title={isAdmin ? 'הצעות לאישור' : 'התראות'}>
+              {isAdmin ? <Inbox size={20} /> : <Bell size={20} />}
+              {bellCount > 0 && <span className="absolute -top-0.5 -left-0.5 bg-red-500 text-white text-[10px] rounded-full min-w-4 h-4 px-1 flex items-center justify-center">{bellCount}</span>}
+            </button>
+            {menu === 'bell' && (
+              <Dropdown onClose={() => setMenu('')}>
+                {isAdmin ? (
+                  <>
+                    <div className="px-3 py-2 text-xs opacity-60">{pending.length ? `${pending.length} הצעות ממתינות לאישורך` : 'אין הצעות ממתינות 🎉'}</div>
+                    {pending.slice(0, 6).map((p) => (
+                      <Link key={p.id} to="/review" className="flex items-center gap-2 px-3 py-2 hover:bg-black/5 dark:hover:bg-white/10">
+                        <Avatar src={p.authorPhoto} name={p.authorName} size={26} />
+                        <div className="min-w-0"><div className="text-sm truncate">{p.summary}</div><div className="text-xs opacity-60">{p.authorName} · {timeAgo(p.createdAt)}</div></div>
+                      </Link>
+                    ))}
+                    <Link to="/review" className="block text-center text-sm text-primary py-2 border-t border-black/5 dark:border-white/10">למסך האישורים</Link>
+                  </>
+                ) : (
+                  <>
+                    <div className="px-3 py-2 text-xs opacity-60">{myUpdates.length ? 'עדכונים על ההצעות שלך' : 'אין עדכונים חדשים'}</div>
+                    {myUpdates.map((p) => (
+                      <button key={p.id} onClick={() => void markProposalSeen(p.id)} className="w-full text-right px-3 py-2 hover:bg-black/5 dark:hover:bg-white/10">
+                        <div className="text-sm">{p.status === 'approved' ? '✅ אושר:' : '❌ נדחה:'} {p.summary}</div>
+                        {p.reviewerNote && <div className="text-xs opacity-70">הערת המנהל: {p.reviewerNote}</div>}
+                      </button>
+                    ))}
+                    <Link to="/review" className="block text-center text-sm text-primary py-2 border-t border-black/5 dark:border-white/10">ההצעות שלי ({pending.length} ממתינות)</Link>
+                  </>
+                )}
+              </Dropdown>
+            )}
+          </div>
+
+          <div className="relative">
+            <button onClick={() => setMenu(menu === 'profile' ? '' : 'profile')} className="flex items-center gap-1 rounded-full p-0.5 hover:ring-2 ring-[var(--primary)]/40" aria-label="תפריט משתמש">
+              <span className="sm:hidden icon-btn !w-8 !h-8"><Menu size={18} /></span>
+              <span className="hidden sm:block"><Avatar src={actor?.photo} name={actor?.name} size={34} /></span>
+            </button>
+            {menu === 'profile' && (
+              <Dropdown onClose={() => setMenu('')}>
+                <div className="flex items-center gap-2 px-3 py-3 border-b border-black/5 dark:border-white/10">
+                  <Avatar src={actor?.photo} name={actor?.name} size={38} />
+                  <div className="min-w-0"><div className="font-medium truncate">{actor?.name}</div><div className="text-xs opacity-60 truncate" dir="ltr">{actor?.email}</div>
+                    <div className="text-xs mt-0.5">{isAdmin ? '👑 מנהל ראשי' : '🧑‍🔧 עובד מורשה'}</div></div>
+                </div>
+                <MItem to="/favorites" icon={<Star size={17} />} label="המועדפים שלי" />
+                <MItem to="/history" icon={<History size={17} />} label="היסטוריית שינויים" />
+                <MItem to="/review" icon={<Inbox size={17} />} label={isAdmin ? 'אישור הצעות' : 'ההצעות שלי'} />
+                <MItem to="/online" icon={<Users size={17} />} label={`מחוברים (${online.length})`} />
+                <MItem to="/tags" icon={<Tags size={17} />} label="תגיות" />
+                <MItem to="/design" icon={<Palette size={17} />} label="עיצוב ותצוגה" />
+                <MItem to="/trash" icon={<Trash2 size={17} />} label="סל מחזור" />
+                {isAdmin && <MItem to="/users" icon={<ShieldCheck size={17} />} label="ניהול משתמשים וגיבויים" />}
+                <button onClick={doExport} className="w-full flex items-center gap-2 px-3 py-2.5 hover:bg-black/5 dark:hover:bg-white/10"><Download size={17} />ייצוא כל המידע (JSON)</button>
+                <button onClick={() => setPrefs({ dark: !dark })} className="w-full flex items-center gap-2 px-3 py-2.5 hover:bg-black/5 dark:hover:bg-white/10">{dark ? <Sun size={17} /> : <Moon size={17} />}{dark ? 'מצב בהיר' : 'מצב כהה'}</button>
+                {prefs.dark !== null && <button onClick={() => setPrefs({ dark: null })} className="w-full px-3 py-1.5 text-xs opacity-60 text-right hover:bg-black/5">לפי הגדרות המכשיר</button>}
+                <button onClick={() => void logout()} className="w-full flex items-center gap-2 px-3 py-2.5 hover:bg-black/5 dark:hover:bg-white/10 text-red-600 border-t border-black/5 dark:border-white/10"><LogOut size={17} />התנתקות</button>
+              </Dropdown>
+            )}
+          </div>
+        </div>
+        {editMode && <div className="h-1 bg-[var(--primary)]" />}
+        {!connected && <div className="text-center text-xs bg-red-600 text-white py-1">אין חיבור לאינטרנט – אפשר להמשיך לצפות, השינויים יישלחו כשהחיבור יחזור</div>}
+      </header>
+      {searchOpen && <SearchPanel onClose={() => setSearchOpen(false)} />}
+    </>
+  )
+}
+
+function Dropdown({ children, onClose }: { children: React.ReactNode; onClose: () => void }) {
+  return (
+    <>
+      <div className="fixed inset-0 z-40" onClick={onClose} />
+      <div className="absolute left-0 top-12 z-50 w-72 max-w-[calc(100vw-1rem)] max-h-[75vh] overflow-y-auto panel shadow-2xl border border-black/10 dark:border-white/10 text-sm py-1">{children}</div>
+    </>
+  )
+}
+
+function MItem({ to, icon, label }: { to: string; icon: React.ReactNode; label: string }) {
+  return <Link to={to} className="flex items-center gap-2 px-3 py-2.5 hover:bg-black/5 dark:hover:bg-white/10">{icon}{label}</Link>
+}

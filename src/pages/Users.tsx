@@ -1,0 +1,107 @@
+/** ניהול משתמשים, נעילות וגיבויים – מנהל ראשי בלבד (נאכף גם בחוקי האבטחה) */
+import { useEffect, useRef, useState } from 'react'
+import { collection, onSnapshot } from 'firebase/firestore'
+import { db } from '../lib/firebase'
+import { useStore } from '../state/store'
+import { useAuth } from '../state/auth'
+import { importAll, removeUser, setUserStatus, upsertUser } from '../lib/data'
+import { forceReleaseLock } from '../lib/realtime'
+import type { AppUser } from '../lib/types'
+import { Avatar, Empty } from '../components/ui'
+import { formatTime, timeAgo } from '../lib/util'
+import { ADMIN_EMAIL } from '../lib/config'
+
+export default function Users() {
+  const { isAdmin, actor } = useAuth()
+  const { presence, locks, nodes, toast } = useStore()
+  const [users, setUsers] = useState<AppUser[]>([])
+  const [email, setEmail] = useState('')
+  const [name, setName] = useState('')
+  const fileRef = useRef<HTMLInputElement>(null)
+
+  useEffect(() => {
+    if (!isAdmin) return
+    return onSnapshot(collection(db, 'users'), (s) => setUsers(s.docs.map((d) => d.data() as AppUser).sort((a, b) => a.email.localeCompare(b.email))))
+  }, [isAdmin])
+
+  if (!isAdmin) return <Empty icon="🔒" text="המסך הזה זמין רק למנהל הראשי" />
+
+  const add = async () => {
+    const e = email.trim().toLowerCase()
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e)) return toast('כתובת מייל לא תקינה', 'err')
+    await upsertUser(e, name.trim()).then(() => { toast('העובד נוסף ✓'); setEmail(''); setName('') }).catch(() => toast('ההוספה נכשלה', 'err'))
+  }
+
+  const onlineByEmail = new Map(Object.values(presence).map((p) => [p.email, p]))
+  const activeLocks = Object.entries(locks)
+
+  const doImport = async (file: File) => {
+    try {
+      const data = JSON.parse(await file.text())
+      if (!window.confirm('לשחזר את כל המידע מהקובץ? פריטים קיימים עם אותו מזהה יוחלפו (הכל נרשם בהיסטוריה).')) return
+      const n = await importAll(data, actor!, nodes)
+      toast(`שוחזרו ${n} פריטים ✓`)
+    } catch (e) {
+      console.error(e)
+      toast('קובץ לא תקין או שהשחזור נכשל', 'err')
+    }
+  }
+
+  return (
+    <div className="space-y-6">
+      <h1 className="text-2xl font-bold">ניהול משתמשים</h1>
+      <section className="panel p-4 shadow-sm">
+        <h2 className="font-semibold mb-3">הוספת עובד מורשה</h2>
+        <div className="flex flex-col sm:flex-row gap-2">
+          <input className="input" dir="ltr" type="email" placeholder="worker@gmail.com" value={email} onChange={(e) => setEmail(e.target.value)} />
+          <input className="input" placeholder="שם (לא חובה)" value={name} onChange={(e) => setName(e.target.value)} />
+          <button className="btn btn-primary shrink-0" onClick={add}>הוספה</button>
+        </div>
+        <p className="text-xs opacity-60 mt-2">העובד יוכל להיכנס עם חשבון Google של הכתובת הזו. כל שינוי שלו יגיע אליך לאישור.</p>
+      </section>
+
+      <section className="panel shadow-sm divide-y divide-black/5 dark:divide-white/5">
+        {users.map((u) => {
+          const p = onlineByEmail.get(u.email)
+          const isMain = u.email === ADMIN_EMAIL
+          return (
+            <div key={u.email} className="flex flex-wrap items-center gap-3 px-4 py-3">
+              <Avatar src={u.photo} name={u.name || u.email} size={38} ring={p?.online ? '#22c55e' : undefined} />
+              <div className="flex-1 min-w-0">
+                <div className="font-medium truncate">{u.name || '—'} {isMain && '👑'} {u.status === 'blocked' && <span className="text-red-600 text-xs">(חסום)</span>}</div>
+                <div className="text-xs opacity-60 truncate" dir="ltr">{u.email}</div>
+                <div className="text-xs opacity-60">{p?.online ? '🟢 מחובר עכשיו' : u.lastSeen ? `נראה ${timeAgo(u.lastSeen)}` : 'עוד לא נכנס'} · נוסף {formatTime(u.addedAt)}</div>
+              </div>
+              {!isMain && (
+                <div className="flex gap-2">
+                  {u.status === 'active'
+                    ? <button className="btn btn-soft" onClick={() => void setUserStatus(u.email, 'blocked').then(() => toast('נחסם'))}>חסימה</button>
+                    : <button className="btn btn-soft" onClick={() => void setUserStatus(u.email, 'active').then(() => toast('החסימה שוחררה'))}>שחרור חסימה</button>}
+                  <button className="btn btn-danger" onClick={() => window.confirm(`להסיר את ${u.email}?`) && void removeUser(u.email).then(() => toast('הוסר'))}>הסרה</button>
+                </div>
+              )}
+            </div>
+          )
+        })}
+      </section>
+
+      <section className="panel p-4 shadow-sm">
+        <h2 className="font-semibold mb-3">🔒 נעילות עריכה פעילות</h2>
+        {activeLocks.length === 0 && <div className="text-sm opacity-60">אין כרגע נעילות</div>}
+        {activeLocks.map(([nid, l]) => (
+          <div key={nid} className="flex items-center gap-2 py-2 text-sm flex-wrap">
+            <span className="flex-1">{nodes.get(nid)?.title ?? nid} – {l.name} {l.expiresAt < Date.now() && <span className="text-amber-600">(פג תוקף)</span>}</span>
+            <button className="btn btn-soft" onClick={() => void forceReleaseLock(nid).then(() => toast('הנעילה שוחררה'))}>שחרור נעילה</button>
+          </div>
+        ))}
+      </section>
+
+      <section className="panel p-4 shadow-sm space-y-2">
+        <h2 className="font-semibold">💾 גיבוי ושחזור</h2>
+        <p className="text-sm opacity-70">ייצוא מלא זמין בתפריט המשתמש (“ייצוא כל המידע”). גיבוי אוטומטי יומי רץ דרך GitHub Actions (ראו המדריך). כאן אפשר לשחזר מקובץ גיבוי:</p>
+        <input ref={fileRef} type="file" accept="application/json" hidden onChange={(e) => e.target.files?.[0] && void doImport(e.target.files[0])} />
+        <button className="btn btn-soft" onClick={() => fileRef.current?.click()}>שחזור מקובץ גיבוי…</button>
+      </section>
+    </div>
+  )
+}

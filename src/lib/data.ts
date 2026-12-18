@@ -1,0 +1,278 @@
+/**
+ * שכבת הנתונים: כל שינוי תוכן עובר דרך applyChange.
+ * – מנהל: השינוי נכתב ישירות (commitOps) + נרשם בהיסטוריה + נשמרת גרסה קודמת.
+ * – עובד: נוצרת "הצעת שינוי" (proposals) שממתינה לאישור המנהל.
+ * חוקי האבטחה ב-Firestore אוכפים זאת גם בצד השרת: רק המנהל רשאי לכתוב לתוכן החי.
+ */
+import {
+  collection, doc, getDoc, getDocs, writeBatch, setDoc, updateDoc, deleteDoc, addDoc, query, where, limit,
+} from 'firebase/firestore'
+import { ref, set, remove } from 'firebase/database'
+import { db, rtdb } from './firebase'
+import type { AppUser, ChangeOp, KNode, Proposal, ThemeSettings, UserPrefs, Collection } from './types'
+import { clean, emailKey, rtdbEmailKey, uid } from './util'
+import { ADMIN_EMAIL } from './config'
+
+export interface Actor {
+  uid: string
+  email: string
+  name: string
+  photo: string
+  isAdmin: boolean
+}
+
+export const defaultTheme: ThemeSettings = {
+  primary: '#4f46e5',
+  background: '#f1f5f9',
+  backgroundDark: '#0b1120',
+  cardBg: '#ffffff',
+  cardBgDark: '#1e293b',
+  fontFamily: 'Rubik',
+  baseFontSize: 16,
+  radius: 16,
+  gap: 14,
+  shadow: 'sm',
+  colsMobile: 2,
+  colsTablet: 3,
+  colsDesktop: 4,
+  colsWide: 6,
+  cardMinHeight: 110,
+  synonyms: [
+    ['imei', 'קוד בדיקת מכשיר', 'בדיקת מכשיר', '*#06#', 'מספר סידורי'],
+    ['שיאומי', 'xiaomi', 'רדמי', 'redmi', 'פוקו', 'poco'],
+    ['אייפון', 'iphone', 'אפל', 'apple'],
+    ['סמסונג', 'samsung', 'גלקסי', 'galaxy'],
+    ['ניוד', 'ניודים', 'העברת מספר'],
+    ['סינון', 'סינונים', 'נטסמארט', 'הדרן', 'עסקן'],
+  ],
+}
+
+export function makeNode(partial: Partial<KNode> & { parentId: string | null; title: string }, actor: Actor): KNode {
+  const now = Date.now()
+  return {
+    id: uid(),
+    icon: '📁',
+    order: 1000,
+    tags: [],
+    blocks: [],
+    style: {},
+    pinned: false,
+    deleted: false,
+    deleteBatch: null,
+    rev: 0,
+    createdAt: now,
+    createdBy: actor.email,
+    updatedAt: now,
+    updatedBy: actor.email,
+    ...partial,
+  }
+}
+
+function titleOf(op: ChangeOp): string {
+  const a = (op.after ?? op.before ?? {}) as { title?: string; name?: string }
+  return a.title ?? a.name ?? op.id
+}
+
+/** כתיבה ישירה של שינויים (מנהל בלבד – נאכף בחוקי האבטחה) */
+export async function commitOps(
+  ops: ChangeOp[],
+  actor: Actor,
+  meta: { summary: string; proposal?: Proposal; rootOf?: (id: string) => string | null },
+) {
+  const now = Date.now()
+  const batchId = uid()
+  // Firestore מגביל 500 פעולות לבאץ' – מחלקים
+  const chunks: ChangeOp[][] = []
+  for (let i = 0; i < ops.length; i += 120) chunks.push(ops.slice(i, i + 120))
+  for (const chunk of chunks) {
+    const batch = writeBatch(db)
+    for (const op of chunk) {
+      const dref = doc(db, op.col, op.id)
+      let after = op.after ? { ...op.after } : null
+      if (op.col === 'nodes' && after) {
+        const prevRev = (op.before as { rev?: number } | null)?.rev ?? 0
+        after = { ...after, id: op.id, rev: prevRev + 1, updatedAt: now, updatedBy: meta.proposal?.authorEmail ?? actor.email }
+      }
+      if (op.action === 'delete' && op.col !== 'nodes') batch.delete(dref)
+      else if (after) batch.set(dref, clean(after))
+
+      const logRef = doc(collection(db, 'auditLogs'))
+      batch.set(logRef, clean({
+        at: now,
+        actorUid: actor.uid,
+        actorEmail: actor.email,
+        actorName: actor.name,
+        action: op.action,
+        col: op.col,
+        itemId: op.id,
+        itemTitle: titleOf(op),
+        rootId: op.col === 'nodes' && meta.rootOf ? meta.rootOf(op.id) : null,
+        before: op.before ?? null,
+        after: after ?? null,
+        summary: meta.summary,
+        batchId,
+        proposalId: meta.proposal?.id ?? null,
+        proposedBy: meta.proposal?.authorName ?? null,
+        proposedByEmail: meta.proposal?.authorEmail ?? null,
+      }))
+      if (op.before && op.col === 'nodes') {
+        const vRef = doc(collection(db, 'versions'))
+        batch.set(vRef, clean({ itemId: op.id, col: op.col, at: now, by: actor.email, snapshot: op.before }))
+      }
+    }
+    if (meta.proposal) {
+      batch.update(doc(db, 'proposals', meta.proposal.id), {
+        status: 'approved', reviewedAt: now, reviewerNote: '', authorSeen: false,
+      })
+    }
+    await batch.commit()
+  }
+}
+
+/** שליחת שינוי: מנהל → מיידי, עובד → הצעה לאישור. מחזיר 'live' או 'proposed' */
+export async function applyChange(
+  ops: ChangeOp[],
+  actor: Actor,
+  summary: string,
+  kind: string,
+  rootOf?: (id: string) => string | null,
+): Promise<'live' | 'proposed'> {
+  if (!ops.length) return 'live'
+  if (actor.isAdmin) {
+    await commitOps(ops, actor, { summary, rootOf })
+    return 'live'
+  }
+  const p: Omit<Proposal, 'id'> = {
+    summary,
+    kind,
+    ops: clean(ops),
+    status: 'pending',
+    authorUid: actor.uid,
+    authorEmail: actor.email,
+    authorName: actor.name,
+    authorPhoto: actor.photo,
+    createdAt: Date.now(),
+    authorSeen: true,
+  }
+  await addDoc(collection(db, 'proposals'), p)
+  return 'proposed'
+}
+
+/** בדיקת התנגשויות: האם הפריט השתנה מאז שהעובד התחיל לערוך */
+export async function findConflicts(p: Proposal): Promise<string[]> {
+  const out: string[] = []
+  for (const op of p.ops) {
+    if (op.col !== 'nodes' || op.action === 'create') continue
+    const snap = await getDoc(doc(db, 'nodes', op.id))
+    const cur = snap.data() as KNode | undefined
+    if (cur && op.baseRev !== undefined && cur.rev !== op.baseRev) out.push(cur.title)
+  }
+  return out
+}
+
+export async function approveProposal(p: Proposal, admin: Actor, rootOf?: (id: string) => string | null) {
+  // מעדכנים את ה-before למצב הנוכחי כדי שההיסטוריה והגרסאות יהיו מדויקות
+  const ops: ChangeOp[] = []
+  for (const op of p.ops) {
+    if (op.col === 'nodes' && op.action !== 'create') {
+      const snap = await getDoc(doc(db, 'nodes', op.id))
+      ops.push({ ...op, before: (snap.data() as Record<string, unknown>) ?? op.before ?? null })
+    } else ops.push(op)
+  }
+  await commitOps(ops, admin, { summary: p.summary, proposal: p, rootOf })
+}
+
+export async function rejectProposal(p: Proposal, note: string) {
+  await updateDoc(doc(db, 'proposals', p.id), { status: 'rejected', reviewedAt: Date.now(), reviewerNote: note, authorSeen: false })
+}
+export async function cancelProposal(p: Proposal) {
+  await updateDoc(doc(db, 'proposals', p.id), { status: 'cancelled', reviewedAt: Date.now() })
+}
+export async function markProposalSeen(id: string) {
+  await updateDoc(doc(db, 'proposals', id), { authorSeen: true })
+}
+
+/* ---------------- ניהול משתמשים (מנהל בלבד) ---------------- */
+
+export async function upsertUser(email: string, name: string) {
+  const id = emailKey(email)
+  const existing = await getDoc(doc(db, 'users', id))
+  const base: AppUser = existing.exists()
+    ? { ...(existing.data() as AppUser), name: name || (existing.data() as AppUser).name, status: 'active' }
+    : { email: id, name, photo: '', status: 'active', role: id === ADMIN_EMAIL ? 'admin' : 'editor', addedAt: Date.now() }
+  await setDoc(doc(db, 'users', id), clean(base))
+  await set(ref(rtdb, `allowed/${rtdbEmailKey(id)}`), true)
+}
+
+export async function setUserStatus(email: string, status: 'active' | 'blocked') {
+  await updateDoc(doc(db, 'users', emailKey(email)), { status })
+  if (status === 'active') await set(ref(rtdb, `allowed/${rtdbEmailKey(email)}`), true)
+  else await remove(ref(rtdb, `allowed/${rtdbEmailKey(email)}`))
+}
+
+export async function removeUser(email: string) {
+  await deleteDoc(doc(db, 'users', emailKey(email)))
+  await remove(ref(rtdb, `allowed/${rtdbEmailKey(email)}`))
+}
+
+/** עדכון פרטי פרופיל של המשתמש עצמו (שם/תמונה/זמן אחרון) */
+export async function touchSelf(email: string, data: { name: string; photo: string; uid: string }) {
+  try {
+    await updateDoc(doc(db, 'users', emailKey(email)), { ...data, lastSeen: Date.now() })
+  } catch {
+    /* המשתמש עדיין לא קיים – לא קריטי */
+  }
+}
+
+/* ---------------- העדפות אישיות ---------------- */
+
+export const defaultPrefs: UserPrefs = { favorites: [], dark: null, columns: 0, compact: false }
+
+export async function savePrefs(uidStr: string, prefs: Partial<UserPrefs>) {
+  await setDoc(doc(db, 'userPrefs', uidStr), clean(prefs), { merge: true })
+}
+
+/* ---------------- תגובות ---------------- */
+
+export async function addComment(nodeId: string, text: string, actor: Actor) {
+  await addDoc(collection(db, 'comments'), {
+    nodeId, text: text.slice(0, 4000), authorUid: actor.uid, authorName: actor.name, authorPhoto: actor.photo, at: Date.now(),
+  })
+}
+export async function deleteComment(id: string) {
+  await deleteDoc(doc(db, 'comments', id))
+}
+export async function loadComments(nodeId: string) {
+  const s = await getDocs(query(collection(db, 'comments'), where('nodeId', '==', nodeId), limit(200)))
+  return s.docs.map((d) => ({ id: d.id, ...d.data() }))
+}
+
+/* ---------------- גיבוי / ייצוא ---------------- */
+
+export async function exportAll(): Promise<Record<string, unknown>> {
+  const cols: string[] = ['nodes', 'tags', 'settings']
+  const out: Record<string, unknown> = { exportedAt: new Date().toISOString(), version: 1 }
+  for (const c of cols) {
+    const s = await getDocs(collection(db, c))
+    out[c] = s.docs.map((d) => ({ _id: d.id, ...d.data() }))
+  }
+  return out
+}
+
+/** שחזור מגיבוי: כותב מחדש את כל הכרטיסיות/תגיות/הגדרות מקובץ JSON (מנהל בלבד) */
+export async function importAll(data: Record<string, unknown>, actor: Actor, current: Map<string, KNode>) {
+  const ops: ChangeOp[] = []
+  for (const c of ['nodes', 'tags', 'settings'] as Collection[]) {
+    const arr = (data[c] as Array<Record<string, unknown>>) || []
+    for (const item of arr) {
+      const { _id, ...rest } = item
+      const id = String(_id)
+      ops.push({
+        col: c, id, action: 'restore', after: rest,
+        before: c === 'nodes' ? ((current.get(id) as unknown as Record<string, unknown>) ?? null) : null,
+      })
+    }
+  }
+  await commitOps(ops, actor, { summary: 'שחזור מגיבוי' })
+  return ops.length
+}

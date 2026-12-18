@@ -1,0 +1,191 @@
+/** סוגי הנתונים של המערכת. כל ישות נשמרת כמסמך נפרד ב-Firestore. */
+
+export type BlockType =
+  | 'text' // טקסט עשיר רגיל
+  | 'copy' // טקסט שמועתק בלחיצה
+  | 'code' // קוד להעתקה
+  | 'select' // טקסט לבחירה ידנית
+  | 'link'
+  | 'image'
+  | 'video'
+  | 'table'
+  | 'note' // הערה מודגשת
+  | 'heading'
+  | 'info' // בלוק מידע
+
+export type ClickAction = 'copy' | 'open' | 'none'
+
+export interface Block {
+  id: string
+  type: BlockType
+  /** HTML לבלוקים עשירים, טקסט רגיל לקוד/העתקה/כותרת */
+  content: string
+  /** כתובת לקישור/תמונה/סרטון */
+  url?: string
+  /** מה קורה בלחיצה על הבלוק */
+  onClick: ClickAction
+  tags: string[]
+  /** עיצוב עצמאי לבלוק (אופציונלי) */
+  style?: { bg?: string; color?: string; align?: 'right' | 'center' | 'left'; dir?: 'rtl' | 'ltr' | 'auto' }
+}
+
+export interface CardStyle {
+  bg?: string
+  color?: string
+  border?: string
+  /** רוחב בעמודות בגריד */
+  colSpan?: number
+  /** גובה בשורות */
+  rowSpan?: number
+  radius?: number
+  shadow?: 'none' | 'sm' | 'md' | 'lg'
+  align?: 'right' | 'center' | 'left'
+  titleSize?: number
+  padding?: number
+  /** מספר עמודות לתתי הכרטיסיות בתוך הכרטיסייה (0 = לפי הגדרה כללית) */
+  childColumns?: number
+}
+
+/** כרטיסייה = קטגוריה = פריט תוכן. כל כרטיסייה יכולה להכיל בלוקים וגם תתי-כרטיסיות. */
+export interface KNode {
+  id: string
+  parentId: string | null
+  title: string
+  icon: string
+  order: number
+  tags: string[]
+  blocks: Block[]
+  style: CardStyle
+  pinned: boolean
+  deleted: boolean
+  deleteBatch?: string | null
+  /** מונה גרסה – עולה בכל שינוי. משמש לזיהוי התנגשויות באישור הצעות */
+  rev: number
+  createdAt: number
+  createdBy: string
+  updatedAt: number
+  updatedBy: string
+}
+
+export interface Tag {
+  id: string // שם התגית בתווים קטנים
+  name: string
+  color: string
+}
+
+export interface ThemeSettings {
+  primary: string
+  background: string
+  backgroundDark: string
+  cardBg: string
+  cardBgDark: string
+  fontFamily: string
+  baseFontSize: number
+  radius: number
+  gap: number
+  shadow: 'none' | 'sm' | 'md' | 'lg'
+  colsMobile: number
+  colsTablet: number
+  colsDesktop: number
+  colsWide: number
+  cardMinHeight: number
+  /** מילים נרדפות לחיפוש חכם: כל שורה היא קבוצה */
+  synonyms: string[][]
+}
+
+export type ChangeAction = 'create' | 'update' | 'delete' | 'restore'
+export type Collection = 'nodes' | 'tags' | 'settings'
+
+export interface ChangeOp {
+  col: Collection
+  id: string
+  action: ChangeAction
+  /** המצב החדש המלא (create/update/restore) */
+  after?: Record<string, unknown> | null
+  /** המצב הקודם (לצורך השוואה ושחזור) */
+  before?: Record<string, unknown> | null
+  /** גרסת הבסיס שעליה נעשה השינוי */
+  baseRev?: number
+}
+
+export type ProposalStatus = 'pending' | 'approved' | 'rejected' | 'cancelled'
+
+export interface Proposal {
+  id: string
+  summary: string
+  kind: string
+  ops: ChangeOp[]
+  status: ProposalStatus
+  authorUid: string
+  authorEmail: string
+  authorName: string
+  authorPhoto: string
+  createdAt: number
+  reviewedAt?: number
+  reviewerNote?: string
+  authorSeen?: boolean
+}
+
+export interface AuditLog {
+  id: string
+  at: number
+  actorUid: string
+  actorEmail: string
+  actorName: string
+  action: string
+  col: Collection
+  itemId: string
+  itemTitle: string
+  rootId: string | null
+  before: Record<string, unknown> | null
+  after: Record<string, unknown> | null
+  proposalId?: string
+  proposedBy?: string
+  proposedByEmail?: string
+}
+
+export interface AppUser {
+  email: string
+  name: string
+  photo: string
+  status: 'active' | 'blocked'
+  role: 'admin' | 'editor'
+  addedAt: number
+  lastSeen?: number
+  uid?: string
+}
+
+export interface UserPrefs {
+  favorites: string[]
+  dark: boolean | null
+  columns: number
+  compact: boolean
+}
+
+export interface Comment {
+  id: string
+  nodeId: string
+  text: string
+  authorUid: string
+  authorName: string
+  authorPhoto: string
+  at: number
+}
+
+export interface PresenceInfo {
+  uid: string
+  name: string
+  photo: string
+  email: string
+  online: boolean
+  lastActive: number
+  where?: string
+  editing?: string | null
+}
+
+export interface LockInfo {
+  uid: string
+  name: string
+  email: string
+  expiresAt: number
+}

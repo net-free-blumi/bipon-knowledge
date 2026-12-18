@@ -1,0 +1,185 @@
+/** עמוד כרטיסייה (וגם דף הבית כש-id ריק): נתיב ניווט, תוכן, תתי-כרטיסיות, תגובות */
+import { useEffect, useMemo, useState } from 'react'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { ChevronLeft, FolderInput, Lock, Pencil, Plus, Star } from 'lucide-react'
+import { collection, limit, onSnapshot, orderBy, query } from 'firebase/firestore'
+import { useStore } from '../state/store'
+import { useAuth } from '../state/auth'
+import { childrenOf, isVisible, pathTo } from '../lib/tree'
+import { db } from '../lib/firebase'
+import CardGrid from '../components/CardGrid'
+import BlockView from '../components/BlockView'
+import NodeEditor from '../components/NodeEditor'
+import MoveDialog from '../components/MoveDialog'
+import Comments from '../components/Comments'
+import { Empty, TagChip } from '../components/ui'
+import { commitOps } from '../lib/data'
+import { buildSeed } from '../lib/seed'
+import { setPresenceWhere } from '../lib/realtime'
+import type { AuditLog } from '../lib/types'
+import { timeAgo } from '../lib/util'
+
+export function Breadcrumbs({ id }: { id: string | null }) {
+  const { nodes } = useStore()
+  const path = id ? pathTo(nodes, id) : []
+  return (
+    <nav className="flex items-center gap-1 text-sm overflow-x-auto scrollbar-thin whitespace-nowrap py-1" aria-label="נתיב ניווט">
+      <Link to="/" className="opacity-70 hover:opacity-100 px-1">🏠 בית</Link>
+      {path.map((p, i) => (
+        <span key={p.id} className="flex items-center gap-1">
+          <ChevronLeft size={14} className="opacity-40" />
+          {i === path.length - 1 ? <span className="font-semibold px-1">{p.icon} {p.title}</span>
+            : <Link to={`/n/${p.id}`} className="opacity-70 hover:opacity-100 px-1">{p.icon} {p.title}</Link>}
+        </span>
+      ))}
+    </nav>
+  )
+}
+
+export default function NodePage() {
+  const { id } = useParams()
+  const nodeId = id ?? null
+  const [params] = useSearchParams()
+  const hl = params.get('b')
+  const nav = useNavigate()
+  const { nodes, ready, editMode, prefs, setPrefs, locks, pending } = useStore()
+  const { isAdmin, actor } = useAuth()
+  const node = nodeId ? nodes.get(nodeId) : null
+  const [editor, setEditor] = useState<{ id?: string; parentId?: string | null; tab?: 'content' | 'details' | 'design' } | null>(null)
+  const [moving, setMoving] = useState<string | null>(null)
+  const [seeding, setSeeding] = useState(false)
+
+  useEffect(() => { if (actor) setPresenceWhere(actor.uid, location.pathname) }, [actor, nodeId])
+  useEffect(() => {
+    if (!hl) return
+    const t = window.setTimeout(() => document.getElementById(`b-${hl}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 200)
+    return () => window.clearTimeout(t)
+  }, [hl, node])
+
+  const kids = useMemo(() => childrenOf(nodes, nodeId), [nodes, nodeId])
+  const pinned = useMemo(() => (nodeId ? [] : [...nodes.values()].filter((n) => n.pinned && isVisible(nodes, n))), [nodes, nodeId])
+  const lock = nodeId ? locks[nodeId] : undefined
+  const lockedByOther = lock && lock.uid !== actor?.uid && lock.expiresAt > Date.now()
+  const pendingHere = pending.filter((p) => p.ops.some((o) => o.id === nodeId || (o.after as { parentId?: string } | null)?.parentId === nodeId))
+
+  if (!ready) return <div className="p-10 text-center opacity-60">טוען…</div>
+  if (nodeId && (!node || !isVisible(nodes, node))) {
+    return <Empty icon="🔍" text="הכרטיסייה לא נמצאה או שנמחקה"><Link to="/" className="btn btn-primary">לדף הבית</Link></Empty>
+  }
+
+  const fav = node ? prefs.favorites.includes(node.id) : false
+  const childCols = node?.style.childColumns
+
+  const seed = async () => {
+    if (!actor) return
+    setSeeding(true)
+    await commitOps(buildSeed(actor), actor, { summary: 'יצירת תוכן ראשוני' }).catch((e) => alert(String(e)))
+    setSeeding(false)
+  }
+
+  return (
+    <div className="space-y-5">
+      <Breadcrumbs id={nodeId} />
+
+      {node && (
+        <section className="panel p-4 sm:p-6 shadow-sm">
+          <div className="flex flex-wrap items-start gap-3">
+            <div className="text-4xl sm:text-5xl leading-none">{node.icon}</div>
+            <div className="flex-1 min-w-0">
+              <h1 className="text-2xl sm:text-3xl font-bold break-words">{node.title}</h1>
+              {node.tags.length > 0 && <div className="flex flex-wrap gap-1.5 mt-2">{node.tags.map((t) => <TagChip key={t} tag={t} onClick={() => nav(`/tags/${encodeURIComponent(t)}`)} />)}</div>}
+              <div className="text-xs opacity-50 mt-2">עודכן {timeAgo(node.updatedAt)} ע״י {node.updatedBy}</div>
+            </div>
+            <div className="flex flex-wrap gap-1">
+              <button className={`icon-btn ${fav ? 'text-amber-500' : ''}`} title={fav ? 'הסרה ממועדפים' : 'הוספה למועדפים'}
+                onClick={() => setPrefs({ favorites: fav ? prefs.favorites.filter((f) => f !== node.id) : [...prefs.favorites, node.id] })}>
+                <Star size={20} className={fav ? 'fill-current' : ''} />
+              </button>
+              {editMode && <>
+                <button className="btn btn-primary" onClick={() => setEditor({ id: node.id, tab: 'content' })} disabled={!!lockedByOther}><Pencil size={17} />עריכה</button>
+                <button className="icon-btn" title="העברה" onClick={() => setMoving(node.id)}><FolderInput size={20} /></button>
+              </>}
+            </div>
+          </div>
+          {lockedByOther && <div className="mt-3 text-sm p-2 rounded-lg bg-amber-100 text-amber-900 flex items-center gap-2"><Lock size={16} />{lock!.name} עורך את הכרטיסייה הזו עכשיו</div>}
+          {pendingHere.length > 0 && <div className="mt-3 text-sm p-2 rounded-lg bg-sky-100 text-sky-900">⏳ יש {pendingHere.length} שינויים ממתינים לאישור המנהל בכרטיסייה הזו. <Link to="/review" className="underline">לצפייה</Link></div>}
+          {node.blocks.length > 0 && <div className="mt-5 space-y-3">{node.blocks.map((b) => <BlockView key={b.id} block={b} highlight={hl === b.id} />)}</div>}
+          {node.blocks.length === 0 && editMode && (
+            <button className="mt-4 w-full border-2 border-dashed border-black/15 dark:border-white/15 rounded-xl py-6 opacity-70 hover:opacity-100" onClick={() => setEditor({ id: node.id, tab: 'content' })}>+ הוספת תוכן לכרטיסייה</button>
+          )}
+        </section>
+      )}
+
+      {!nodeId && pinned.length > 0 && (
+        <section>
+          <h2 className="font-semibold mb-2 opacity-80">📌 נעוצים</h2>
+          <div className="flex gap-2 overflow-x-auto scrollbar-thin pb-1">
+            {pinned.map((p) => (
+              <Link key={p.id} to={`/n/${p.id}`} className="panel shrink-0 px-4 py-2.5 shadow-sm flex items-center gap-2 hover:ring-2 ring-[var(--primary)]/40">
+                <span className="text-xl">{p.icon}</span><span className="font-medium whitespace-nowrap">{p.title}</span>
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
+
+      <section>
+        {(kids.length > 0 || editMode) && node && <h2 className="font-semibold mb-2 opacity-80">תתי-כרטיסיות</h2>}
+        {kids.length > 0 && <CardGrid parentId={nodeId} columns={childCols} onEdit={(i, tab) => setEditor({ id: i, tab })} onMove={setMoving} />}
+        {editMode && (
+          <button className="mt-3 w-full sm:w-auto btn btn-soft border-2 border-dashed border-black/15 dark:border-white/15" onClick={() => setEditor({ parentId: nodeId })}>
+            <Plus size={18} />{nodeId ? 'הוספת תת-כרטיסייה' : 'הוספת קטגוריה ראשית'}
+          </button>
+        )}
+        {!nodeId && kids.length === 0 && (
+          <Empty icon="🗂️" text={isAdmin ? 'המאגר ריק. אפשר ליצור את התוכן ההתחלתי מהאפיון בלחיצה אחת.' : 'המאגר עדיין ריק.'}>
+            {isAdmin && <button className="btn btn-primary" disabled={seeding} onClick={seed}>{seeding ? 'יוצר…' : '✨ יצירת תוכן ראשוני'}</button>}
+          </Empty>
+        )}
+      </section>
+
+      {!nodeId && <RecentUpdates />}
+      {node && <Comments nodeId={node.id} />}
+
+      {editor && <NodeEditor nodeId={editor.id} parentId={editor.parentId} initialTab={editor.tab} onClose={() => setEditor(null)} />}
+      {moving && <MoveDialog nodeId={moving} onClose={() => setMoving(null)} />}
+    </div>
+  )
+}
+
+function RecentUpdates() {
+  const [logs, setLogs] = useState<AuditLog[]>([])
+  const { nodes } = useStore()
+  useEffect(() => onSnapshot(query(collection(db, 'auditLogs'), orderBy('at', 'desc'), limit(60)), (s) => {
+    // מקבצים פעולות שנעשו יחד (למשל שכפול/העברה של עץ שלם) לשורה אחת
+    const seen = new Set<string>()
+    const out: AuditLog[] = []
+    for (const d of s.docs) {
+      const l = { ...(d.data() as AuditLog), id: d.id }
+      const key = (l as AuditLog & { batchId?: string }).batchId || l.id
+      if (seen.has(key)) continue
+      seen.add(key)
+      out.push(l)
+    }
+    setLogs(out.slice(0, 10))
+  }, () => undefined), [])
+  if (!logs.length) return null
+  return (
+    <section>
+      <h2 className="font-semibold mb-2 opacity-80">🕒 עדכונים אחרונים</h2>
+      <div className="panel shadow-sm divide-y divide-black/5 dark:divide-white/5">
+        {logs.map((l) => {
+          const exists = l.col === 'nodes' && nodes.get(l.itemId) && !nodes.get(l.itemId)!.deleted
+          const inner = (
+            <div className="flex items-center gap-2 px-4 py-2.5 text-sm">
+              <span className="opacity-60 shrink-0 w-20">{timeAgo(l.at)}</span>
+              <span className="truncate flex-1">{(l as AuditLog & { summary?: string }).summary || l.itemTitle}</span>
+              <span className="opacity-60 text-xs shrink-0 hidden sm:inline">{l.proposedBy || l.actorName}</span>
+            </div>
+          )
+          return exists ? <Link key={l.id} to={`/n/${l.itemId}`} className="block hover:bg-black/5 dark:hover:bg-white/5">{inner}</Link> : <div key={l.id}>{inner}</div>
+        })}
+      </div>
+    </section>
+  )
+}

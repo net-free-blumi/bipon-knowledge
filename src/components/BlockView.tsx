@@ -1,0 +1,127 @@
+/** הצגת בלוק תוכן בודד, כולל התנהגות לחיצה עצמאית (העתקה / פתיחה / כלום) */
+import { Copy, ExternalLink, Info, StickyNote } from 'lucide-react'
+import type { Block } from '../lib/types'
+import { copyText, htmlToText, isSafeUrl, sanitize, youtubeEmbed } from '../lib/util'
+import { useStore } from '../state/store'
+import { TagChip } from './ui'
+import { useNavigate } from 'react-router-dom'
+
+export const BLOCK_LABELS: Record<Block['type'], string> = {
+  text: 'טקסט רגיל',
+  copy: 'טקסט להעתקה בלחיצה',
+  code: 'קוד להעתקה',
+  select: 'טקסט לבחירה ידנית',
+  link: 'קישור',
+  image: 'תמונה',
+  video: 'סרטון',
+  table: 'טבלה',
+  note: 'הערה',
+  heading: 'כותרת',
+  info: 'בלוק מידע',
+}
+export const BLOCK_ICONS: Record<Block['type'], string> = {
+  text: '📝', copy: '📋', code: '💻', select: '🖱️', link: '🔗', image: '🖼️', video: '🎬', table: '📊', note: '📌', heading: '🔠', info: 'ℹ️',
+}
+
+function plain(b: Block) {
+  return ['code', 'copy', 'heading', 'select'].includes(b.type) ? b.content : htmlToText(b.content)
+}
+
+export default function BlockView({ block, highlight }: { block: Block; highlight?: boolean }) {
+  const { toast } = useStore()
+  const nav = useNavigate()
+  const b = block
+  const st = b.style || {}
+  const doCopy = async () => {
+    const ok = await copyText(b.type === 'link' ? b.url || '' : plain(b))
+    toast(ok ? 'הועתק בהצלחה ✓' : 'ההעתקה נכשלה', ok ? 'ok' : 'err')
+  }
+  const onClick = () => {
+    if (b.onClick === 'copy') void doCopy()
+    else if (b.onClick === 'open' && isSafeUrl(b.url)) window.open(b.url, '_blank', 'noopener')
+  }
+  const clickable = b.onClick === 'copy' || (b.onClick === 'open' && isSafeUrl(b.url))
+  const wrapStyle = { background: st.bg || undefined, color: st.color || undefined, textAlign: st.align }
+
+  let inner: React.ReactNode
+  switch (b.type) {
+    case 'code':
+      inner = (
+        <pre dir="ltr" className="font-mono text-lg sm:text-xl tracking-wide text-left whitespace-pre-wrap break-all">{b.content}</pre>
+      )
+      break
+    case 'copy':
+      inner = <div dir={st.dir || 'auto'} className="text-base font-medium whitespace-pre-wrap break-words">{b.content}</div>
+      break
+    case 'select':
+      inner = <div dir={st.dir || 'auto'} className="whitespace-pre-wrap break-words select-text cursor-text">{b.content}</div>
+      break
+    case 'heading':
+      inner = <h2 dir={st.dir || 'auto'} className="text-xl sm:text-2xl font-bold break-words">{b.content}</h2>
+      break
+    case 'link':
+      inner = isSafeUrl(b.url) ? (
+        <a href={b.url} target="_blank" rel="noopener noreferrer" onClick={(e) => b.onClick === 'copy' && e.preventDefault()}
+          className="inline-flex items-center gap-2 text-primary underline break-all">
+          <ExternalLink size={16} />{b.content || b.url}
+        </a>
+      ) : <span className="opacity-60">קישור לא תקין</span>
+      break
+    case 'image':
+      inner = isSafeUrl(b.url) ? (
+        <figure>
+          <img src={b.url} alt={b.content} loading="lazy" decoding="async" className="max-w-full max-h-[70vh] rounded-lg mx-auto" />
+          {b.content && <figcaption className="text-sm opacity-70 mt-1 text-center">{b.content}</figcaption>}
+        </figure>
+      ) : <span className="opacity-60">אין תמונה</span>
+      break
+    case 'video': {
+      const yt = b.url ? youtubeEmbed(b.url) : null
+      inner = yt ? (
+        <div className="aspect-video"><iframe src={yt} className="w-full h-full rounded-lg" loading="lazy" allowFullScreen title={b.content || 'video'} /></div>
+      ) : isSafeUrl(b.url) ? (
+        <video src={b.url} controls preload="metadata" className="w-full rounded-lg" />
+      ) : <span className="opacity-60">אין סרטון</span>
+      break
+    }
+    case 'note':
+      inner = (
+        <div className="flex gap-2"><StickyNote size={18} className="shrink-0 mt-1 text-amber-500" />
+          <div className="rich flex-1" dir={st.dir || 'auto'} dangerouslySetInnerHTML={{ __html: sanitize(b.content) }} /></div>
+      )
+      break
+    case 'info':
+      inner = (
+        <div className="flex gap-2"><Info size={18} className="shrink-0 mt-1 text-sky-500" />
+          <div className="rich flex-1" dir={st.dir || 'auto'} dangerouslySetInnerHTML={{ __html: sanitize(b.content) }} /></div>
+      )
+      break
+    default:
+      inner = <div className="rich" dir={st.dir || 'auto'} dangerouslySetInnerHTML={{ __html: sanitize(b.content) }} />
+  }
+
+  const box =
+    b.type === 'note' ? 'bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-400/30'
+      : b.type === 'info' ? 'bg-sky-50 dark:bg-sky-500/10 border border-sky-200 dark:border-sky-400/30'
+        : b.type === 'code' ? 'bg-slate-900 text-emerald-300 border border-slate-700'
+          : b.type === 'copy' ? 'bg-indigo-50 dark:bg-indigo-500/10 border border-indigo-200 dark:border-indigo-400/30'
+            : 'bg-black/[.02] dark:bg-white/[.03] border border-black/5 dark:border-white/5'
+
+  return (
+    <div id={`b-${b.id}`} className={`group relative rounded-xl p-3 sm:p-4 ${box} ${clickable ? 'cursor-pointer active:scale-[.99] transition' : ''} ${b.onClick === 'copy' ? 'pt-8 sm:pt-8' : ''} ${highlight ? 'hl-flash' : ''}`}
+      style={wrapStyle} onClick={clickable ? onClick : undefined} role={clickable ? 'button' : undefined} tabIndex={clickable ? 0 : undefined}
+      onKeyDown={(e) => clickable && (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), onClick())}>
+      {b.onClick === 'copy' && (
+        <span className="absolute top-2 left-2 flex items-center gap-1 text-xs opacity-60 group-hover:opacity-100 bg-black/10 dark:bg-white/10 rounded-md px-1.5 py-0.5">
+          <Copy size={12} /> העתקה
+        </span>
+      )}
+      {inner}
+      {b.tags.length > 0 && (
+        <div className="flex flex-wrap gap-1 mt-2" onClick={(e) => e.stopPropagation()}>
+          {b.tags.map((t) => <TagChip key={t} tag={t} onClick={() => nav(`/tags/${encodeURIComponent(t)}`)} />)}
+        </div>
+      )}
+    </div>
+  )
+}

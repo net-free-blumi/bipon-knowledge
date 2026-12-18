@@ -1,0 +1,264 @@
+/**
+ * גריד כרטיסיות עם גרירה ושחרור (עכבר + מגע):
+ *  – גרירה לצד כרטיסייה אחרת → שינוי סדר
+ *  – גרירה למרכז כרטיסייה אחרת → העברה לתוכה (הופכת לתת-כרטיסייה)
+ *  – גרירה לפס "העבר אל" שמופיע למעלה בזמן גרירה → העברה לרמה עליונה יותר
+ *  – ידית שינוי גודל בפינת הכרטיסייה (מצב עריכה)
+ */
+import { useMemo, useRef, useState } from 'react'
+import {
+  DndContext, DragOverlay, PointerSensor, TouchSensor, useDraggable, useDroppable, useSensor, useSensors, pointerWithin,
+  type DragEndEvent, type DragMoveEvent, type DragStartEvent,
+} from '@dnd-kit/core'
+import { useNavigate } from 'react-router-dom'
+import { Copy, FolderInput, GripVertical, Lock, MoreVertical, Palette, Pencil, Pin, Star, Trash2 } from 'lucide-react'
+import type { KNode } from '../lib/types'
+import { useStore } from '../state/store'
+import { useAuth } from '../state/auth'
+import { childrenOf, pathTo } from '../lib/tree'
+import { duplicateOps, moveOps, reorderOps, softDeleteOps, updateNodeOp } from '../lib/ops'
+import { useCols } from './hooks'
+import { readableTextColor } from '../lib/util'
+
+type Zone = 'before' | 'after' | 'into'
+
+/** מיקום האצבע/העכבר הנוכחי בזמן גרירה */
+function pointerOf(e: DragMoveEvent | DragEndEvent): { x: number; y: number } | null {
+  const ev = e.activatorEvent as (PointerEvent & TouchEvent) | null
+  if (!ev) return null
+  const t = ev.touches?.[0] ?? ev.changedTouches?.[0]
+  const x0 = t ? t.clientX : ev.clientX
+  const y0 = t ? t.clientY : ev.clientY
+  return { x: x0 + e.delta.x, y: y0 + e.delta.y }
+}
+const SHADOWS = { none: 'none', sm: '0 1px 3px rgb(0 0 0 / .08), 0 1px 2px rgb(0 0 0 / .06)', md: '0 6px 16px rgb(0 0 0 / .12)', lg: '0 14px 34px rgb(0 0 0 / .2)' }
+
+export default function CardGrid({ parentId, onEdit, onMove, columns }: {
+  parentId: string | null
+  onEdit: (id: string, tab?: 'content' | 'details' | 'design') => void
+  onMove: (id: string) => void
+  columns?: number
+}) {
+  const { nodes, editMode, change, toast, theme } = useStore()
+  const items = useMemo(() => childrenOf(nodes, parentId), [nodes, parentId])
+  const cols = useCols(columns)
+  const [activeId, setActiveId] = useState<string | null>(null)
+  const [target, setTarget] = useState<{ id: string; zone: Zone } | null>(null)
+  const gridRef = useRef<HTMLDivElement>(null)
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 8 } }),
+    useSensor(TouchSensor, { activationConstraint: { delay: 220, tolerance: 8 } }),
+  )
+  const ancestors = useMemo(() => (parentId ? pathTo(nodes, parentId) : []), [nodes, parentId])
+
+  const zoneOf = (e: DragMoveEvent | DragEndEvent): Zone | null => {
+    const over = e.over
+    if (!over || String(over.id).startsWith('crumb:')) return null
+    const pt = pointerOf(e)
+    if (!pt) return null
+    const cx = pt.x
+    const cy = pt.y
+    const o = over.rect
+    const rx = (cx - o.left) / o.width
+    const ry = (cy - o.top) / o.height
+    if (rx > 0.25 && rx < 0.75 && ry > 0.2 && ry < 0.8) return 'into'
+    return rx > 0.5 ? 'before' : 'after' // RTL: צד ימין = לפני
+  }
+
+  const onStart = (e: DragStartEvent) => setActiveId(String(e.active.id))
+  const onMoveEv = (e: DragMoveEvent) => {
+    const z = zoneOf(e)
+    const id = e.over ? String(e.over.id) : ''
+    if (!id || id === e.active.id) return setTarget(id.startsWith('crumb:') ? { id, zone: 'into' } : null)
+    setTarget(z ? { id, zone: z } : null)
+  }
+  const onEnd = async (e: DragEndEvent) => {
+    const aid = String(e.active.id)
+    const overId = e.over ? String(e.over.id) : ''
+    const zone = zoneOf(e)
+    setActiveId(null)
+    setTarget(null)
+    if (!overId || overId === aid) return
+    const node = nodes.get(aid)!
+    if (overId.startsWith('crumb:')) {
+      const dest = overId.slice(6) || null
+      const ops = moveOps(nodes, aid, dest)
+      if (typeof ops === 'string') return toast(ops, 'err')
+      await change(ops, `העברת "${node.title}"`, 'move')
+      return
+    }
+    if (zone === 'into') {
+      const ops = moveOps(nodes, aid, overId)
+      if (typeof ops === 'string') return toast(ops, 'err')
+      await change(ops, `העברת "${node.title}" אל "${nodes.get(overId)?.title}"`, 'move')
+      return
+    }
+    const list = items.filter((n) => n.id !== aid)
+    const idx = list.findIndex((n) => n.id === overId)
+    list.splice(zone === 'after' ? idx + 1 : idx, 0, node)
+    await change(reorderOps(list), 'שינוי סדר כרטיסיות', 'reorder')
+  }
+
+  const resize = async (n: KNode, colSpan: number, rowSpan: number) => {
+    if (colSpan === (n.style.colSpan || 1) && rowSpan === (n.style.rowSpan || 1)) return
+    await change([updateNodeOp(n, { ...n, style: { ...n.style, colSpan, rowSpan } })], `שינוי גודל "${n.title}"`, 'design')
+  }
+
+  const active = activeId ? nodes.get(activeId) : null
+
+  return (
+    <DndContext sensors={sensors} collisionDetection={pointerWithin} onDragStart={onStart} onDragMove={onMoveEv} onDragEnd={onEnd} onDragCancel={() => { setActiveId(null); setTarget(null) }}>
+      {activeId && (
+        <div className="fixed top-16 inset-x-2 sm:inset-x-auto sm:right-1/2 sm:translate-x-1/2 z-50 flex flex-wrap gap-2 p-2 rounded-xl bg-[var(--card)] shadow-2xl border-2 border-dashed border-[var(--primary)]">
+          <span className="text-sm opacity-70 self-center">העברה אל:</span>
+          <CrumbDrop id="crumb:" label="🏠 דף הבית" active={target?.id === 'crumb:'} />
+          {ancestors.slice(0, -1).map((a) => <CrumbDrop key={a.id} id={`crumb:${a.id}`} label={`${a.icon} ${a.title}`} active={target?.id === `crumb:${a.id}`} />)}
+          <span className="text-xs opacity-60 self-center">או שחררו במרכז כרטיסייה כדי להכניס אותה לתוכה</span>
+        </div>
+      )}
+      <div ref={gridRef} className="grid" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, gap: theme.gap, gridAutoRows: `minmax(${theme.cardMinHeight}px, auto)`, gridAutoFlow: 'dense' }}>
+        {items.map((n) => (
+          <Card key={n.id} node={n} cols={cols} gridRef={gridRef} editMode={editMode} dragging={activeId === n.id}
+            target={target?.id === n.id ? target.zone : null} onEdit={onEdit} onMove={onMove} onResize={resize} />
+        ))}
+      </div>
+      <DragOverlay>{active && <CardFace node={active} overlay />}</DragOverlay>
+    </DndContext>
+  )
+}
+
+function CrumbDrop({ id, label, active }: { id: string; label: string; active: boolean }) {
+  const { setNodeRef } = useDroppable({ id })
+  return <div ref={setNodeRef} className={`px-3 py-2 rounded-lg text-sm font-medium border-2 ${active ? 'border-[var(--primary)] bg-[var(--primary)] text-white' : 'border-black/10 dark:border-white/10'}`}>{label}</div>
+}
+
+function CardFace({ node, overlay }: { node: KNode; overlay?: boolean }) {
+  const { nodes, theme, locks, prefs, dark } = useStore()
+  const st = node.style
+  const kids = childrenOf(nodes, node.id).length
+  const lock = locks[node.id]
+  const lockActive = lock && lock.expiresAt > Date.now()
+  const fav = prefs.favorites.includes(node.id)
+  const color = st.color || (st.bg ? readableTextColor(st.bg) : undefined)
+  const preview = node.blocks.find((b) => b.type === 'code' || b.type === 'copy')
+  return (
+    <div className="h-full w-full flex flex-col justify-between relative overflow-hidden"
+      style={{
+        background: st.bg || (dark ? theme.cardBgDark : theme.cardBg),
+        color,
+        borderRadius: st.radius ?? theme.radius,
+        border: st.border ? `2px solid ${st.border}` : '1px solid rgb(0 0 0 / .06)',
+        boxShadow: SHADOWS[overlay ? 'lg' : st.shadow || theme.shadow],
+        padding: st.padding ?? 16,
+        textAlign: st.align,
+        alignItems: st.align === 'center' ? 'center' : st.align === 'left' ? 'flex-end' : 'flex-start',
+      }}>
+      <div className="text-3xl sm:text-4xl leading-none mb-2">{node.icon}</div>
+      <div className="min-w-0 w-full">
+        <div className="font-semibold leading-tight break-words" style={{ fontSize: st.titleSize ?? 18 }}>{node.title}</div>
+        {preview && <div dir="ltr" className="font-mono text-sm opacity-80 truncate mt-1 text-left">{preview.content}</div>}
+        <div className="text-xs mt-1 flex flex-wrap items-center gap-1.5">
+          <span className="opacity-60">{kids > 0 && `${kids} תתי-כרטיסיות`}{kids > 0 && node.blocks.length > 0 && ' · '}{node.blocks.length > 0 && `${node.blocks.length} פריטים`}</span>
+          {node.pinned && <Pin size={13} className="opacity-70" />}
+          {fav && <Star size={13} className="fill-current opacity-80" />}
+          {lockActive && <span className="flex items-center gap-1 bg-amber-400 text-amber-950 rounded-full px-1.5 py-0.5"><Lock size={11} />{lock.name.split(' ')[0]}</span>}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function Card({ node, cols, gridRef, editMode, dragging, target, onEdit, onMove, onResize }: {
+  node: KNode; cols: number; gridRef: React.RefObject<HTMLDivElement | null>; editMode: boolean; dragging: boolean; target: Zone | null
+  onEdit: (id: string, tab?: 'content' | 'details' | 'design') => void; onMove: (id: string) => void
+  onResize: (n: KNode, c: number, r: number) => void
+}) {
+  const nav = useNavigate()
+  const { nodes, change, prefs, setPrefs, theme } = useStore()
+  const { actor } = useAuth()
+  const drag = useDraggable({ id: node.id, disabled: !editMode })
+  const drop = useDroppable({ id: node.id, disabled: !editMode })
+  const [menu, setMenu] = useState(false)
+  const [preview, setPreview] = useState<{ c: number; r: number } | null>(null)
+  const colSpan = Math.min(preview?.c ?? node.style.colSpan ?? 1, cols)
+  const rowSpan = preview?.r ?? node.style.rowSpan ?? 1
+
+  const startResize = (e: React.PointerEvent) => {
+    e.preventDefault()
+    e.stopPropagation()
+    const grid = gridRef.current
+    if (!grid) return
+    const colW = grid.clientWidth / cols
+    const rowH = theme.cardMinHeight + theme.gap
+    const sx = e.clientX, sy = e.clientY
+    const c0 = node.style.colSpan || 1, r0 = node.style.rowSpan || 1
+    let cur = { c: c0, r: r0 }
+    const mv = (ev: PointerEvent) => {
+      cur = {
+        c: Math.max(1, Math.min(cols, c0 + Math.round((sx - ev.clientX) / colW))), // RTL: גרירה שמאלה = רחב יותר
+        r: Math.max(1, Math.min(6, r0 + Math.round((ev.clientY - sy) / rowH))),
+      }
+      setPreview(cur)
+    }
+    const up = () => {
+      window.removeEventListener('pointermove', mv)
+      window.removeEventListener('pointerup', up)
+      setPreview(null)
+      onResize(node, cur.c, cur.r)
+    }
+    window.addEventListener('pointermove', mv)
+    window.addEventListener('pointerup', up)
+  }
+
+  const fav = prefs.favorites.includes(node.id)
+  const act = async (fn: () => Promise<unknown> | void) => { setMenu(false); await fn() }
+
+  return (
+    <div ref={(el) => { drop.setNodeRef(el); drag.setNodeRef(el) }}
+      className={`relative group min-w-0 transition-[outline] ${dragging ? 'opacity-30' : ''} ${target === 'into' ? 'outline-4 outline-dashed outline-[var(--primary)] outline-offset-2 rounded-[var(--radius)]' : ''}`}
+      style={{ gridColumn: `span ${colSpan}`, gridRow: `span ${rowSpan}` }}>
+      {target === 'before' && <div className="absolute -right-2 top-0 bottom-0 w-1 rounded bg-[var(--primary)] z-10" />}
+      {target === 'after' && <div className="absolute -left-2 top-0 bottom-0 w-1 rounded bg-[var(--primary)] z-10" />}
+      <button className="block w-full h-full text-start rounded-[var(--radius)] hover:-translate-y-0.5 transition-transform focus-visible:outline-2 focus-visible:outline-[var(--primary)]"
+        onClick={() => nav(`/n/${node.id}`)}>
+        <CardFace node={node} />
+      </button>
+      {editMode && (
+        <>
+          <div className="absolute top-1.5 left-1.5 flex gap-1">
+            <button {...drag.listeners} {...drag.attributes} className="icon-btn !w-8 !h-8 bg-white/80 dark:bg-black/50 text-slate-800 dark:text-white cursor-grab touch-none shadow" aria-label="גרירה"><GripVertical size={16} /></button>
+            <button className="icon-btn !w-8 !h-8 bg-white/80 dark:bg-black/50 text-slate-800 dark:text-white shadow" onClick={() => setMenu((m) => !m)} aria-label="פעולות"><MoreVertical size={16} /></button>
+          </div>
+          <div onPointerDown={startResize} title="גררו לשינוי גודל"
+            className="absolute bottom-1 left-1 w-6 h-6 cursor-nesw-resize touch-none rounded-md bg-white/80 dark:bg-black/50 shadow flex items-center justify-center text-slate-700 dark:text-white text-xs select-none">⤡</div>
+          {preview && <div className="absolute inset-0 flex items-center justify-center text-lg font-bold bg-black/30 text-white rounded-[var(--radius)] pointer-events-none">{preview.c}×{preview.r}</div>}
+        </>
+      )}
+      {menu && (
+        <>
+          <div className="fixed inset-0 z-40" onClick={() => setMenu(false)} />
+          <div className="absolute top-11 left-1.5 z-50 w-52 panel shadow-2xl p-1 text-sm dark:text-slate-100 border border-black/10 dark:border-white/10">
+            <MenuItem icon={<Pencil size={16} />} label="עריכת תוכן" on={() => act(() => onEdit(node.id, 'content'))} />
+            <MenuItem icon={<Palette size={16} />} label="עיצוב וגודל" on={() => act(() => onEdit(node.id, 'design'))} />
+            <MenuItem icon={<Pencil size={16} />} label="שם, אייקון ותגיות" on={() => act(() => onEdit(node.id, 'details'))} />
+            <MenuItem icon={<FolderInput size={16} />} label="העברה לקטגוריה…" on={() => act(() => onMove(node.id))} />
+            <MenuItem icon={<Copy size={16} />} label="שכפול" on={() => act(() => change(duplicateOps(nodes, node.id, actor!.email), `שכפול "${node.title}"`, 'duplicate'))} />
+            <MenuItem icon={<Pin size={16} />} label={node.pinned ? 'ביטול נעיצה' : 'נעיצה לכולם'} on={() => act(() => change([updateNodeOp(node, { ...node, pinned: !node.pinned })], `${node.pinned ? 'ביטול נעיצת' : 'נעיצת'} "${node.title}"`, 'pin'))} />
+            <MenuItem icon={<Star size={16} />} label={fav ? 'הסרה ממועדפים' : 'הוספה למועדפים'} on={() => act(() => setPrefs({ favorites: fav ? prefs.favorites.filter((f) => f !== node.id) : [...prefs.favorites, node.id] }))} />
+            <MenuItem danger icon={<Trash2 size={16} />} label="מחיקה" on={() => act(async () => {
+              if (window.confirm(`למחוק את "${node.title}" וכל מה שבתוכה? (אפשר לשחזר מסל המחזור)`)) await change(softDeleteOps(nodes, node.id), `מחיקת "${node.title}"`, 'delete')
+            })} />
+          </div>
+        </>
+      )}
+    </div>
+  )
+}
+
+function MenuItem({ icon, label, on, danger }: { icon: React.ReactNode; label: string; on: () => void; danger?: boolean }) {
+  return (
+    <button onClick={on} className={`w-full flex items-center gap-2 px-3 py-2.5 rounded-lg hover:bg-black/5 dark:hover:bg-white/10 text-right ${danger ? 'text-red-600' : ''}`}>
+      {icon}{label}
+    </button>
+  )
+}

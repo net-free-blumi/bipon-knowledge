@@ -1,0 +1,165 @@
+/**
+ * מצב האפליקציה: מאזין בזמן אמת לכל הכרטיסיות, התגיות וההגדרות.
+ * שינוי של כל עובד מופיע אצל כולם מיד, ללא רענון.
+ */
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { collection, doc, onSnapshot, query, where } from 'firebase/firestore'
+import { db } from '../lib/firebase'
+import type { ChangeOp, KNode, LockInfo, PresenceInfo, Proposal, Tag, ThemeSettings, UserPrefs } from '../lib/types'
+import { applyChange, defaultPrefs, defaultTheme, savePrefs } from '../lib/data'
+import { SearchEngine } from '../lib/search'
+import { rootOf as rootOfTree, type NodeMap } from '../lib/tree'
+import { startPresence, watchConnected, watchLocks, watchPresence, watchServerOffset } from '../lib/realtime'
+import { useAuth } from './auth'
+
+export interface Toast { id: number; text: string; kind: 'ok' | 'err' | 'info' }
+export type SaveState = 'idle' | 'saving' | 'saved' | 'error'
+
+interface Store {
+  ready: boolean
+  nodes: NodeMap
+  tags: Map<string, Tag>
+  theme: ThemeSettings
+  prefs: UserPrefs
+  setPrefs: (p: Partial<UserPrefs>) => void
+  editMode: boolean
+  setEditMode: (v: boolean) => void
+  dark: boolean
+  locks: Record<string, LockInfo>
+  presence: Record<string, PresenceInfo>
+  connected: boolean
+  pending: Proposal[] // למנהל: כל הממתינות. לעובד: ההצעות שלו
+  myUpdates: Proposal[] // לעובד: הצעות שנבדקו ולא נצפו
+  search: SearchEngine
+  searchVersion: number
+  saveState: SaveState
+  toast: (text: string, kind?: Toast['kind']) => void
+  toasts: Toast[]
+  /** שליחת שינוי (חי למנהל / הצעה לעובד) עם חיווי שמירה */
+  change: (ops: ChangeOp[], summary: string, kind: string) => Promise<'live' | 'proposed' | 'error'>
+  rootOf: (id: string) => string | null
+}
+
+const Ctx = createContext<Store>(null as never)
+export const useStore = () => useContext(Ctx)
+
+export function StoreProvider({ children }: { children: ReactNode }) {
+  const { actor, isAdmin } = useAuth()
+  const [nodes, setNodes] = useState<NodeMap>(new Map())
+  const [ready, setReady] = useState(false)
+  const [tags, setTags] = useState<Map<string, Tag>>(new Map())
+  const [theme, setTheme] = useState<ThemeSettings>(defaultTheme)
+  const [prefs, setPrefsState] = useState<UserPrefs>(defaultPrefs)
+  const [editMode, setEditMode] = useState(false)
+  const [locks, setLocks] = useState<Record<string, LockInfo>>({})
+  const [presence, setPresence] = useState<Record<string, PresenceInfo>>({})
+  const [connected, setConnected] = useState(true)
+  const [pending, setPending] = useState<Proposal[]>([])
+  const [myUpdates, setMyUpdates] = useState<Proposal[]>([])
+  const [toasts, setToasts] = useState<Toast[]>([])
+  const [saveState, setSaveState] = useState<SaveState>('idle')
+  const [searchVersion, setSearchVersion] = useState(0)
+  const searchRef = useRef(new SearchEngine())
+  const toastId = useRef(0)
+
+  const toast = useCallback((text: string, kind: Toast['kind'] = 'ok') => {
+    const id = ++toastId.current
+    setToasts((t) => [...t, { id, text, kind }])
+    window.setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 2600)
+  }, [])
+
+  // כרטיסיות
+  useEffect(() => onSnapshot(collection(db, 'nodes'), (s) => {
+    setNodes((prev) => {
+      const m = new Map(prev)
+      for (const ch of s.docChanges()) {
+        if (ch.type === 'removed') m.delete(ch.doc.id)
+        else m.set(ch.doc.id, { ...(ch.doc.data() as KNode), id: ch.doc.id })
+      }
+      return m
+    })
+    setReady(true)
+  }, (e) => { console.error(e); setReady(true) }), [])
+
+  useEffect(() => onSnapshot(collection(db, 'tags'), (s) => {
+    setTags(new Map(s.docs.map((d) => [d.id, { ...(d.data() as Tag), id: d.id }])))
+  }), [])
+
+  useEffect(() => onSnapshot(doc(db, 'settings', 'theme'), (s) => {
+    setTheme({ ...defaultTheme, ...(s.data() as Partial<ThemeSettings> | undefined) })
+  }), [])
+
+  useEffect(() => {
+    if (!actor) return
+    return onSnapshot(doc(db, 'userPrefs', actor.uid), (s) => setPrefsState({ ...defaultPrefs, ...(s.data() as Partial<UserPrefs>) }))
+  }, [actor])
+
+  // הצעות שינוי
+  useEffect(() => {
+    if (!actor) return
+    const q = isAdmin
+      ? query(collection(db, 'proposals'), where('status', '==', 'pending'))
+      : query(collection(db, 'proposals'), where('authorUid', '==', actor.uid))
+    return onSnapshot(q, (s) => {
+      const all = s.docs.map((d) => ({ ...(d.data() as Proposal), id: d.id })).sort((a, b) => b.createdAt - a.createdAt)
+      setPending(all.filter((p) => p.status === 'pending'))
+      setMyUpdates(isAdmin ? [] : all.filter((p) => (p.status === 'approved' || p.status === 'rejected') && !p.authorSeen))
+    }, (e) => console.error(e))
+  }, [actor, isAdmin])
+
+  // זמן אמת: נעילות, נוכחות, חיבור
+  useEffect(() => {
+    if (!actor) return
+    const offs = [
+      watchServerOffset(),
+      watchLocks(setLocks),
+      watchPresence(setPresence),
+      watchConnected(setConnected),
+      startPresence({ uid: actor.uid, name: actor.name, email: actor.email, photo: actor.photo }),
+    ]
+    return () => offs.forEach((f) => f())
+  }, [actor])
+
+  // בניית אינדקס חיפוש (מושהה מעט כדי לא לבנות שוב ושוב בזמן טעינה)
+  useEffect(() => {
+    const t = window.setTimeout(() => {
+      searchRef.current.rebuild(nodes, theme.synonyms)
+      setSearchVersion((v) => v + 1)
+    }, 250)
+    return () => window.clearTimeout(t)
+  }, [nodes, theme.synonyms])
+
+  const setPrefs = useCallback((p: Partial<UserPrefs>) => {
+    setPrefsState((cur) => ({ ...cur, ...p }))
+    if (actor) void savePrefs(actor.uid, p).catch(() => toast('שמירת ההעדפה נכשלה', 'err'))
+  }, [actor, toast])
+
+  const rootOf = useCallback((id: string) => rootOfTree(nodes, id), [nodes])
+
+  const change = useCallback(async (ops: ChangeOp[], summary: string, kind: string) => {
+    if (!actor) return 'error' as const
+    setSaveState('saving')
+    try {
+      const r = await applyChange(ops, actor, summary, kind, rootOf)
+      setSaveState('saved')
+      toast(r === 'live' ? 'נשמר ✓' : 'ההצעה נשלחה לאישור המנהל ✓', r === 'live' ? 'ok' : 'info')
+      window.setTimeout(() => setSaveState('idle'), 2000)
+      return r
+    } catch (e) {
+      console.error(e)
+      setSaveState('error')
+      toast('השמירה נכשלה – בדקו חיבור ונסו שוב', 'err')
+      return 'error' as const
+    }
+  }, [actor, rootOf, toast])
+
+  const systemDark = typeof window !== 'undefined' && window.matchMedia?.('(prefers-color-scheme: dark)').matches
+  const dark = prefs.dark ?? systemDark
+
+  const value = useMemo<Store>(() => ({
+    ready, nodes, tags, theme, prefs, setPrefs, editMode, setEditMode, dark, locks, presence, connected,
+    pending, myUpdates, search: searchRef.current, searchVersion, saveState, toast, toasts, change, rootOf,
+  }), [ready, nodes, tags, theme, prefs, setPrefs, editMode, dark, locks, presence, connected, pending, myUpdates, searchVersion, saveState, toast, toasts, change, rootOf])
+
+  return <Ctx.Provider value={value}>{children}</Ctx.Provider>
+}

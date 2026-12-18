@@ -1,0 +1,50 @@
+/** אתחול Firebase. ההגדרות מגיעות ממשתני סביבה (VITE_FIREBASE_*), ראו .env.example */
+import { initializeApp } from 'firebase/app'
+import { getAuth, browserLocalPersistence, setPersistence, GoogleAuthProvider, connectAuthEmulator, signInWithCredential } from 'firebase/auth'
+import { doc as fsDoc, setDoc as fsSetDoc, getDoc as fsGetDoc, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, memoryLocalCache, connectFirestoreEmulator } from 'firebase/firestore'
+import { getDatabase, connectDatabaseEmulator, ref as dbRef, set as dbSet } from 'firebase/database'
+
+const env = import.meta.env
+export const firebaseConfig = {
+  apiKey: env.VITE_FIREBASE_API_KEY,
+  authDomain: env.VITE_FIREBASE_AUTH_DOMAIN,
+  projectId: env.VITE_FIREBASE_PROJECT_ID,
+  storageBucket: env.VITE_FIREBASE_STORAGE_BUCKET,
+  messagingSenderId: env.VITE_FIREBASE_MESSAGING_SENDER_ID,
+  appId: env.VITE_FIREBASE_APP_ID,
+  databaseURL: env.VITE_FIREBASE_DATABASE_URL,
+}
+
+export const isConfigured = Boolean(firebaseConfig.apiKey && firebaseConfig.projectId && firebaseConfig.databaseURL)
+
+export const app = isConfigured ? initializeApp(firebaseConfig) : (null as never)
+export const auth = isConfigured ? getAuth(app) : (null as never)
+if (isConfigured) void setPersistence(auth, browserLocalPersistence)
+
+/** Firestore עם מטמון מקומי קבוע – טעינה מהירה ופחות קריאות */
+/** מצב פיתוח מקומי מול Firebase Emulators (לבדיקות בלבד) */
+export const useEmulators = env.VITE_USE_EMULATORS === 'true'
+
+export const db = isConfigured
+  ? initializeFirestore(app, {
+    localCache: useEmulators ? memoryLocalCache() : persistentLocalCache({ tabManager: persistentMultipleTabManager() }),
+  })
+  : (null as never)
+export const rtdb = isConfigured ? getDatabase(app) : (null as never)
+
+if (isConfigured && useEmulators) {
+  connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true })
+  connectFirestoreEmulator(db, '127.0.0.1', 8080)
+  connectDatabaseEmulator(rtdb, '127.0.0.1', 9000)
+  // כניסה מהירה לבדיקות: window.__devSignIn('someone@gmail.com', 'Name')
+  ;(window as unknown as Record<string, unknown>).__devSignIn = (email: string, name = email) =>
+    signInWithCredential(auth, GoogleAuthProvider.credential(JSON.stringify({ sub: email, email, email_verified: true, name })))
+  ;(window as unknown as Record<string, unknown>).__fbTest = {
+    write: (path: string, data: object) => fsSetDoc(fsDoc(db, path), data),
+    read: (path: string) => fsGetDoc(fsDoc(db, path)).then((s) => s.data()),
+    rtdbWrite: (path: string, data: unknown) => dbSet(dbRef(rtdb, path), data),
+  }
+}
+
+export const googleProvider = new GoogleAuthProvider()
+googleProvider.setCustomParameters({ prompt: 'select_account' })

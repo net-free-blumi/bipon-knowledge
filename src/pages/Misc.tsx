@@ -1,0 +1,73 @@
+/** מסכים קטנים: מועדפים, סל מחזור, מחוברים */
+import { useMemo } from 'react'
+import { Link } from 'react-router-dom'
+import { RotateCcw } from 'lucide-react'
+import { useStore } from '../state/store'
+import { isVisible, pathTo } from '../lib/tree'
+import { restoreOps } from '../lib/ops'
+import { Avatar, Empty } from '../components/ui'
+import { timeAgo } from '../lib/util'
+
+export function Favorites() {
+  const { prefs, nodes, setPrefs } = useStore()
+  const list = prefs.favorites.map((id) => nodes.get(id)).filter((n) => n && isVisible(nodes, n))
+  return (
+    <div className="space-y-4">
+      <h1 className="text-2xl font-bold">⭐ המועדפים שלי</h1>
+      {!list.length && <Empty icon="⭐" text="עוד אין מועדפים. לחצו על הכוכב בכרטיסייה כדי להוסיף." />}
+      <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+        {list.map((n) => (
+          <div key={n!.id} className="panel shadow-sm flex items-center gap-2 p-3">
+            <Link to={`/n/${n!.id}`} className="flex-1 min-w-0">
+              <div className="font-semibold truncate">{n!.icon} {n!.title}</div>
+              <div className="text-xs opacity-60 truncate">{pathTo(nodes, n!.id).slice(0, -1).map((p) => p.title).join(' › ') || 'דף הבית'}</div>
+            </Link>
+            <button className="icon-btn text-amber-500" onClick={() => setPrefs({ favorites: prefs.favorites.filter((f) => f !== n!.id) })} aria-label="הסרה">★</button>
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+export function Trash() {
+  const { nodes, change } = useStore()
+  const deleted = useMemo(() => {
+    // מציגים רק את "שורש" כל מחיקה (לא כל צאצא בנפרד)
+    return [...nodes.values()].filter((n) => n.deleted && !(n.parentId && nodes.get(n.parentId)?.deleteBatch === n.deleteBatch && n.deleteBatch))
+      .sort((a, b) => b.updatedAt - a.updatedAt)
+  }, [nodes])
+  return (
+    <div className="space-y-4">
+      <h1 className="text-2xl font-bold">🗑️ סל מחזור</h1>
+      <p className="text-sm opacity-70">פריטים שנמחקו לא נעלמים – אפשר לשחזר אותם יחד עם כל תתי הכרטיסיות שלהם.</p>
+      {!deleted.length && <Empty icon="🧹" text="סל המחזור ריק" />}
+      {deleted.map((n) => (
+        <div key={n.id} className="panel shadow-sm flex items-center gap-3 p-3 flex-wrap">
+          <div className="flex-1 min-w-0"><div className="font-semibold">{n.icon} {n.title}</div>
+            <div className="text-xs opacity-60">נמחק {timeAgo(n.updatedAt)} ע״י {n.updatedBy}</div></div>
+          <button className="btn btn-soft" onClick={() => void change(restoreOps(nodes, n), `שחזור "${n.title}"`, 'restore')}><RotateCcw size={16} />שחזור</button>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+export function Online() {
+  const { presence } = useStore()
+  const list = Object.values(presence).sort((a, b) => Number(b.online) - Number(a.online) || b.lastActive - a.lastActive)
+  return (
+    <div className="space-y-4">
+      <h1 className="text-2xl font-bold">👥 עובדים</h1>
+      <div className="panel shadow-sm divide-y divide-black/5 dark:divide-white/5">
+        {list.map((p) => (
+          <div key={p.uid} className="flex items-center gap-3 px-4 py-3">
+            <Avatar src={p.photo} name={p.name} size={38} ring={p.online ? '#22c55e' : undefined} />
+            <div className="flex-1 min-w-0"><div className="font-medium">{p.name}</div>
+              <div className="text-xs opacity-60">{p.online ? (p.editing ? '✏️ עורך עכשיו' : '🟢 מחובר') : '⚪ לא מחובר'} · פעילות אחרונה {timeAgo(p.lastActive)}</div></div>
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}

@@ -1,0 +1,77 @@
+@import url('https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;600;700&family=Heebo:wght@400;500;700&family=Assistant:wght@400;600;700&display=swap');
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --primary: #4f46e5;
+  --bg: #f1f5f9;
+  --card: #ffffff;
+  --radius: 16px;
+  --gap: 14px;
+  --font: 'Rubik';
+  --base: 16px;
+}
+
+html { font-size: var(--base); }
+body {
+  margin: 0;
+  font-family: var(--font), 'Rubik', 'Heebo', system-ui, sans-serif;
+  background: var(--bg);
+  -webkit-tap-highlight-color: transparent;
+  overflow-x: hidden;
+}
+* { box-sizing: border-box; }
+
+@layer components {
+.btn { display:inline-flex; align-items:center; gap:.4rem; justify-content:center; border-radius:.75rem; padding:.5rem .9rem; font-weight:500; min-height:40px; transition: background .15s, opacity .15s; cursor:pointer; user-select:none; }
+.btn:disabled { opacity:.5; cursor:not-allowed; }
+.btn-primary { background: var(--primary); color:#fff; }
+.btn-primary:hover { filter: brightness(1.08); }
+.btn-ghost { background: transparent; }
+.btn-ghost:hover { background: rgb(0 0 0 / .06); }
+.dark .btn-ghost:hover { background: rgb(255 255 255 / .08); }
+.btn-soft { background: rgb(0 0 0 / .05); }
+.dark .btn-soft { background: rgb(255 255 255 / .08); }
+.btn-danger { background:#dc2626; color:#fff; }
+.icon-btn { display:inline-flex; align-items:center; justify-content:center; width:40px; height:40px; border-radius:.75rem; cursor:pointer; flex-shrink:0; }
+.icon-btn:hover { background: rgb(0 0 0 / .06); }
+.dark .icon-btn:hover { background: rgb(255 255 255 / .1); }
+.input { width:100%; border-radius:.75rem; padding:.55rem .8rem; border:1px solid rgb(0 0 0 / .15); background:#fff; min-height:42px; color:inherit; }
+.dark .input { background:#0f172a; border-color: rgb(255 255 255 / .15); }
+.input:focus { outline: 2px solid var(--primary); outline-offset: 0; }
+.panel { background: var(--card); border-radius: var(--radius); }
+.text-primary { color: var(--primary); }
+.bg-primary { background: var(--primary); }
+
+}
+
+/* תוכן עשיר */
+.rich { overflow-wrap:anywhere; line-height:1.65; }
+.rich p { margin:.25rem 0; }
+.rich h1 { font-size:1.6rem; font-weight:700; margin:.6rem 0 .3rem; }
+.rich h2 { font-size:1.35rem; font-weight:700; margin:.5rem 0 .25rem; }
+.rich h3 { font-size:1.15rem; font-weight:600; margin:.4rem 0 .2rem; }
+.rich ul { list-style: disc; padding-inline-start:1.4rem; }
+.rich ol { list-style: decimal; padding-inline-start:1.4rem; }
+.rich a { color: var(--primary); text-decoration: underline; }
+.rich blockquote { border-inline-start:4px solid #f59e0b; background: rgb(245 158 11 / .12); padding:.5rem .8rem; border-radius:.5rem; margin:.4rem 0; }
+.rich pre { background:#0f172a; color:#e2e8f0; padding:.75rem; border-radius:.6rem; direction:ltr; text-align:left; overflow-x:auto; }
+.rich code { font-family: ui-monospace, Menlo, Consolas, monospace; }
+.rich :not(pre) > code { background: rgb(0 0 0 / .07); padding: 0 .3rem; border-radius:.3rem; }
+.rich img { max-width:100%; height:auto; border-radius:.5rem; }
+.rich table { border-collapse: collapse; width:100%; display:block; overflow-x:auto; }
+.rich td, .rich th { border:1px solid rgb(0 0 0 / .2); padding:.35rem .5rem; min-width:60px; vertical-align: top; }
+.dark .rich td, .dark .rich th { border-color: rgb(255 255 255 / .2); }
+.rich th { background: rgb(0 0 0 / .05); font-weight:600; }
+.rich mark { border-radius:.2rem; padding:0 .1rem; }
+.ProseMirror { outline:none; min-height:80px; }
+.ProseMirror p.is-editor-empty:first-child::before { content: attr(data-placeholder); color:#9ca3af; float:right; height:0; pointer-events:none; }
+
+.hl-flash { animation: flash 2.2s ease-out; }
+@keyframes flash { 0%,30% { box-shadow: 0 0 0 4px #facc15; } 100% { box-shadow: 0 0 0 0 transparent; } }
+mark.sr { background:#fde68a; color:inherit; border-radius:.2rem; }
+
+.scrollbar-thin::-webkit-scrollbar { height:6px; width:6px; }
+.scrollbar-thin::-webkit-scrollbar-thumb { background: rgb(0 0 0 / .2); border-radius: 3px; }
+.safe-bottom { padding-bottom: env(safe-area-inset-bottom); }

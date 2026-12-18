@@ -1,0 +1,98 @@
+rules_version = '2';
+// ============================================================================
+// חוקי אבטחה – Cloud Firestore
+// עיקרון: רק משתמשים מאושרים רואים מידע. רק המנהל הראשי כותב לתוכן החי.
+// עובדים כותבים רק "הצעות שינוי" (proposals) שהמנהל מאשר.
+// ============================================================================
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null && request.auth.token.email_verified == true; }
+    function myEmail() { return request.auth.token.email.lower(); }
+    function isAdmin() { return signedIn() && myEmail() == 'mchb0556706325@gmail.com'; }
+    function userDoc() { return get(/databases/$(database)/documents/users/$(myEmail())); }
+    function isAllowed() {
+      return isAdmin() || (signedIn()
+        && exists(/databases/$(database)/documents/users/$(myEmail()))
+        && userDoc().data.status == 'active');
+    }
+
+    // ---------- משתמשים: רק המנהל מנהל. משתמש יכול לקרוא את עצמו ולעדכן פרטי פרופיל ----------
+    match /users/{email} {
+      allow read: if isAdmin() || (signedIn() && email == myEmail());
+      allow create, delete: if isAdmin();
+      allow update: if isAdmin() || (
+        isAllowed() && email == myEmail()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'photo', 'uid', 'lastSeen'])
+      );
+    }
+
+    // ---------- תוכן חי: כולם קוראים, רק המנהל כותב (ישירות או באישור הצעה) ----------
+    match /nodes/{id} {
+      allow read: if isAllowed();
+      allow write: if isAdmin();
+    }
+    match /tags/{id} {
+      allow read: if isAllowed();
+      allow write: if isAdmin();
+    }
+    match /settings/{id} {
+      allow read: if isAllowed();
+      allow write: if isAdmin();
+    }
+
+    // ---------- הצעות שינוי ----------
+    match /proposals/{id} {
+      allow read: if isAdmin() || (isAllowed() && resource.data.authorUid == request.auth.uid);
+      // עובד יוצר הצעה רק בשמו ורק בסטטוס ממתין
+      allow create: if isAllowed()
+        && request.resource.data.authorUid == request.auth.uid
+        && request.resource.data.authorEmail == myEmail()
+        && request.resource.data.status == 'pending'
+        && request.resource.data.ops is list
+        && request.resource.data.ops.size() <= 400;
+      // המנהל מאשר/דוחה. העובד יכול רק לבטל הצעה ממתינה שלו או לסמן עדכון כנקרא
+      allow update: if isAdmin() || (
+        isAllowed() && resource.data.authorUid == request.auth.uid && (
+          (resource.data.status == 'pending' && request.resource.data.status == 'cancelled'
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'reviewedAt']))
+          || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['authorSeen'])
+        )
+      );
+      allow delete: if false;
+    }
+
+    // ---------- היסטוריה וגרסאות: מוגנות מעריכה ומחיקה ----------
+    match /auditLogs/{id} {
+      allow read: if isAllowed();
+      allow create: if isAdmin() && request.resource.data.actorUid == request.auth.uid;
+      allow update, delete: if false;
+    }
+    match /versions/{id} {
+      allow read: if isAllowed();
+      allow create: if isAdmin();
+      allow update, delete: if false;
+    }
+
+    // ---------- העדפות אישיות ומועדפים ----------
+    match /userPrefs/{uid} {
+      allow read, write: if isAllowed() && uid == request.auth.uid;
+    }
+
+    // ---------- תגובות ----------
+    match /comments/{id} {
+      allow read: if isAllowed();
+      allow create: if isAllowed()
+        && request.resource.data.authorUid == request.auth.uid
+        && request.resource.data.text is string
+        && request.resource.data.text.size() <= 4000;
+      allow delete: if isAdmin() || (isAllowed() && resource.data.authorUid == request.auth.uid);
+      allow update: if false;
+    }
+
+    // כל השאר – חסום
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
