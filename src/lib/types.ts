@@ -12,6 +12,14 @@ export type BlockType =
   | 'note' // הערה מודגשת
   | 'heading'
   | 'info' // בלוק מידע
+  | 'codes' // רשימת קודים: כותרת + קוד להעתקה + הסבר לכל שורה
+
+export interface CodeItem {
+  id: string
+  title: string
+  code: string
+  note: string
+}
 
 export type ClickAction = 'copy' | 'open' | 'none'
 
@@ -25,6 +33,8 @@ export interface Block {
   /** מה קורה בלחיצה על הבלוק */
   onClick: ClickAction
   tags: string[]
+  /** שורות לבלוק מסוג רשימת קודים */
+  items?: CodeItem[]
   /** עיצוב עצמאי לבלוק (אופציונלי) */
   style?: { bg?: string; color?: string; align?: 'right' | 'center' | 'left'; dir?: 'rtl' | 'ltr' | 'auto' }
 }

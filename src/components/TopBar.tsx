@@ -14,7 +14,7 @@ import { timeAgo } from '../lib/util'
 import { APP_NAME } from '../lib/config'
 
 export default function TopBar() {
-  const { editMode, setEditMode, presence, pending, myUpdates, saveState, connected, prefs, setPrefs, dark } = useStore()
+  const { editMode, setEditMode, presence, pending, myUpdates, saveState, connected, pendingSync, prefs, setPrefs, dark } = useStore()
   const { actor, isAdmin, logout } = useAuth()
   const nav = useNavigate()
   const loc = useLocation()
@@ -56,8 +56,11 @@ export default function TopBar() {
             <button onClick={() => setEditMode(true)} className={`flex items-center gap-1 px-2 sm:px-3 h-9 rounded-lg text-sm ${editMode ? 'bg-[var(--primary)] text-white shadow font-semibold' : 'opacity-70'}`} title="מצב עריכה"><PenLine size={17} /><span className="hidden lg:inline">עריכה</span></button>
           </div>
 
-          <div className="w-7 flex justify-center shrink-0" title={!connected ? 'אין חיבור – שינויים יישמרו כשהחיבור יחזור' : saveState === 'saving' ? 'שומר…' : saveState === 'error' ? 'שגיאת שמירה' : 'הכל שמור'}>
-            {!connected ? <CloudOff size={18} className="text-red-500" /> : saveState === 'saving' ? <Loader2 size={18} className="animate-spin opacity-70" /> : saveState === 'error' ? <AlertTriangle size={18} className="text-red-500" /> : <Check size={18} className="text-emerald-500 opacity-70" />}
+          <div className="flex items-center justify-center shrink-0 min-w-7" title={!connected ? 'אין חיבור – שינויים יישמרו כשהחיבור יחזור' : saveState === 'error' ? 'שגיאת שמירה' : (saveState === 'saving' || pendingSync) ? 'השינוי נשמר במכשיר ונשלח לענן…' : 'הכל שמור בענן'}>
+            {!connected ? <CloudOff size={18} className="text-red-500" />
+              : saveState === 'error' ? <AlertTriangle size={18} className="text-red-500" />
+                : (saveState === 'saving' || pendingSync) ? <span className="flex items-center gap-1 text-xs font-medium text-amber-600 bg-amber-100 dark:bg-amber-500/20 rounded-full px-2 py-1"><Loader2 size={14} className="animate-spin" /><span className="hidden sm:inline">שומר בענן…</span></span>
+                  : <Check size={18} className="text-emerald-500 opacity-70" />}
           </div>
 
           <Link to="/favorites" className="icon-btn hidden md:inline-flex" title="מועדפים"><Star size={20} /></Link>

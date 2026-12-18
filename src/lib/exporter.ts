@@ -10,7 +10,7 @@ import { htmlToText, sanitize, youtubeEmbed } from './util'
 
 const TYPE_LABEL: Record<Block['type'], string> = {
   text: 'טקסט', copy: 'טקסט להעתקה', code: 'קוד', select: 'טקסט לבחירה', link: 'קישור', image: 'תמונה',
-  video: 'סרטון', table: 'טבלה', note: 'הערה', heading: 'כותרת', info: 'מידע',
+  video: 'סרטון', table: 'טבלה', note: 'הערה', heading: 'כותרת', info: 'מידע', codes: 'רשימת קודים',
 }
 
 export interface ExportItem { node: KNode; depth: number; path: KNode[] }
@@ -31,8 +31,9 @@ export function flattenTree(map: NodeMap, rootId: string | null): ExportItem[] {
   return out
 }
 
-export const blockPlain = (b: Block) =>
-  ['code', 'copy', 'heading', 'select', 'link', 'image', 'video'].includes(b.type) ? b.content : htmlToText(b.content)
+export const blockPlain = (b: Block) => b.type === 'codes'
+  ? [b.content, ...(b.items ?? []).map((i) => `${i.title}: ${i.code}${i.note ? ` – ${i.note}` : ''}`)].filter(Boolean).join('\n')
+  :   ['code', 'copy', 'heading', 'select', 'link', 'image', 'video'].includes(b.type) ? b.content : htmlToText(b.content)
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!))
 const stamp = () => new Date().toLocaleString('he-IL', { dateStyle: 'long', timeStyle: 'short' })
@@ -134,6 +135,14 @@ export async function exportExcel(map: NodeMap, tags: Map<string, Tag>, rootId: 
   ]
   for (const { node: n, path } of items) {
     n.blocks.forEach((b, i) => {
+      if (b.type === 'codes') {
+        for (const it of b.items ?? []) {
+          const row = s3.addRow({ code: it.code, note: [it.title, it.note].filter(Boolean).join(' – '), path: path.map((p) => p.title).join(' › ') })
+          row.getCell('code').font = { name: 'Consolas', size: 12, bold: true }
+          row.getCell('code').alignment = { horizontal: 'left', readingOrder: 'ltr' }
+        }
+        return
+      }
       if (b.type !== 'code' && b.type !== 'copy') return
       const next = n.blocks[i + 1]
       const note = next && ['note', 'text', 'info'].includes(next.type) ? blockPlain(next) : ''
@@ -168,6 +177,7 @@ function blockHtml(b: Block): string {
   let body = ''
   switch (b.type) {
     case 'code': body = `<pre class="code" dir="ltr">${esc(b.content)}</pre>`; break
+    case 'codes': body = `${b.content ? `<div class="bh">${esc(b.content)}</div>` : ''}<table class="codes">${(b.items ?? []).map((i) => `<tr><td class="ct">${esc(i.title)}${i.note ? `<div class="cn">${esc(i.note)}</div>` : ''}</td><td><pre class="code" dir="ltr">${esc(i.code)}</pre></td></tr>`).join('')}</table>`; break
     case 'copy':
     case 'select': body = `<div class="plain">${esc(b.content).replace(/\n/g, '<br>')}</div>`; break
     case 'heading': body = `<div class="bh">${esc(b.content)}</div>`; break
@@ -209,7 +219,7 @@ export function buildDocumentHtml(map: NodeMap, tags: Map<string, Tag>, rootId: 
   .blk .bt{font-size:10px;color:#9ca3af;margin-bottom:2px}
   .blk.note{background:#fffbeb;border-color:#fcd34d}.blk.info{background:#f0f9ff;border-color:#7dd3fc}
   .code{background:#0f172a;color:#6ee7b7;font-family:Consolas,monospace;font-size:16px;padding:8px 10px;border-radius:6px;margin:0;text-align:left;white-space:pre-wrap;word-break:break-all}
-  .bh{font-size:18px;font-weight:700}.url{font-size:11px;color:#6b7280;word-break:break-all}
+  .bh{font-size:18px;font-weight:700}.codes{width:100%;border-collapse:collapse}.codes td{border-bottom:1px solid #e5e7eb;padding:6px;vertical-align:top}.codes .ct{font-weight:600;width:45%}.codes .cn{font-weight:400;font-size:13px;color:#4b5563}.url{font-size:11px;color:#6b7280;word-break:break-all}
   .rich table{border-collapse:collapse;width:100%}.rich td,.rich th{border:1px solid #d1d5db;padding:4px 6px}
   .rich blockquote{border-right:4px solid #f59e0b;background:#fffbeb;margin:4px 0;padding:4px 10px}
   img{max-width:100%;max-height:420px}figure{margin:0}figcaption{font-size:12px;color:#6b7280}

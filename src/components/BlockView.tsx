@@ -18,9 +18,10 @@ export const BLOCK_LABELS: Record<Block['type'], string> = {
   note: 'הערה',
   heading: 'כותרת',
   info: 'בלוק מידע',
+  codes: 'רשימת קודים',
 }
 export const BLOCK_ICONS: Record<Block['type'], string> = {
-  text: '📝', copy: '📋', code: '💻', select: '🖱️', link: '🔗', image: '🖼️', video: '🎬', table: '📊', note: '📌', heading: '🔠', info: 'ℹ️',
+  text: '📝', copy: '📋', code: '💻', select: '🖱️', link: '🔗', image: '🖼️', video: '🎬', table: '📊', note: '📌', heading: '🔠', info: 'ℹ️', codes: '🧾',
 }
 
 function plain(b: Block) {
@@ -42,6 +43,8 @@ export default function BlockView({ block, highlight }: { block: Block; highligh
   }
   const clickable = b.onClick === 'copy' || (b.onClick === 'open' && isSafeUrl(b.url))
   const wrapStyle = { background: st.bg || undefined, color: st.color || undefined, textAlign: st.align }
+
+  if (b.type === 'codes') return <CodesView block={b} highlight={highlight} />
 
   let inner: React.ReactNode
   switch (b.type) {
@@ -120,6 +123,42 @@ export default function BlockView({ block, highlight }: { block: Block; highligh
       {b.tags.length > 0 && (
         <div className="flex flex-wrap gap-1 mt-2" onClick={(e) => e.stopPropagation()}>
           {b.tags.map((t) => <TagChip key={t} tag={t} onClick={() => nav(`/tags/${encodeURIComponent(t)}`)} />)}
+        </div>
+      )}
+    </div>
+  )
+}
+
+/** רשימת קודים: כל שורה עם כותרת, הסבר וקוד שמועתק בלחיצה */
+function CodesView({ block, highlight }: { block: Block; highlight?: boolean }) {
+  const { toast } = useStore()
+  const nav = useNavigate()
+  const items = block.items ?? []
+  const copy = async (code: string) => {
+    const ok = await copyText(code)
+    toast(ok ? 'הועתק בהצלחה ✓' : 'ההעתקה נכשלה', ok ? 'ok' : 'err')
+  }
+  return (
+    <div id={`b-${block.id}`} className={`rounded-xl p-3 sm:p-4 bg-black/[.02] dark:bg-white/[.03] border border-black/5 dark:border-white/10 ${highlight ? 'hl-flash' : ''}`}
+      style={{ background: block.style?.bg || undefined, color: block.style?.color || undefined }}>
+      {block.content && <div className="font-bold text-lg mb-3 break-words" dir="auto">{block.content}</div>}
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        {items.map((it) => (
+          <div key={it.id} className="rounded-xl border border-black/10 dark:border-white/10 bg-[var(--card)] p-3 flex flex-col gap-2 min-w-0">
+            {it.title && <div className="font-semibold break-words" dir="auto">{it.title}</div>}
+            {it.note && <div className="text-sm opacity-80 whitespace-pre-wrap break-words" dir="auto">{it.note}</div>}
+            {it.code && (
+              <button onClick={() => void copy(it.code)} className="mt-auto group flex items-center gap-2 justify-between rounded-lg bg-slate-900 text-emerald-300 px-3 py-2.5 active:scale-[.98] transition text-left" title="לחצו להעתקה">
+                <span dir="ltr" className="font-mono text-base sm:text-lg break-all">{it.code}</span>
+                <span className="shrink-0 flex items-center gap-1 text-xs text-slate-300 opacity-70 group-hover:opacity-100"><Copy size={13} />העתקה</span>
+              </button>
+            )}
+          </div>
+        ))}
+      </div>
+      {block.tags.length > 0 && (
+        <div className="flex flex-wrap gap-1 mt-3">
+          {block.tags.map((t) => <TagChip key={t} tag={t} onClick={() => nav(`/tags/${encodeURIComponent(t)}`)} />)}
         </div>
       )}
     </div>

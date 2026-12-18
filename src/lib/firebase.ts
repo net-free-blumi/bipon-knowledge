@@ -28,6 +28,9 @@ export const useEmulators = env.VITE_USE_EMULATORS === 'true'
 export const db = isConfigured
   ? initializeFirestore(app, {
     localCache: useEmulators ? memoryLocalCache() : persistentLocalCache({ tabManager: persistentMultipleTabManager() }),
+    // חיבור ב-long polling במקום streaming: עובד גם מאחורי סינון רשת / פרוקסי / אנטי-וירוס
+    // (סינונים כמו נטפרי עלולים לתקוע כתיבות ב-streaming)
+    experimentalForceLongPolling: true,
   })
   : (null as never)
 export const rtdb = isConfigured ? getDatabase(app) : (null as never)

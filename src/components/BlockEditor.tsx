@@ -2,7 +2,8 @@ import { lazy, Suspense } from 'react'
 import { ChevronDown, ChevronUp, Copy, GripVertical, Trash2 } from 'lucide-react'
 import { useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
-import type { Block, BlockType, ClickAction } from '../lib/types'
+import type { Block, BlockType, ClickAction, CodeItem } from '../lib/types'
+import { uid } from '../lib/util'
 import { BLOCK_ICONS, BLOCK_LABELS } from './BlockView'
 import { TagInput } from './TagInput'
 import { ColorField } from './ui'
@@ -53,7 +54,9 @@ export default function BlockEditor({ block, onChange, onDelete, onDuplicate, on
         <button className="icon-btn !w-8 !h-8 text-red-600" onClick={onDelete} aria-label="מחיקת בלוק"><Trash2 size={16} /></button>
       </div>
       <div className="p-3 space-y-3">
-        {isRich ? (
+        {block.type === 'codes' ? (
+          <CodesEditor block={block} onChange={onChange} />
+        ) : isRich ? (
           <Suspense fallback={<div className="h-24 animate-pulse rounded-xl bg-black/5" />}>
             <RichText value={block.content} onChange={(content) => set({ content })} />
           </Suspense>
@@ -90,6 +93,40 @@ export default function BlockEditor({ block, onChange, onDelete, onDuplicate, on
           </div>
         </details>
       </div>
+    </div>
+  )
+}
+
+/** עורך רשימת קודים: מוסיפים כמה שורות שרוצים – לכל אחת כותרת, קוד והסבר */
+function CodesEditor({ block, onChange }: { block: Block; onChange: (b: Block) => void }) {
+  const items = block.items ?? []
+  const setItems = (next: CodeItem[]) => onChange({ ...block, items: next })
+  const upd = (id: string, p: Partial<CodeItem>) => setItems(items.map((i) => (i.id === id ? { ...i, ...p } : i)))
+  const move = (idx: number, dir: -1 | 1) => {
+    const c = [...items]
+    const [x] = c.splice(idx, 1)
+    c.splice(idx + dir, 0, x)
+    setItems(c)
+  }
+  return (
+    <div className="space-y-3">
+      <input className="input font-semibold" dir="auto" placeholder="כותרת לרשימה (לא חובה), למשל: קודים לשיאומי" value={block.content} onChange={(e) => onChange({ ...block, content: e.target.value })} />
+      {items.map((it, i) => (
+        <div key={it.id} className="rounded-xl border border-black/10 dark:border-white/10 p-3 space-y-2 bg-[var(--card)]">
+          <div className="flex items-center gap-1">
+            <span className="text-sm opacity-60 flex-1">קוד {i + 1}</span>
+            <button type="button" className="icon-btn !w-8 !h-8" disabled={i === 0} onClick={() => move(i, -1)} aria-label="למעלה"><ChevronUp size={16} /></button>
+            <button type="button" className="icon-btn !w-8 !h-8" disabled={i === items.length - 1} onClick={() => move(i, 1)} aria-label="למטה"><ChevronDown size={16} /></button>
+            <button type="button" className="icon-btn !w-8 !h-8" onClick={() => setItems([...items.slice(0, i + 1), { ...it, id: uid() }, ...items.slice(i + 1)])} aria-label="שכפול"><Copy size={15} /></button>
+            <button type="button" className="icon-btn !w-8 !h-8 text-red-600" onClick={() => setItems(items.filter((x) => x.id !== it.id))} aria-label="מחיקה"><Trash2 size={15} /></button>
+          </div>
+          <input className="input" dir="auto" placeholder="כותרת, למשל: בדיקת IMEI" value={it.title} onChange={(e) => upd(it.id, { title: e.target.value })} />
+          <input className="input font-mono text-left" dir="ltr" placeholder="*#06#" value={it.code} onChange={(e) => upd(it.id, { code: e.target.value })} />
+          <textarea className="input min-h-16" dir="auto" placeholder="הסבר (לא חובה)" value={it.note} onChange={(e) => upd(it.id, { note: e.target.value })} />
+        </div>
+      ))}
+      <button type="button" className="btn btn-soft w-full border-2 border-dashed border-black/15 dark:border-white/15"
+        onClick={() => setItems([...items, { id: uid(), title: '', code: '', note: '' }])}>+ הוספת קוד</button>
     </div>
   )
 }

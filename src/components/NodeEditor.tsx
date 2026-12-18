@@ -62,7 +62,10 @@ export default function NodeEditor({ nodeId, parentId, onClose, initialTab = 'co
   const set = (p: Partial<KNode>) => setDraft((d) => ({ ...d, ...p }))
   const setStyle = (p: Partial<KNode['style']>) => setDraft((d) => ({ ...d, style: { ...d.style, ...p } }))
   const setBlocks = (fn: (b: Block[]) => Block[]) => setDraft((d) => ({ ...d, blocks: fn(d.blocks) }))
-  const addBlock = (type: BlockType) => setBlocks((b) => [...b, { id: uid(), type, content: '', tags: [], onClick: defaultClick(type) }])
+  const addBlock = (type: BlockType) => setBlocks((b) => [...b, {
+    id: uid(), type, content: '', tags: [], onClick: defaultClick(type),
+    ...(type === 'codes' ? { items: [{ id: uid(), title: '', code: '', note: '' }] } : {}),
+  }])
 
   const onDragEnd = (e: DragEndEvent) => {
     if (!e.over || e.active.id === e.over.id) return

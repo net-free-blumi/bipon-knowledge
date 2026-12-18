@@ -28,6 +28,8 @@ interface Store {
   locks: Record<string, LockInfo>
   presence: Record<string, PresenceInfo>
   connected: boolean
+  /** יש שינויים מקומיים שעוד לא אושרו בשרת */
+  pendingSync: boolean
   pending: Proposal[] // למנהל: כל הממתינות. לעובד: ההצעות שלו
   myUpdates: Proposal[] // לעובד: הצעות שנבדקו ולא נצפו
   search: SearchEngine
@@ -54,6 +56,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [locks, setLocks] = useState<Record<string, LockInfo>>({})
   const [presence, setPresence] = useState<Record<string, PresenceInfo>>({})
   const [connected, setConnected] = useState(true)
+  const [pendingSync, setPendingSync] = useState(false)
   const [pending, setPending] = useState<Proposal[]>([])
   const [myUpdates, setMyUpdates] = useState<Proposal[]>([])
   const [toasts, setToasts] = useState<Toast[]>([])
@@ -69,10 +72,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, [])
 
   // כרטיסיות
-  useEffect(() => onSnapshot(collection(db, 'nodes'), (s) => {
-    setNodes((prev) => {
+  useEffect(() => onSnapshot(collection(db, 'nodes'), { includeMetadataChanges: true }, (s) => {
+    setPendingSync(s.metadata.hasPendingWrites)
+    const changes = s.docChanges()
+    if (changes.length) setNodes((prev) => {
       const m = new Map(prev)
-      for (const ch of s.docChanges()) {
+      for (const ch of changes) {
         if (ch.type === 'removed') m.delete(ch.doc.id)
         else m.set(ch.doc.id, { ...(ch.doc.data() as KNode), id: ch.doc.id })
       }
@@ -165,9 +170,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const dark = prefs.dark ?? systemDark
 
   const value = useMemo<Store>(() => ({
-    ready, nodes, tags, theme, prefs, setPrefs, editMode, setEditMode, dark, locks, presence, connected,
+    ready, nodes, tags, theme, prefs, setPrefs, editMode, setEditMode, dark, locks, presence, connected, pendingSync,
     pending, myUpdates, search: searchRef.current, searchVersion, saveState, toast, toasts, change, rootOf,
-  }), [ready, nodes, tags, theme, prefs, setPrefs, editMode, dark, locks, presence, connected, pending, myUpdates, searchVersion, saveState, toast, toasts, change, rootOf])
+  }), [ready, nodes, tags, theme, prefs, setPrefs, editMode, dark, locks, presence, connected, pendingSync, pending, myUpdates, searchVersion, saveState, toast, toasts, change, rootOf])
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>
 }
