@@ -5,9 +5,13 @@ import { doc as fsDoc, setDoc as fsSetDoc, getDoc as fsGetDoc, initializeFiresto
 import { getDatabase, connectDatabaseEmulator, ref as dbRef, set as dbSet } from 'firebase/database'
 
 const env = import.meta.env
+/** דומיינים שבהם ההתחברות עוברת דרך האתר עצמו (אחרי שהכתובת אושרה ב-Google Cloud) */
+const SAME_ORIGIN_AUTH_HOSTS: string[] = []
 export const firebaseConfig = {
   apiKey: env.VITE_FIREBASE_API_KEY,
-  authDomain: env.VITE_FIREBASE_AUTH_DOMAIN,
+  // התחברות דרך הדומיין של האתר עצמו (vercel.json מעביר את /__/auth לפיירבייס).
+  // זה מונע תקלות התחברות בטלפונים. דורש שהכתובת https://<host>/__/auth/handler תאושר ב-Google Cloud.
+  authDomain: SAME_ORIGIN_AUTH_HOSTS.includes(location.host) ? location.host : env.VITE_FIREBASE_AUTH_DOMAIN,
   projectId: env.VITE_FIREBASE_PROJECT_ID,
   storageBucket: env.VITE_FIREBASE_STORAGE_BUCKET,
   messagingSenderId: env.VITE_FIREBASE_MESSAGING_SENDER_ID,
