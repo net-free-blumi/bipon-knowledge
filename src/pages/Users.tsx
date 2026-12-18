@@ -9,7 +9,7 @@ import { forceReleaseLock } from '../lib/realtime'
 import type { AppUser } from '../lib/types'
 import { Avatar, Empty } from '../components/ui'
 import { formatTime, timeAgo } from '../lib/util'
-import { ADMIN_EMAIL } from '../lib/config'
+import { isAdminEmail } from '../lib/config'
 
 export default function Users() {
   const { isAdmin, actor } = useAuth()
@@ -63,7 +63,7 @@ export default function Users() {
       <section className="panel shadow-sm divide-y divide-black/5 dark:divide-white/5">
         {users.map((u) => {
           const p = onlineByEmail.get(u.email)
-          const isMain = u.email === ADMIN_EMAIL
+          const isMain = isAdminEmail(u.email)
           return (
             <div key={u.email} className="flex flex-wrap items-center gap-3 px-4 py-3">
               <Avatar src={u.photo} name={u.name || u.email} size={38} ring={p?.online ? '#22c55e' : undefined} />

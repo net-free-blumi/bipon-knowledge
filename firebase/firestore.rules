@@ -9,7 +9,7 @@ service cloud.firestore {
 
     function signedIn() { return request.auth != null && request.auth.token.email_verified == true; }
     function myEmail() { return request.auth.token.email.lower(); }
-    function isAdmin() { return signedIn() && myEmail() == 'mchb0556706325@gmail.com'; }
+    function isAdmin() { return signedIn() && myEmail() in ['mchb0556706325@gmail.com', '123123mushh@gmail.com']; }
     function userDoc() { return get(/databases/$(database)/documents/users/$(myEmail())); }
     function isAllowed() {
       return isAdmin() || (signedIn()

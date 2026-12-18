@@ -3,19 +3,19 @@
     ".read": false,
     ".write": false,
     "allowed": {
-      ".read": "auth != null && auth.token.email.toLowerCase() === 'mchb0556706325@gmail.com'",
-      ".write": "auth != null && auth.token.email_verified === true && auth.token.email.toLowerCase() === 'mchb0556706325@gmail.com'"
+      ".read": "auth != null && (auth.token.email.toLowerCase() === 'mchb0556706325@gmail.com' || auth.token.email.toLowerCase() === '123123mushh@gmail.com')",
+      ".write": "auth != null && auth.token.email_verified === true && (auth.token.email.toLowerCase() === 'mchb0556706325@gmail.com' || auth.token.email.toLowerCase() === '123123mushh@gmail.com')"
     },
     "presence": {
-      ".read": "auth != null && (root.child('allowed').child(auth.token.email.toLowerCase().replace('.', ',')).val() === true || auth.token.email.toLowerCase() === 'mchb0556706325@gmail.com')",
+      ".read": "auth != null && (root.child('allowed').child(auth.token.email.toLowerCase().replace('.', ',')).val() === true || (auth.token.email.toLowerCase() === 'mchb0556706325@gmail.com' || auth.token.email.toLowerCase() === '123123mushh@gmail.com'))",
       "$uid": {
-        ".write": "auth != null && auth.uid === $uid && (root.child('allowed').child(auth.token.email.toLowerCase().replace('.', ',')).val() === true || auth.token.email.toLowerCase() === 'mchb0556706325@gmail.com')"
+        ".write": "auth != null && auth.uid === $uid && (root.child('allowed').child(auth.token.email.toLowerCase().replace('.', ',')).val() === true || (auth.token.email.toLowerCase() === 'mchb0556706325@gmail.com' || auth.token.email.toLowerCase() === '123123mushh@gmail.com'))"
       }
     },
     "locks": {
-      ".read": "auth != null && (root.child('allowed').child(auth.token.email.toLowerCase().replace('.', ',')).val() === true || auth.token.email.toLowerCase() === 'mchb0556706325@gmail.com')",
+      ".read": "auth != null && (root.child('allowed').child(auth.token.email.toLowerCase().replace('.', ',')).val() === true || (auth.token.email.toLowerCase() === 'mchb0556706325@gmail.com' || auth.token.email.toLowerCase() === '123123mushh@gmail.com'))",
       "$nodeId": {
-        ".write": "auth != null && (root.child('allowed').child(auth.token.email.toLowerCase().replace('.', ',')).val() === true || auth.token.email.toLowerCase() === 'mchb0556706325@gmail.com') && (auth.token.email.toLowerCase() === 'mchb0556706325@gmail.com' || ((!data.exists() || data.child('uid').val() === auth.uid || data.child('expiresAt').val() < now) && (!newData.exists() || newData.child('uid').val() === auth.uid)))",
+        ".write": "auth != null && (root.child('allowed').child(auth.token.email.toLowerCase().replace('.', ',')).val() === true || (auth.token.email.toLowerCase() === 'mchb0556706325@gmail.com' || auth.token.email.toLowerCase() === '123123mushh@gmail.com')) && ((auth.token.email.toLowerCase() === 'mchb0556706325@gmail.com' || auth.token.email.toLowerCase() === '123123mushh@gmail.com') || ((!data.exists() || data.child('uid').val() === auth.uid || data.child('expiresAt').val() < now) && (!newData.exists() || newData.child('uid').val() === auth.uid)))",
         ".validate": "!newData.exists() || (newData.hasChildren(['uid', 'name', 'expiresAt']) && newData.child('expiresAt').isNumber() && newData.child('expiresAt').val() <= now + 300000)"
       }
     }

@@ -11,7 +11,7 @@ import { ref, set, remove } from 'firebase/database'
 import { db, rtdb } from './firebase'
 import type { AppUser, ChangeOp, KNode, Proposal, ThemeSettings, UserPrefs, Collection } from './types'
 import { clean, emailKey, rtdbEmailKey, uid } from './util'
-import { ADMIN_EMAIL } from './config'
+import { isAdminEmail } from './config'
 
 export interface Actor {
   uid: string
@@ -199,7 +199,7 @@ export async function upsertUser(email: string, name: string) {
   const existing = await getDoc(doc(db, 'users', id))
   const base: AppUser = existing.exists()
     ? { ...(existing.data() as AppUser), name: name || (existing.data() as AppUser).name, status: 'active' }
-    : { email: id, name, photo: '', status: 'active', role: id === ADMIN_EMAIL ? 'admin' : 'editor', addedAt: Date.now() }
+    : { email: id, name, photo: '', status: 'active', role: isAdminEmail(id) ? 'admin' : 'editor', addedAt: Date.now() }
   await setDoc(doc(db, 'users', id), clean(base))
   await set(ref(rtdb, `allowed/${rtdbEmailKey(id)}`), true)
 }

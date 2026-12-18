@@ -7,7 +7,7 @@ import { createContext, useContext, useEffect, useMemo, useState, type ReactNode
 import { onAuthStateChanged, signInWithPopup, signInWithRedirect, signOut, type User } from 'firebase/auth'
 import { doc, onSnapshot } from 'firebase/firestore'
 import { auth, db, googleProvider } from '../lib/firebase'
-import { ADMIN_EMAIL } from '../lib/config'
+import { isAdminEmail } from '../lib/config'
 import type { AppUser } from '../lib/types'
 import { emailKey } from '../lib/util'
 import { touchSelf, upsertUser, type Actor } from '../lib/data'
@@ -39,7 +39,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setStatus(u ? 'checking' : 'signedOut')
   }), [])
 
-  const isAdmin = !!user?.email && emailKey(user.email) === ADMIN_EMAIL && user.emailVerified
+  const isAdmin = !!user?.email && isAdminEmail(user.email) && user.emailVerified
 
   useEffect(() => {
     if (!user?.email) return
