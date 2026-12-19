@@ -3,7 +3,7 @@
  * המשתמש נחשב מורשה רק אם קיים מסמך users/{email} בסטטוס active (או שהוא המנהל).
  * המסמך מנוטר בזמן אמת – הסרה/חסימה מנתקת את המשתמש מיד.
  */
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { getRedirectResult, onAuthStateChanged, signInWithPopup, signInWithRedirect, signOut, type User } from 'firebase/auth'
 import { doc, onSnapshot } from 'firebase/firestore'
 import { auth, db, googleProvider } from '../lib/firebase'
@@ -35,6 +35,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [appUser, setAppUser] = useState<AppUser | null>(null)
   const [status, setStatus] = useState<Status>('loading')
   const [error, setError] = useState('')
+  const touchedRef = useRef<string | null>(null)
 
   useEffect(() => onAuthStateChanged(auth, (u) => {
     setUser(u)
@@ -64,7 +65,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         else if (!d) { localStorage.removeItem(OK_KEY); setStatus('denied') }
         else if (d.status === 'blocked') { localStorage.removeItem(OK_KEY); setStatus('blocked') }
         else { localStorage.setItem(OK_KEY, email); setStatus('allowed') }
-        if (d && d.status === 'active') void touchSelf(email, { name: user.displayName || '', photo: user.photoURL || '', uid: user.uid })
+        // פעם אחת בלבד לכל כניסה! (בעבר זה רץ בכל שינוי במסמך – והעדכון עצמו גרם לשינוי נוסף → לולאה אינסופית שכילתה את מכסת הכתיבה)
+        if (d && d.status === 'active' && touchedRef.current !== email) {
+          touchedRef.current = email
+          void touchSelf(email, { name: user.displayName || '', photo: user.photoURL || '', uid: user.uid })
+        }
       },
       () => { if (isAdmin) setStatus('allowed'); else { localStorage.removeItem(OK_KEY); setStatus('denied') } },
     )
