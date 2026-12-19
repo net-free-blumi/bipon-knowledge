@@ -28,6 +28,8 @@ function plain(b: Block) {
   return ['code', 'copy', 'heading', 'select'].includes(b.type) ? b.content : htmlToText(b.content)
 }
 
+const TEXTY: Block['type'][] = ['text', 'note', 'info', 'code', 'copy', 'heading', 'select', 'table']
+
 export default function BlockView({ block, highlight }: { block: Block; highlight?: boolean }) {
   const { toast } = useStore()
   const nav = useNavigate()
@@ -111,13 +113,19 @@ export default function BlockView({ block, highlight }: { block: Block; highligh
             : 'bg-black/[.02] dark:bg-white/[.03] border border-black/5 dark:border-white/5'
 
   return (
-    <div id={`b-${b.id}`} className={`group relative rounded-xl p-3 sm:p-4 ${box} ${clickable ? 'cursor-pointer active:scale-[.99] transition' : ''} ${b.onClick === 'copy' ? 'pt-8 sm:pt-8' : ''} ${highlight ? 'hl-flash' : ''}`}
+    <div id={`b-${b.id}`} className={`group relative rounded-xl p-3 sm:p-4 ${box} ${clickable ? 'cursor-pointer active:scale-[.99] transition' : ''} ${b.onClick === 'copy' || (TEXTY.includes(b.type) && plain(b).trim()) ? 'pt-8 sm:pt-8' : ''} ${highlight ? 'hl-flash' : ''}`}
       style={wrapStyle} onClick={clickable ? onClick : undefined} role={clickable ? 'button' : undefined} tabIndex={clickable ? 0 : undefined}
       onKeyDown={(e) => clickable && (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), onClick())}>
       {b.onClick === 'copy' && (
         <span className="absolute top-2 left-2 flex items-center gap-1 text-xs opacity-60 group-hover:opacity-100 bg-black/10 dark:bg-white/10 rounded-md px-1.5 py-0.5">
           <Copy size={12} /> העתקה
         </span>
+      )}
+      {b.onClick !== 'copy' && TEXTY.includes(b.type) && plain(b).trim() && (
+        <button type="button" onClick={(e) => { e.stopPropagation(); void doCopy() }} title="העתקת הטקסט"
+          className="absolute top-2 left-2 flex items-center gap-1 text-xs opacity-60 hover:opacity-100 bg-black/10 dark:bg-white/10 rounded-md px-1.5 py-0.5">
+          <Copy size={12} /> העתקה
+        </button>
       )}
       {inner}
       {b.tags.length > 0 && (

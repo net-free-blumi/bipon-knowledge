@@ -1,7 +1,7 @@
 /** עמוד כרטיסייה (וגם דף הבית כש-id ריק): נתיב ניווט, תוכן, תתי-כרטיסיות, תגובות */
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { ChevronLeft, FolderInput, Lock, Pencil, Plus, Star } from 'lucide-react'
+import { ChevronLeft, Copy, FolderInput, Lock, Pencil, Plus, Star } from 'lucide-react'
 import { collection, limit, onSnapshot, orderBy, query } from 'firebase/firestore'
 import { useStore } from '../state/store'
 import { useAuth } from '../state/auth'
@@ -20,6 +20,7 @@ import { buildSeed } from '../lib/seed'
 import { setPresenceWhere } from '../lib/realtime'
 import type { AuditLog } from '../lib/types'
 import { timeAgo } from '../lib/util'
+import { duplicateOps } from '../lib/ops'
 
 /** פס מודגש שמסמן תוכן/מסך שרק מנהלים רואים */
 export function AdminOnlyBanner({ text }: { text: string }) {
@@ -53,7 +54,7 @@ export default function NodePage() {
   const [params] = useSearchParams()
   const hl = params.get('b')
   const nav = useNavigate()
-  const { nodes, ready, editMode, prefs, setPrefs, locks, pending } = useStore()
+  const { nodes, ready, editMode, prefs, setPrefs, locks, pending, change } = useStore()
   const { isAdmin, actor } = useAuth()
   const node = nodeId ? nodes.get(nodeId) : null
   const [editor, setEditor] = useState<{ id?: string; parentId?: string | null; tab?: 'content' | 'details' | 'design' } | null>(null)
@@ -111,6 +112,11 @@ export default function NodePage() {
               </button>
               {editMode && <>
                 <button className="btn btn-primary" onClick={() => setEditor({ id: node.id, tab: 'content' })} disabled={!!lockedByOther}><Pencil size={17} />עריכה</button>
+                <button className="btn btn-soft" title="יוצר עותק מדויק ממש מתחת, ופותח אותו לעריכה" onClick={async () => {
+                  const ops = duplicateOps(nodes, node.id, actor!.email)
+                  const r = await change(ops, `שכפול "${node.title}"`, 'duplicate')
+                  if (r !== 'error' && isAdmin) { nav(`/n/${ops[0].id}`); setEditor({ id: ops[0].id, tab: 'content' }) }
+                }}><Copy size={17} />שכפול</button>
                 <button className="icon-btn" title="העברה" onClick={() => setMoving(node.id)}><FolderInput size={20} /></button>
               </>}
             </div>
