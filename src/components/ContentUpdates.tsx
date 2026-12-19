@@ -1,6 +1,7 @@
 /** כפתור "יש תוכן חדש" למנהל – מוסיף חבילות תוכן מהקוד בלחיצה אחת, בלי קבצים */
 import { useEffect, useState } from 'react'
-import { arrayUnion, doc, onSnapshot, setDoc } from 'firebase/firestore'
+import { doc, onSnapshot } from 'firebase/firestore'
+import { restCommit } from '../lib/rest'
 import { db } from '../lib/firebase'
 import { useStore } from '../state/store'
 import { useAuth } from '../state/auth'
@@ -22,7 +23,7 @@ export default function ContentUpdates() {
   const waiting = CONTENT_PACKS.filter((p) => !applied.includes(p.id))
   if (!waiting.length) return null
 
-  const mark = (p: ContentPack) => setDoc(doc(db, 'settings', 'contentPacks'), { applied: arrayUnion(p.id) }, { merge: true })
+  const mark = (p: ContentPack) => restCommit([{ kind: 'arrayUnion', path: 'settings/contentPacks', field: 'applied', values: [p.id] }])
 
   const apply = async (p: ContentPack) => {
     if (!actor) return

@@ -4,9 +4,8 @@
  * – עובד: נוצרת "הצעת שינוי" (proposals) שממתינה לאישור המנהל.
  * חוקי האבטחה ב-Firestore אוכפים זאת גם בצד השרת: רק המנהל רשאי לכתוב לתוכן החי.
  */
-import {
-  collection, doc, getDoc, getDocs, writeBatch, setDoc, updateDoc, deleteDoc, addDoc, query, where, limit,
-} from 'firebase/firestore'
+import { collection, doc, getDoc, getDocs, query, where, limit } from 'firebase/firestore'
+import { newId, restCommit, type RestWrite } from './rest'
 import { ref, set, remove } from 'firebase/database'
 import { db, rtdb } from './firebase'
 import { isNodeCol, type AppUser, type ChangeOp, type KNode, type Proposal, type ThemeSettings, type UserPrefs, type Collection } from './types'
@@ -85,19 +84,18 @@ export async function commitOps(
   const chunks: ChangeOp[][] = []
   for (let i = 0; i < ops.length; i += 120) chunks.push(ops.slice(i, i + 120))
   for (const chunk of chunks) {
-    const batch = writeBatch(db)
+    const batch: RestWrite[] = []
     for (const op of chunk) {
-      const dref = doc(db, op.col, op.id)
+      const dpath = `${op.col}/${op.id}`
       let after = op.after ? { ...op.after } : null
       if (isNodeCol(op.col) && after) {
         const prevRev = (op.before as { rev?: number } | null)?.rev ?? 0
         after = { ...after, id: op.id, rev: prevRev + 1, updatedAt: now, updatedBy: meta.proposal?.authorEmail ?? actor.email }
       }
-      if (op.action === 'delete' && !isNodeCol(op.col)) batch.delete(dref)
-      else if (after) batch.set(dref, clean(after))
+      if (op.action === 'delete' && !isNodeCol(op.col)) batch.push({ kind: 'delete', path: dpath })
+      else if (after) batch.push({ kind: 'set', path: dpath, data: clean(after) })
 
-      const logRef = doc(collection(db, 'auditLogs'))
-      batch.set(logRef, clean({
+      batch.push({ kind: 'set', path: `auditLogs/${newId()}`, data: clean({
         at: now,
         actorUid: actor.uid,
         actorEmail: actor.email,
@@ -115,18 +113,17 @@ export async function commitOps(
         proposalId: meta.proposal?.id ?? null,
         proposedBy: meta.proposal?.authorName ?? null,
         proposedByEmail: meta.proposal?.authorEmail ?? null,
-      }))
+      }) })
       if (op.before && isNodeCol(op.col)) {
-        const vRef = doc(collection(db, op.col === 'privateNodes' ? 'privateVersions' : 'versions'))
-        batch.set(vRef, clean({ itemId: op.id, col: op.col, at: now, by: actor.email, snapshot: op.before }))
+        batch.push({ kind: 'set', path: `${op.col === 'privateNodes' ? 'privateVersions' : 'versions'}/${newId()}`, data: clean({ itemId: op.id, col: op.col, at: now, by: actor.email, snapshot: op.before }) })
       }
     }
     if (meta.proposal) {
-      batch.update(doc(db, 'proposals', meta.proposal.id), {
+      batch.push({ kind: 'update', path: `proposals/${meta.proposal.id}`, data: {
         status: 'approved', reviewedAt: now, reviewerNote: '', authorSeen: false,
-      })
+      } })
     }
-    await batch.commit()
+    await restCommit(batch)
   }
 }
 
@@ -155,7 +152,7 @@ export async function applyChange(
     createdAt: Date.now(),
     authorSeen: true,
   }
-  await addDoc(collection(db, 'proposals'), p)
+  await restCommit([{ kind: 'set', path: `proposals/${newId()}`, data: p as unknown as Record<string, unknown> }])
   return 'proposed'
 }
 
@@ -184,13 +181,13 @@ export async function approveProposal(p: Proposal, admin: Actor, rootOf?: (id: s
 }
 
 export async function rejectProposal(p: Proposal, note: string) {
-  await updateDoc(doc(db, 'proposals', p.id), { status: 'rejected', reviewedAt: Date.now(), reviewerNote: note, authorSeen: false })
+  await restCommit([{ kind: 'update', path: `proposals/${p.id}`, data: { status: 'rejected', reviewedAt: Date.now(), reviewerNote: note, authorSeen: false } }])
 }
 export async function cancelProposal(p: Proposal) {
-  await updateDoc(doc(db, 'proposals', p.id), { status: 'cancelled', reviewedAt: Date.now() })
+  await restCommit([{ kind: 'update', path: `proposals/${p.id}`, data: { status: 'cancelled', reviewedAt: Date.now() } }])
 }
 export async function markProposalSeen(id: string) {
-  await updateDoc(doc(db, 'proposals', id), { authorSeen: true })
+  await restCommit([{ kind: 'update', path: `proposals/${id}`, data: { authorSeen: true } }])
 }
 
 /* ---------------- ניהול משתמשים (מנהל בלבד) ---------------- */
@@ -201,25 +198,25 @@ export async function upsertUser(email: string, name: string) {
   const base: AppUser = existing.exists()
     ? { ...(existing.data() as AppUser), name: name || (existing.data() as AppUser).name, status: 'active' }
     : { email: id, name, photo: '', status: 'active', role: isAdminEmail(id) ? 'admin' : 'editor', addedAt: Date.now() }
-  await setDoc(doc(db, 'users', id), clean(base))
+  await restCommit([{ kind: 'set', path: `users/${id}`, data: clean(base) as unknown as Record<string, unknown> }])
   await set(ref(rtdb, `allowed/${rtdbEmailKey(id)}`), true)
 }
 
 export async function setUserStatus(email: string, status: 'active' | 'blocked') {
-  await updateDoc(doc(db, 'users', emailKey(email)), { status })
+  await restCommit([{ kind: 'update', path: `users/${emailKey(email)}`, data: { status } }])
   if (status === 'active') await set(ref(rtdb, `allowed/${rtdbEmailKey(email)}`), true)
   else await remove(ref(rtdb, `allowed/${rtdbEmailKey(email)}`))
 }
 
 export async function removeUser(email: string) {
-  await deleteDoc(doc(db, 'users', emailKey(email)))
+  await restCommit([{ kind: 'delete', path: `users/${emailKey(email)}` }])
   await remove(ref(rtdb, `allowed/${rtdbEmailKey(email)}`))
 }
 
 /** עדכון פרטי פרופיל של המשתמש עצמו (שם/תמונה/זמן אחרון) */
 export async function touchSelf(email: string, data: { name: string; photo: string; uid: string }) {
   try {
-    await updateDoc(doc(db, 'users', emailKey(email)), { ...data, lastSeen: Date.now() })
+    await restCommit([{ kind: 'update', path: `users/${emailKey(email)}`, data: { ...data, lastSeen: Date.now() } }])
   } catch {
     /* המשתמש עדיין לא קיים – לא קריטי */
   }
@@ -230,18 +227,18 @@ export async function touchSelf(email: string, data: { name: string; photo: stri
 export const defaultPrefs: UserPrefs = { favorites: [], dark: null, columns: 0, compact: false }
 
 export async function savePrefs(uidStr: string, prefs: Partial<UserPrefs>) {
-  await setDoc(doc(db, 'userPrefs', uidStr), clean(prefs), { merge: true })
+  await restCommit([{ kind: 'merge', path: `userPrefs/${uidStr}`, data: clean(prefs) as Record<string, unknown> }])
 }
 
 /* ---------------- תגובות ---------------- */
 
 export async function addComment(nodeId: string, text: string, actor: Actor) {
-  await addDoc(collection(db, 'comments'), {
+  await restCommit([{ kind: 'set', path: `comments/${newId()}`, data: {
     nodeId, text: text.slice(0, 4000), authorUid: actor.uid, authorName: actor.name, authorPhoto: actor.photo, at: Date.now(),
-  })
+  } }])
 }
 export async function deleteComment(id: string) {
-  await deleteDoc(doc(db, 'comments', id))
+  await restCommit([{ kind: 'delete', path: `comments/${id}` }])
 }
 export async function loadComments(nodeId: string) {
   const s = await getDocs(query(collection(db, 'comments'), where('nodeId', '==', nodeId), limit(200)))

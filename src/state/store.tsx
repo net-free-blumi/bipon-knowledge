@@ -160,23 +160,21 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const change = useCallback(async (ops: ChangeOp[], summary: string, kind: string) => {
     if (!actor) return 'error' as const
     setSaveState('saving')
-    // Firestore מחיל את השינוי מקומית מיד ומאשר מול השרת ברקע.
-    // לא נועלים את המסך עד לאישור השרת: אחרי שנייה וחצי ממשיכים, והחיווי בתפריט העליון מראה מתי הסתנכרן.
-    const job = applyChange(ops, actor, summary, kind, rootOf).then(
-      (r) => {
+    // השמירה נשלחת ישירות לשרת (REST) – מחכים לתשובה אמיתית: נשמר או שגיאה ברורה
+    const r = await applyChange(ops, actor, summary, kind, rootOf).then(
+      (res) => {
         setSaveState('saved')
         window.setTimeout(() => setSaveState('idle'), 2000)
-        return r
+        return res
       },
       (e) => {
         console.error(e)
         setSaveState('error')
-        toast('השמירה נכשלה – בדקו חיבור ונסו שוב', 'err')
+        const code = (e as { code?: string }).code
+        toast(code === 'permission-denied' ? 'השמירה נחסמה – אין הרשאה' : `השמירה נכשלה – בדקו חיבור ונסו שוב (${code ?? 'שגיאה'})`, 'err')
         return 'error' as const
       },
     )
-    const quick = await Promise.race([job, new Promise<'pending'>((res) => window.setTimeout(() => res('pending'), 1500))])
-    const r = quick === 'pending' ? (actor.isAdmin ? 'live' : 'proposed') : quick
     if (r === 'error') return r
     toast(r === 'live' ? 'נשמר ✓' : 'ההצעה נשלחה לאישור המנהל ✓', r === 'live' ? 'ok' : 'info')
     return r
