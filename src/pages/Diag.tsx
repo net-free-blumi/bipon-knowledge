@@ -1,6 +1,6 @@
 /** בדיקת חיבור: בודק כל שירות בנפרד ומציג מה עובד ומה נחסם */
 import { useCallback, useEffect, useState } from 'react'
-import { doc, getDocFromServer } from 'firebase/firestore'
+import { doc, getDocFromServer, serverTimestamp, setDoc, waitForPendingWrites } from 'firebase/firestore'
 import { ref, get } from 'firebase/database'
 import { auth, db, rtdb, firebaseConfig } from '../lib/firebase'
 
@@ -20,6 +20,8 @@ export default function Diag() {
       ['התחברות (Auth)', async () => { const t = await withTimeout(auth.currentUser!.getIdToken(true)); return `מחובר: ${auth.currentUser?.email} (${t.length} תווים)` }],
       ['שרת Firestore (רשת)', async () => { await withTimeout(fetch('https://firestore.googleapis.com/', { mode: 'no-cors' })) }],
       ['קריאה מ-Firestore', async () => { const s = await withTimeout(getDocFromServer(doc(db, 'users', auth.currentUser!.email!.toLowerCase()))); return s.exists() ? 'המשתמש נמצא במסד' : 'מחובר, אבל המשתמש לא קיים במסד' }],
+      ['שינויים שממתינים לשליחה', async () => { await withTimeout(waitForPendingWrites(db), 20000); return 'אין שינויים תקועים' }],
+      ['כתיבה ל-Firestore', async () => { await withTimeout(setDoc(doc(db, 'settings', 'diag'), { at: serverTimestamp(), by: auth.currentUser!.email }), 20000); return 'נשמר בשרת' }],
       ['שרת Realtime Database (רשת)', async () => { await withTimeout(fetch(`${firebaseConfig.databaseURL}/.json?shallow=true`, { mode: 'no-cors' })) }],
       ['קריאה מ-Realtime Database', async () => { await withTimeout(get(ref(rtdb, 'locks'))) }],
     ]
