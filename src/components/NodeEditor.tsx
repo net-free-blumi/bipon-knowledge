@@ -140,6 +140,7 @@ export default function NodeEditor({ nodeId, parentId, onClose, initialTab = 'co
 
         {tab === 'content' && (
           <div className="space-y-3">
+            {draft.blocks.length > 1 && <BulkColors blocks={draft.blocks} onApply={(fn) => setBlocks((bs) => bs.map(fn))} />}
             {draft.blocks.length === 0 && <div className="text-center opacity-60 py-6">עדיין אין תוכן. הוסיפו בלוק למטה 👇</div>}
             <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
               <SortableContext items={draft.blocks.map((b) => b.id)} strategy={verticalListSortingStrategy}>
@@ -199,5 +200,32 @@ export default function NodeEditor({ nodeId, parentId, onClose, initialTab = 'co
         )}
       </fieldset>
     </Modal>
+  )
+}
+
+/** צביעה של כמה פריטים בבת אחת (כל הפריטים, או רק סוג מסוים – למשל כל הקישורים) */
+function BulkColors({ blocks, onApply }: { blocks: Block[]; onApply: (fn: (b: Block) => Block) => void }) {
+  const types = [...new Set(blocks.map((b) => b.type))]
+  const [scope, setScope] = useState<string>(types.includes('link') ? 'link' : 'all')
+  const [bg, setBg] = useState<string | undefined>()
+  const [color, setColor] = useState<string | undefined>()
+  const count = blocks.filter((b) => scope === 'all' || b.type === scope).length
+  const apply = (p: { bg?: string; color?: string }) => onApply((b) => (scope === 'all' || b.type === scope ? { ...b, style: { ...(b.style || {}), ...p } } : b))
+  const names: Record<string, string> = { link: 'קישורים', text: 'טקסטים', note: 'הערות', info: 'בלוקי מידע', code: 'קודים', copy: 'טקסט להעתקה', codes: 'רשימות קודים', heading: 'כותרות', image: 'תמונות', video: 'סרטונים', table: 'טבלאות', select: 'טקסט לבחירה' }
+  return (
+    <details className="text-sm rounded-xl border border-[var(--primary)]/40 px-3 py-2">
+      <summary className="cursor-pointer font-medium select-none">🎨 צבע לכמה פריטים בבת אחת</summary>
+      <div className="space-y-3 mt-3">
+        <label className="block"><div className="mb-1 opacity-80">על מה להחיל</div>
+          <select className="input" value={scope} onChange={(e) => setScope(e.target.value)}>
+            <option value="all">כל הפריטים בכרטיסייה</option>
+            {types.map((t) => <option key={t} value={t}>רק {names[t] ?? t}</option>)}
+          </select>
+        </label>
+        <ColorField label="רקע" value={bg} onChange={(v) => { setBg(v); apply({ bg: v }) }} />
+        <ColorField label="צבע טקסט" value={color} onChange={(v) => { setColor(v); apply({ color: v }) }} />
+        <div className="text-xs opacity-60">משתנה מיד ב-{count} פריטים. לסיום לוחצים "שמירה".</div>
+      </div>
+    </details>
   )
 }
