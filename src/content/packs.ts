@@ -8,5 +8,5 @@ import type { ImportFile } from '../lib/importer'
 export interface ContentPack { id: string; title: string; load: () => Promise<ImportFile> }
 
 export const CONTENT_PACKS: ContentPack[] = [
-  { id: '2026-12-18', title: 'קודים לפלאפון, סינונים, כללי והחנות', load: () => import('./pack-2026-12-18.json').then((m) => m.default as unknown as ImportFile) },
+  { id: '2026-12-18', title: 'קטגוריה חדשה "קודים לפלאפון *#" (שיאומי, גדסי, בלו פון, F33, W35), קודי משווק בסינונים, קטגוריה "כללי" וקטגוריית "החנות" (צ׳קליסט פתיחה, פרטי העסק, אתרים לעבודה)', load: () => import('./pack-2026-12-18.json').then((m) => m.default as unknown as ImportFile) },
 ]

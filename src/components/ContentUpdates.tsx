@@ -46,7 +46,7 @@ export default function ContentUpdates() {
         <div key={p.id} className="panel p-4 shadow-sm ring-2 ring-[var(--primary)]/50 flex flex-wrap items-center gap-3">
           <span className="text-2xl">📦</span>
           <div className="flex-1 min-w-[12rem]">
-            <div className="font-semibold">יש תוכן חדש להוספה <span className="text-xs bg-amber-400 text-amber-950 rounded px-1.5 py-0.5 ms-1">🔒 רק מנהלים רואים</span></div>
+            <div className="font-semibold">יש תוכן חדש להוספה <span className="text-xs bg-amber-400 text-amber-950 rounded px-1.5 py-0.5 ms-1 whitespace-nowrap inline-block">🔒 רק מנהלים רואים</span></div>
             <div className="text-sm opacity-70">{p.title}. שום דבר קיים לא יימחק, ומה שכבר קיים לא ייכנס פעמיים.</div>
           </div>
           <button className="btn btn-primary" disabled={busy} onClick={() => void apply(p)}>{busy ? 'מוסיף…' : 'הוספה לאתר'}</button>
