@@ -65,7 +65,7 @@ export default function BlockView({ block, highlight }: { block: Block; highligh
     case 'link':
       inner = isSafeUrl(b.url) ? (
         <a href={b.url} target="_blank" rel="noopener noreferrer" onClick={(e) => b.onClick === 'copy' && e.preventDefault()}
-          className="inline-flex items-center gap-2 text-primary underline break-all">
+          className={`inline-flex items-center gap-2 underline break-all ${st.color ? '' : 'text-primary'}`} style={st.color ? { color: st.color } : undefined}>
           <ExternalLink size={16} />{b.content || b.url}
         </a>
       ) : <span className="opacity-60">קישור לא תקין</span>

@@ -74,8 +74,8 @@ export default function BlockEditor({ block, onChange, onDelete, onDuplicate, on
               onChange={(e) => set({ content: e.target.value })} />
           </>
         )}
-        <details className="text-sm">
-          <summary className="cursor-pointer opacity-70 select-none">תגיות ועיצוב הבלוק</summary>
+        <details className="text-sm rounded-lg border border-black/10 dark:border-white/10 px-3 py-2">
+          <summary className="cursor-pointer font-medium select-none">🎨 צבעים, עיצוב ותגיות</summary>
           <div className="grid sm:grid-cols-2 gap-3 mt-3">
             <div className="sm:col-span-2"><TagInput value={block.tags} onChange={(tags) => set({ tags })} /></div>
             <ColorField label="רקע הבלוק" value={st.bg} onChange={(bg) => set({ style: { ...st, bg } })} />
