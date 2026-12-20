@@ -225,7 +225,7 @@ export default function NodePage() {
         )}
       </section>
 
-      {!nodeId && <RecentUpdates />}
+      {!nodeId && isAdmin && <RecentUpdates />}
       {node && !node.private && <Comments nodeId={node.id} />}
 
       {codeEdit && node && <SingleCodeEditor node={node} blockId={codeEdit.blockId} itemId={codeEdit.itemId} onClose={() => setCodeEdit(null)} />}
