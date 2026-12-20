@@ -82,7 +82,15 @@ export async function commitOps(
   const batchId = uid()
   // Firestore מגביל 500 פעולות לבאץ' – מחלקים
   const chunks: ChangeOp[][] = []
-  for (let i = 0; i < ops.length; i += 120) chunks.push(ops.slice(i, i + 120))
+  // וגם לפי גודל: בקשה אחת לשרת מוגבלת ל-10MB, וכל פעולה נכתבת 3 פעמים (פריט, היסטוריה, גרסה) – תמונות מגדילות מאוד
+  let cur: ChangeOp[] = []
+  let curSize = 0
+  for (const op of ops) {
+    const sz = JSON.stringify(op).length * 3
+    if (cur.length && (cur.length >= 120 || curSize + sz > 5_000_000)) { chunks.push(cur); cur = []; curSize = 0 }
+    cur.push(op); curSize += sz
+  }
+  if (cur.length) chunks.push(cur)
   for (const chunk of chunks) {
     const batch: RestWrite[] = []
     for (const op of chunk) {

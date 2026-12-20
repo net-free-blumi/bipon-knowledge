@@ -21,7 +21,7 @@ import { setPresenceWhere } from '../lib/realtime'
 import type { AuditLog, Block } from '../lib/types'
 import { timeAgo, uid } from '../lib/util'
 import { copyToOps, duplicateOps, updateNodeOp } from '../lib/ops'
-import { setBlockClip, setClip, useClip } from '../lib/clip'
+import { setBlockClip, setClip, useBlockClip, useClip } from '../lib/clip'
 import { askConfirm, showAlert } from '../components/Dialogs'
 
 /** פס מודגש שמסמן תוכן/מסך שרק מנהלים רואים */
@@ -59,7 +59,7 @@ export default function NodePage() {
   const { nodes, ready, editMode, prefs, setPrefs, locks, pending, change, toast } = useStore()
   const clipId = useClip()
   const clipNode = clipId ? nodes.get(clipId) : undefined
-  const { isAdmin, actor, nameOf } = useAuth()
+  const { isAdmin, isViewer, actor, nameOf } = useAuth()
   const node = nodeId ? nodes.get(nodeId) : null
   const [editor, setEditor] = useState<{ id?: string; parentId?: string | null; tab?: 'content' | 'details' | 'design' } | null>(null)
   const [moving, setMoving] = useState<string | null>(null)
@@ -96,13 +96,39 @@ export default function NodePage() {
       <div className="absolute -top-1 right-3 z-10 flex items-center gap-0.5 rounded-xl bg-[var(--primary)] text-white text-sm shadow-lg p-1" onClick={(e) => e.stopPropagation()}>
         <button type="button" className={`${btn} gap-1 font-medium`} onClick={() => setBlockEdit(id)} title="עריכת הפריט הזה"><Pencil size={18} />עריכה</button>
         <button type="button" className={btn} title="שכפול (עותק ממש אחריו)" onClick={() => { const c = [...bs]; c.splice(i + 1, 0, freshCopy(b)); void blocksChange(c, `שכפול פריט ב"${node.title}"`) }}><Copy size={18} /></button>
-        <button type="button" className={btn} title="העתקה – כדי להדביק בכרטיסייה אחרת" onClick={() => { setBlockClip({ block: structuredClone(b), private: !!node.private, from: node.title }); toast('הפריט הועתק ✓ פותחים עריכה בכרטיסייה אחרת ולוחצים "הדבקה"') }}><ClipboardCopy size={18} /></button>
+        <button type="button" className={btn} title="העתקה – כדי להדביק בכרטיסייה אחרת" onClick={() => { setBlockClip({ block: structuredClone(b), private: !!node.private, from: node.title }); toast('הפריט הועתק ✓ היכנסו לכרטיסייה הרצויה ולחצו על "הדבקה" בפס שלמטה במסך') }}><ClipboardCopy size={18} /></button>
         <button type="button" className={btn} title="הזזה אחורה" disabled={i === 0} style={{ opacity: i === 0 ? .4 : 1 }} onClick={() => move(-1)}><ChevronRight size={18} /></button>
         <button type="button" className={btn} title="הזזה קדימה" disabled={i === bs.length - 1} style={{ opacity: i === bs.length - 1 ? .4 : 1 }} onClick={() => move(1)}><ChevronLeft size={18} /></button>
         <button type="button" className={`${btn} hover:!bg-red-500`} title="מחיקה" onClick={() => void askConfirm('למחוק את הפריט הזה?', { okText: 'כן, למחוק', danger: true }).then((ok) => { if (ok) void blocksChange(bs.filter((x) => x.id !== id), `מחיקת פריט מ"${node.title}"`) })}><Trash2 size={18} /></button>
       </div>
     )
   }
+  const blockClip = useBlockClip()
+  const blockLabel = blockClip ? (blockClip.block.title || blockClip.block.content.replace(/<[^>]+>/g, ' ').trim().slice(0, 25) || 'פריט') : ''
+  const pasteCard = async () => {
+    if (!clipNode || !actor) return
+    const ops = copyToOps(nodes, clipNode.id, nodeId, actor.email)
+    if (typeof ops === 'string') { toast(ops, 'err'); return }
+    const r = await change(ops, `הדבקת עותק של "${clipNode.title}"`, 'duplicate')
+    if (r !== 'error') { setClip(null); toast(isAdmin ? 'הודבק ✓' : 'נשלח לאישור המנהל ✓') }
+  }
+  const pasteBlock = async () => {
+    if (!blockClip || !node) return
+    if (blockClip.private && !node.private) { toast('אי אפשר להדביק פריט מהאזור של המנהלים בכרטיסייה שכל העובדים רואים', 'err'); return }
+    const r = await change([updateNodeOp(node, { ...node, blocks: [...node.blocks, freshCopy(blockClip.block)] })], `הדבקת פריט ב"${node.title}"`, 'edit')
+    if (r !== 'error') { setBlockClip(null); toast(isAdmin ? 'הפריט הודבק ✓' : 'נשלח לאישור המנהל ✓') }
+  }
+  // Ctrl+V מדביק (כשלא כותבים בשדה טקסט)
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== 'v' && e.code !== 'KeyV') return
+      const t = e.target as HTMLElement
+      if (t.closest('input, textarea, [contenteditable="true"], [role="dialog"]') || isViewer) return
+      if (clipNode) { e.preventDefault(); void pasteCard() } else if (blockClip && node) { e.preventDefault(); void pasteBlock() }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  })
   const [seeding, setSeeding] = useState(false)
 
   useEffect(() => { if (actor) setPresenceWhere(actor.uid, location.pathname) }, [actor, nodeId])
@@ -207,17 +233,6 @@ export default function NodePage() {
             <Plus size={18} />{nodeId ? 'הוספת תת-כרטיסייה' : 'הוספת קטגוריה ראשית'}
           </button>
         )}
-        {editMode && clipNode && (
-          <div className="mt-3 inline-flex flex-wrap items-center gap-2 sm:ms-2">
-            <button className="btn btn-primary" onClick={async () => {
-              const ops = copyToOps(nodes, clipNode.id, nodeId, actor!.email)
-              if (typeof ops === 'string') return toast(ops, 'err')
-              const r = await change(ops, `הדבקת עותק של "${clipNode.title}"`, 'duplicate')
-              if (r !== 'error' && isAdmin) setEditor({ id: ops[0].id, tab: 'content' })
-            }}>📋 הדבקה כאן: {clipNode.icon} {clipNode.title}</button>
-            <button className="btn btn-soft" onClick={() => setClip(null)} title="ביטול ההעתקה">✕</button>
-          </div>
-        )}
         {!nodeId && kids.length === 0 && (
           <Empty icon="🗂️" text={isAdmin ? 'המאגר ריק. אפשר ליצור את התוכן ההתחלתי מהאפיון בלחיצה אחת.' : 'המאגר עדיין ריק.'}>
             {isAdmin && <button className="btn btn-primary" disabled={seeding} onClick={seed}>{seeding ? 'יוצר…' : '✨ יצירת תוכן ראשוני'}</button>}
@@ -228,6 +243,19 @@ export default function NodePage() {
       {!nodeId && isAdmin && <RecentUpdates />}
       {node && !node.private && <Comments nodeId={node.id} />}
 
+      {!isViewer && (clipNode || (blockClip && node)) && (
+        <div className="fixed bottom-20 inset-x-0 z-40 flex justify-center px-3 pointer-events-none">
+          <div className="pointer-events-auto flex flex-wrap items-center gap-2 rounded-2xl bg-slate-900 text-white shadow-2xl ring-1 ring-white/15 p-2 max-w-full">
+            {clipNode ? (
+              <button className="btn btn-primary !min-h-11" onClick={() => void pasteCard()}>📋 הדבקת "{clipNode.title}" כאן</button>
+            ) : (
+              <button className="btn btn-primary !min-h-11" onClick={() => void pasteBlock()}>📋 הדבקת הפריט "{blockLabel}" לכרטיסייה הזו</button>
+            )}
+            <span className="text-xs opacity-70 hidden sm:inline">אפשר גם Ctrl+V</span>
+            <button className="btn btn-soft !bg-white/10 !min-h-11" onClick={() => { setClip(null); setBlockClip(null) }} title="ביטול ההעתקה">✕ ביטול</button>
+          </div>
+        </div>
+      )}
       {codeEdit && node && <SingleCodeEditor node={node} blockId={codeEdit.blockId} itemId={codeEdit.itemId} onClose={() => setCodeEdit(null)} />}
       {blockEdit && node && <SingleBlockEditor node={node} blockId={blockEdit} onClose={() => setBlockEdit(null)} />}
       {editor && <NodeEditor nodeId={editor.id} parentId={editor.parentId} initialTab={editor.tab} onClose={() => setEditor(null)} />}
