@@ -71,15 +71,17 @@ export default function BlockView({ block, highlight, onItemAction }: { block: B
     case 'link': {
       const ok = isSafeUrl(b.url)
       const lines = (b.content || '').trim().split('\n')
-      const label = lines[0].trim()
+      // אם אין שם לקישור, או שהשם הוא בעצמו כתובת ארוכה – מציגים רק את שם האתר (למשל drive.google.com)
+      const raw = lines[0].trim()
+      const label = !raw || /^(https?:\/\/|www\.)/i.test(raw) ? (b.url ? siteOf(b.url) : raw) : raw
       const notes = lines.slice(1).join('\n').trim()
       inner = (
         <>
           {ok ? (
             <a href={b.url} target="_blank" rel="noopener noreferrer" onClick={(e) => { e.stopPropagation(); if (b.onClick === 'copy') e.preventDefault() }}
-              className={`inline-flex items-start gap-2 font-semibold underline underline-offset-4 break-words whitespace-pre-wrap ${st.color ? '' : 'text-primary'}`} style={st.color ? { color: st.color } : undefined}
+              className={`inline-flex max-w-full items-start gap-2 font-semibold underline underline-offset-4 break-words whitespace-pre-wrap ${st.color ? '' : 'text-primary'}`} style={st.color ? { color: st.color } : undefined}
               dir="auto">
-              <ExternalLink size={17} className="shrink-0 mt-1" /><span className="min-w-0">{label || hostOf(b.url!)}</span>
+              <ExternalLink size={17} className="shrink-0 mt-1" /><span className="min-w-0 [overflow-wrap:anywhere]">{label}</span>
             </a>
           ) : <span className="opacity-60 whitespace-pre-wrap">{b.url ? 'קישור לא תקין' : label}</span>}
           {notes && <div dir="auto" className="mt-1.5 text-sm opacity-80 whitespace-pre-wrap break-words">{notes}</div>}
@@ -134,7 +136,7 @@ export default function BlockView({ block, highlight, onItemAction }: { block: B
             : 'bg-black/[.02] dark:bg-white/[.03] border border-black/5 dark:border-white/5'
 
   return (
-    <div id={`b-${b.id}`} className={`group relative h-full rounded-xl p-4 sm:p-5 ${box} ${clickable ? 'cursor-pointer active:scale-[.99] transition' : ''} ${b.onClick === 'copy' || (TEXTY.includes(b.type) && plain(b).trim()) ? 'pt-8 sm:pt-8' : ''} ${highlight ? 'hl-flash' : ''}`}
+    <div id={`b-${b.id}`} className={`group relative h-full min-w-0 overflow-hidden [overflow-wrap:anywhere] rounded-xl p-4 sm:p-5 ${box} ${clickable ? 'cursor-pointer active:scale-[.99] transition' : ''} ${b.onClick === 'copy' || (TEXTY.includes(b.type) && plain(b).trim()) ? 'pt-8 sm:pt-8' : ''} ${highlight ? 'hl-flash' : ''}`}
       style={wrapStyle} onClick={clickable ? onClick : undefined} role={clickable ? 'button' : undefined} tabIndex={clickable ? 0 : undefined}
       onKeyDown={(e) => clickable && (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), onClick())}>
       {b.onClick === 'copy' && (
@@ -176,7 +178,7 @@ function CodesView({ block, highlight, onItemAction }: { block: Block; highlight
     toast(ok ? 'הועתק בהצלחה ✓' : 'ההעתקה נכשלה', ok ? 'ok' : 'err')
   }
   return (
-    <div id={`b-${block.id}`} className={`min-w-0 overflow-hidden rounded-xl p-3 sm:p-4 bg-black/[.02] dark:bg-white/[.03] border border-black/5 dark:border-white/10 ${highlight ? 'hl-flash' : ''}`}
+    <div id={`b-${block.id}`} className={`min-w-0 overflow-hidden [overflow-wrap:anywhere] rounded-xl p-3 sm:p-4 bg-black/[.02] dark:bg-white/[.03] border border-black/5 dark:border-white/10 ${highlight ? 'hl-flash' : ''}`}
       style={{ background: block.style?.bg || undefined, color: block.style?.color || undefined }}>
       {block.content && <div className="font-bold text-lg mb-3 break-words" dir="auto">{block.content}</div>}
       <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 240px), 1fr))' }}>
@@ -215,6 +217,10 @@ function CodesView({ block, highlight, onItemAction }: { block: Block; highlight
       )}
     </div>
   )
+}
+
+function siteOf(url: string) {
+  try { return new URL(url).hostname.replace(/^www\./, '') } catch { return url.length > 40 ? url.slice(0, 40) + '…' : url }
 }
 
 function hostOf(url: string) {

@@ -32,6 +32,8 @@ interface AuthCtx {
 const Ctx = createContext<AuthCtx>(null as never)
 export const useAuth = () => useContext(Ctx)
 
+const REDIRECT_KEY = 'kb-redirect-at'
+const POPUP_KEY = 'kb-use-popup'
 const OK_KEY = 'kb-approved-email'
 
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -109,7 +111,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   // אחרי חזרה מגוגל (התחברות בהפניה) – אם הייתה תקלה, מציגים אותה במקום להיתקע בשקט
   useEffect(() => {
-    getRedirectResult(auth).catch((e) => {
+    getRedirectResult(auth).then((r) => {
+      // חזרנו מגוגל אבל לא התקבל משתמש – ההפניה "נבלעה" (קורה בחלק מהדפדפנים/טלפונים).
+      // בפעם הבאה מנסים בחלון קופץ במקום הפניה, ומסבירים מה לעשות.
+      const at = Number(localStorage.getItem(REDIRECT_KEY) || 0)
+      localStorage.removeItem(REDIRECT_KEY)
+      if (!r && at && Date.now() - at < 5 * 60_000) {
+        setTimeout(() => {
+          if (auth.currentUser) return
+          localStorage.setItem(POPUP_KEY, '1')
+          const wrongHost = location.host !== 'bipon-1.vercel.app' && !location.host.startsWith('127.') && !location.host.startsWith('localhost')
+          setError(wrongHost
+            ? 'ההתחברות לא הושלמה. פתחו את האתר בכתובת bipon-1.vercel.app ונסו שוב.'
+            : 'ההתחברות לא הושלמה. לחצו שוב על "כניסה עם Google" – הפעם זה ייפתח בחלון. אם גם זה לא עובד: פתחו את האתר ישירות בדפדפן Chrome (לא מתוך וואטסאפ או אפליקציה אחרת).')
+        }, 1500)
+      }
+    }).catch((e) => {
+      localStorage.removeItem(REDIRECT_KEY)
       const code = (e as { code?: string }).code
       console.error(e)
       setError(`ההתחברות נכשלה. נסו שוב. (קוד: ${code ?? 'לא ידוע'})`)
@@ -120,7 +138,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setError('')
     try {
       // בטלפון: התחברות בהפניה (כל הדף עובר לגוגל וחוזר) – אמין יותר מחלון קופץ
-      if (/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)) {
+      if (/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) && !localStorage.getItem(POPUP_KEY)) {
+        localStorage.setItem(REDIRECT_KEY, String(Date.now()))
         await signInWithRedirect(auth, googleProvider)
         return
       }
@@ -129,6 +148,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const code = (e as { code?: string }).code
       if (code === 'auth/popup-blocked' || code === 'auth/operation-not-supported-in-this-environment' || code === 'auth/internal-error' || code === 'auth/web-storage-unsupported') {
         // בטלפונים החלון הקופץ נכשל לפעמים – עוברים להתחברות בהפניה (כל הדף עובר לגוגל וחוזר)
+        localStorage.removeItem(POPUP_KEY)
+        localStorage.setItem(REDIRECT_KEY, String(Date.now()))
         await signInWithRedirect(auth, googleProvider)
       } else if (code !== 'auth/popup-closed-by-user' && code !== 'auth/cancelled-popup-request') {
         console.error(e)

@@ -79,3 +79,8 @@ mark.sr { background:#fde68a; color:inherit; border-radius:.2rem; }
 .scrollbar-thin::-webkit-scrollbar-thumb { background: rgb(0 0 0 / .2); border-radius: 3px; }
 .safe-bottom { padding-bottom: env(safe-area-inset-bottom); }
 .no-scrollbar { scrollbar-width: none; } .no-scrollbar::-webkit-scrollbar { display: none; }
+
+/* טקסט/קישורים ארוכים לא יוצאים מהמסגרת בשום מקום */
+.rich, .rich a { overflow-wrap: anywhere; }
+main h1, main h2, main h3 { overflow-wrap: anywhere; }
+.break-words { overflow-wrap: anywhere !important; }
