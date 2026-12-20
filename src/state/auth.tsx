@@ -34,6 +34,7 @@ export const useAuth = () => useContext(Ctx)
 
 const REDIRECT_KEY = 'kb-redirect-at'
 const POPUP_KEY = 'kb-use-popup'
+const USE_REDIRECT_KEY = 'kb-use-redirect'
 const OK_KEY = 'kb-approved-email'
 
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -120,6 +121,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setTimeout(() => {
           if (auth.currentUser) return
           localStorage.setItem(POPUP_KEY, '1')
+          localStorage.removeItem(USE_REDIRECT_KEY)
           const wrongHost = location.host !== 'bipon-1.vercel.app' && !location.host.startsWith('127.') && !location.host.startsWith('localhost')
           setError(wrongHost
             ? 'ההתחברות לא הושלמה. פתחו את האתר בכתובת bipon-1.vercel.app ונסו שוב.'
@@ -138,7 +140,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setError('')
     try {
       // בטלפון: התחברות בהפניה (כל הדף עובר לגוגל וחוזר) – אמין יותר מחלון קופץ
-      if (mode === 'redirect' || (/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) && !localStorage.getItem(POPUP_KEY))) {
+      if (mode === 'redirect' || localStorage.getItem(USE_REDIRECT_KEY) || (/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) && !localStorage.getItem(POPUP_KEY))) {
         localStorage.setItem(REDIRECT_KEY, String(Date.now()))
         await signInWithRedirect(auth, googleProvider)
         return
@@ -153,7 +155,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         await signInWithRedirect(auth, googleProvider)
       } else if (code === 'auth/popup-closed-by-user') {
         // החלון נסגר בלי שהכניסה הושלמה (קורה כשסינון/תוסף/הגדרות דפדפן חוסמים את התקשורת עם החלון)
-        setError('חלון הכניסה נסגר לפני שהכניסה הושלמה. לחצו למטה על "כניסה בדרך אחרת".')
+        // במכשיר הזה החלון לא עובד – מעכשיו נכנסים כאן תמיד בדרך השנייה
+        localStorage.setItem(USE_REDIRECT_KEY, '1')
+        setError('חלון הכניסה נסגר לפני שהכניסה הושלמה. לחצו שוב על "כניסה עם Google" – הפעם זה יעבוד בדרך אחרת.')
       } else if (code !== 'auth/cancelled-popup-request') {
         console.error(e)
         const hints: Record<string, string> = {
