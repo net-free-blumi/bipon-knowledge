@@ -51,7 +51,8 @@ export default function BlockView({ block, highlight, onItemAction, onPatch }: {
   // בקישור – רק הקישור עצמו פותח את האתר, לא כל הריבוע
   const E = !!onPatch
   const clickable = !E && (b.onClick === 'copy' || (b.onClick === 'open' && isSafeUrl(b.url) && b.type !== 'link'))
-  const wrapStyle = { background: st.bg || undefined, color: st.color || undefined, textAlign: st.align }
+  const wrapStyle: React.CSSProperties = { background: st.bg || undefined, color: st.color || undefined, textAlign: st.align,
+    ...(st.border ? { border: `${st.borderWidth ?? 2}px solid ${st.border}` } : {}), ...(st.radius != null ? { borderRadius: st.radius } : {}) }
 
   if (b.type === 'codes') return <CodesView block={b} highlight={highlight} onItemAction={onItemAction} onPatch={onPatch} />
 
@@ -92,10 +93,10 @@ export default function BlockView({ block, highlight, onItemAction, onPatch }: {
           {notes && <div dir="auto" className="mt-1.5 text-sm opacity-80 whitespace-pre-wrap break-words">{notes}</div>}
           {ok && (
             <div className="mt-2 space-y-1.5">
-              <InfoRow label="קישור" value={b.url!} shown={hostOf(b.url!)} copyLabel="הקישור" ltr />
+              <InfoRow label={b.labels?.url || 'קישור'} value={b.url!} shown={hostOf(b.url!)} copyLabel={b.labels?.url || 'הקישור'} ltr />
             </div>
           )}
-          {(b.username || b.password) && <LoginRows username={b.username} password={b.password} />}
+          {(b.username || b.password) && <LoginRows username={b.username} password={b.password} labels={b.labels} />}
         </>
       )
       break
@@ -176,7 +177,7 @@ function CodesView({ block, highlight, onItemAction, onPatch }: { block: Block; 
   }
   return (
     <div id={`b-${block.id}`} className={`min-w-0 overflow-hidden [overflow-wrap:anywhere] rounded-xl p-3 sm:p-4 bg-black/[.02] dark:bg-white/[.03] border border-black/5 dark:border-white/10 ${highlight ? 'hl-flash' : ''}`}
-      style={{ background: block.style?.bg || undefined, color: block.style?.color || undefined }}>
+      style={{ background: block.style?.bg || undefined, color: block.style?.color || undefined, ...(block.style?.border ? { border: `${block.style.borderWidth ?? 2}px solid ${block.style.border}` } : {}), ...(block.style?.radius != null ? { borderRadius: block.style.radius } : {}) }}>
       {E ? <InlineText value={block.content} placeholder="+ כותרת לרשימה" className="font-bold text-lg mb-3" onSave={(content) => onPatch!({ content })} />
         : block.content && <div className="font-bold text-lg mb-3 break-words" dir="auto">{block.content}</div>}
       <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 240px), 1fr))' }}>
@@ -250,12 +251,12 @@ function InfoRow({ label, value, shown, copyLabel, ltr, extra }: { label?: strin
 }
 
 /** שם משתמש וסיסמה לאתר – כל אחד מועתק בלחיצה; הסיסמה מוסתרת עד שלוחצים על העין */
-function LoginRows({ username, password }: { username?: string; password?: string }) {
+function LoginRows({ username, password, labels }: { username?: string; password?: string; labels?: Block['labels'] }) {
   const [show, setShow] = useState(false)
   return (
     <div className="mt-1.5 space-y-1.5">
-      {username && <InfoRow label="שם משתמש" value={username} shown={username} copyLabel="שם המשתמש" ltr />}
-      {password && <InfoRow label="סיסמה" value={password} shown={show ? password : '••••••••'} copyLabel="הסיסמה" ltr
+      {username && <InfoRow label={labels?.username || 'שם משתמש'} value={username} shown={username} copyLabel={labels?.username || 'שם המשתמש'} ltr />}
+      {password && <InfoRow label={labels?.password || 'סיסמה'} value={password} shown={show ? password : '••••••••'} copyLabel={labels?.password || 'הסיסמה'} ltr
         extra={<button type="button" className="shrink-0 opacity-70 hover:opacity-100" onClick={() => setShow((v) => !v)} aria-label={show ? 'הסתרה' : 'הצגה'}>{show ? <EyeOff size={15} /> : <Eye size={15} />}</button>} />}
     </div>
   )
@@ -265,9 +266,12 @@ function LoginRows({ username, password }: { username?: string; password?: strin
 function EditInner({ b, onPatch }: { b: Block; onPatch: (p: Partial<Block>) => void }) {
   const st = b.style || {}
   const dir = st.dir || 'auto'
+  const lbl = (k: 'url' | 'username' | 'password', def: string, cls = 'text-xs opacity-70') => (
+    <InlineText value={b.labels?.[k] || def} className={cls} onSave={(v) => { const t = v.trim(); onPatch({ labels: { ...b.labels, [k]: t && t !== def ? t : undefined } }) }} />
+  )
   const urlField = (ph: string) => (
     <div className="flex items-center gap-2 rounded-lg bg-black/5 dark:bg-white/5 px-2.5 py-1.5 mt-2">
-      <span className="text-xs opacity-70 shrink-0">כתובת</span>
+      <div className="shrink-0 w-20">{lbl('url', 'קישור')}</div>
       <InlineText value={b.url || ''} ltr placeholder={ph} className="font-mono text-sm" onSave={(url) => onPatch({ url: url.trim() })} />
     </div>
   )
@@ -289,9 +293,9 @@ function EditInner({ b, onPatch }: { b: Block; onPatch: (p: Partial<Block>) => v
           </div>
           {urlField('https://…')}
           <div className="grid grid-cols-2 gap-1.5 mt-1.5">
-            <div className="rounded-lg bg-black/5 dark:bg-white/5 px-2.5 py-1.5"><div className="text-[11px] opacity-60">שם משתמש</div>
+            <div className="rounded-lg bg-black/5 dark:bg-white/5 px-2.5 py-1.5">{lbl('username', 'שם משתמש', 'text-[11px] opacity-60')}
               <InlineText value={b.username || ''} ltr placeholder="—" className="font-mono text-sm" onSave={(v) => onPatch({ username: v.trim() || undefined })} /></div>
-            <div className="rounded-lg bg-black/5 dark:bg-white/5 px-2.5 py-1.5"><div className="text-[11px] opacity-60">סיסמה</div>
+            <div className="rounded-lg bg-black/5 dark:bg-white/5 px-2.5 py-1.5">{lbl('password', 'סיסמה', 'text-[11px] opacity-60')}
               <InlineText value={b.password || ''} ltr placeholder="—" className="font-mono text-sm" onSave={(v) => onPatch({ password: v.trim() || undefined })} /></div>
           </div>
         </>

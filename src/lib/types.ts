@@ -51,7 +51,9 @@ export interface Block {
   /** שורות לבלוק מסוג רשימת קודים */
   items?: CodeItem[]
   /** עיצוב עצמאי לבלוק (אופציונלי) */
-  style?: { bg?: string; color?: string; align?: 'right' | 'center' | 'left'; dir?: 'rtl' | 'ltr' | 'auto' }
+  style?: { bg?: string; color?: string; align?: 'right' | 'center' | 'left'; dir?: 'rtl' | 'ltr' | 'auto'; border?: string; borderWidth?: number; radius?: number }
+  /** שמות מותאמים לשדות הקבועים (למשל "כתובת" → "אתר") */
+  labels?: { url?: string; username?: string; password?: string }
 }
 
 export interface CardStyle {

@@ -7,7 +7,7 @@ import { InlineText } from '../components/Inline'
 import { BLOCK_ICONS, BLOCK_LABELS } from '../components/BlockView'
 import { defaultClick } from '../components/BlockEditor'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { ChevronLeft, ChevronRight, ClipboardCopy, Copy, FolderInput, GripVertical, Lock, Pencil, Plus, Settings2, Star, Trash2 } from 'lucide-react'
+import { ChevronLeft, ChevronRight, ClipboardCopy, Copy, FolderInput, GripVertical, Lock, Palette, Pencil, Plus, Settings2, Star, Trash2 } from 'lucide-react'
 import { collection, limit, onSnapshot, orderBy, query } from 'firebase/firestore'
 import { useStore } from '../state/store'
 import { useAuth } from '../state/auth'
@@ -20,7 +20,7 @@ import MoveDialog from '../components/MoveDialog'
 import Comments from '../components/Comments'
 import ContentUpdates from '../components/ContentUpdates'
 import { Loading } from './Gate'
-import { Empty, NodeIcon, TagChip } from '../components/ui'
+import { ColorField, Empty, NodeIcon, Range, TagChip } from '../components/ui'
 import { commitOps } from '../lib/data'
 import { buildSeed } from '../lib/seed'
 import { setPresenceWhere } from '../lib/realtime'
@@ -87,6 +87,7 @@ export default function NodePage() {
   const live = editMode && isAdmin
   const patchBlock = (id: string) => (p: Partial<Block>) => mutateNode((n) => ({ ...n, blocks: n.blocks.map((x) => (x.id === id ? { ...x, ...p } : x)) }), `עריכת פריט ב"${storeNode?.title ?? ''}"`)
   const [addOpen, setAddOpen] = useState(false)
+  const [styling, setStyling] = useState<string | null>(null)
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }), useSensor(TouchSensor, { activationConstraint: { delay: 200, tolerance: 6 } }))
   const [editor, setEditor] = useState<{ id?: string; parentId?: string | null; tab?: 'content' | 'details' | 'design' } | null>(null)
   const [moving, setMoving] = useState<string | null>(null)
@@ -114,18 +115,22 @@ export default function NodePage() {
     const bs = node.blocks
     const i = bs.findIndex((b) => b.id === id)
     const b = bs[i]
-    const btn = 'flex items-center justify-center h-9 min-w-9 px-2 rounded-lg hover:bg-white/25 active:scale-95 transition'
+    const btn = 'flex flex-col items-center justify-center gap-0.5 h-12 min-w-11 px-1.5 rounded-lg hover:bg-white/20 active:scale-95 transition text-[10.5px] leading-none'
     const move = (dir: -1 | 1) => void blocksChange((bs) => { const j = bs.findIndex((x) => x.id === id); return arrayMove(bs, j, Math.max(0, Math.min(bs.length - 1, j + dir))) }, `הזזת פריט ב"${node.title}"`)
     return (
-      <div className="absolute -top-1 right-3 z-10 flex items-center gap-0.5 rounded-xl bg-[var(--primary)] text-white text-sm shadow-lg p-1" onClick={(e) => e.stopPropagation()}>
-        {handle && <button type="button" className={`${btn} cursor-grab touch-none`} title="גררו כדי להזיז" {...handle}><GripVertical size={18} /></button>}
-        <button type="button" className={`${btn} gap-1 font-medium`} onClick={() => setBlockEdit(id)} title={live ? 'עוד הגדרות (סוג, צבעים, תגיות)' : 'עריכת הפריט הזה'}>{live ? <><Settings2 size={18} /></> : <><Pencil size={18} />עריכה</>}</button>
-        <button type="button" className={btn} title="שכפול (עותק ממש אחריו)" onClick={() => void blocksChange((bs) => { const c = [...bs]; c.splice(bs.findIndex((x) => x.id === id) + 1, 0, freshCopy(b)); return c }, `שכפול פריט ב"${node.title}"`)}><Copy size={18} /></button>
-        <button type="button" className={btn} title="העתקה – כדי להדביק בכרטיסייה אחרת" onClick={() => { setBlockClip({ block: structuredClone(b), private: !!node.private, from: node.title }); toast('הפריט הועתק ✓ היכנסו לכרטיסייה הרצויה ולחצו על "הדבקה" בפס שלמטה במסך') }}><ClipboardCopy size={18} /></button>
-        <button type="button" className={btn} title="הזזה אחורה" disabled={i === 0} style={{ opacity: i === 0 ? .4 : 1 }} onClick={() => move(-1)}><ChevronRight size={18} /></button>
-        <button type="button" className={btn} title="הזזה קדימה" disabled={i === bs.length - 1} style={{ opacity: i === bs.length - 1 ? .4 : 1 }} onClick={() => move(1)}><ChevronLeft size={18} /></button>
-        <button type="button" className={`${btn} hover:!bg-red-500`} title="מחיקה" onClick={() => void askConfirm('למחוק את הפריט הזה?', { okText: 'כן, למחוק', danger: true }).then((ok) => { if (ok) void blocksChange((bs) => bs.filter((x) => x.id !== id), `מחיקת פריט מ"${node.title}"`) })}><Trash2 size={18} /></button>
-      </div>
+      <>
+        <div className="absolute top-0 right-2 max-w-[calc(100%-1rem)] z-10 flex items-center gap-0.5 rounded-xl bg-[var(--primary)] text-white shadow-lg px-1 overflow-x-auto no-scrollbar" onClick={(e) => e.stopPropagation()}>
+          {handle && <button type="button" className={`${btn} cursor-grab touch-none`} title="גררו כדי להזיז למקום אחר" {...handle}><GripVertical size={17} />גרירה</button>}
+          {live && <button type="button" className={btn} title="צבע, רקע, מסגרת" onClick={() => setStyling(styling === id ? null : id)}><Palette size={17} />עיצוב</button>}
+          <button type="button" className={btn} onClick={() => setBlockEdit(id)} title={live ? 'סוג הפריט, תגיות ועוד הגדרות' : 'עריכת הפריט הזה'}>{live ? <><Settings2 size={17} />הגדרות</> : <><Pencil size={17} />עריכה</>}</button>
+          <button type="button" className={btn} title="שכפול – עותק ממש אחריו" onClick={() => void blocksChange((bs) => { const c = [...bs]; c.splice(bs.findIndex((x) => x.id === id) + 1, 0, freshCopy(b)); return c }, `שכפול פריט ב"${node.title}"`)}><Copy size={17} />שכפול</button>
+          <button type="button" className={btn} title="העתקה – כדי להדביק בכרטיסייה אחרת" onClick={() => { setBlockClip({ block: structuredClone(b), private: !!node.private, from: node.title }); toast('הפריט הועתק ✓ היכנסו לכרטיסייה הרצויה ולחצו על "הדבקה" בפס שלמטה במסך') }}><ClipboardCopy size={17} />העתקה</button>
+          <button type="button" className={btn} title="הזזה אחורה" disabled={i === 0} style={{ opacity: i === 0 ? .4 : 1 }} onClick={() => move(-1)}><ChevronRight size={17} />הזזה</button>
+          <button type="button" className={btn} title="הזזה קדימה" disabled={i === bs.length - 1} style={{ opacity: i === bs.length - 1 ? .4 : 1 }} onClick={() => move(1)}><ChevronLeft size={17} />הזזה</button>
+          <button type="button" className={`${btn} hover:!bg-red-500`} title="מחיקה" onClick={() => void askConfirm('למחוק את הפריט הזה?', { okText: 'כן, למחוק', danger: true }).then((ok) => { if (ok) void blocksChange((bs) => bs.filter((x) => x.id !== id), `מחיקת פריט מ"${node.title}"`) })}><Trash2 size={17} />מחיקה</button>
+        </div>
+        {styling === id && <TileStyle block={b} onClose={() => setStyling(null)} onSave={(style) => { setStyling(null); void patchBlock(id)({ style }) }} />}
+      </>
     )
   }
   const blockClip = useBlockClip()
@@ -209,7 +214,7 @@ export default function NodePage() {
                 <Star size={20} className={fav ? 'fill-current' : ''} />
               </button>
               {editMode && <>
-                <button className="btn btn-primary" onClick={() => setEditor({ id: node.id, tab: 'content' })} disabled={!!lockedByOther}><Pencil size={17} />עריכת כל הכרטיסייה</button>
+                <button className="btn btn-primary" onClick={() => setEditor({ id: node.id, tab: 'content' })} disabled={!!lockedByOther}><Pencil size={17} />הגדרות הכרטיסייה (שם, אייקון, עיצוב)</button>
                 <button className="btn btn-soft" title="יוצר עותק מדויק ממש מתחת, ופותח אותו לעריכה" onClick={async () => {
                   const ops = duplicateOps(nodes, node.id, actor!.email)
                   const r = await change(ops, `שכפול "${node.title}"`, 'duplicate')
@@ -229,7 +234,7 @@ export default function NodePage() {
                   style={node.style.blockLayout === 'list' ? undefined : { gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 300px), 1fr))' }}>
                   {node.blocks.map((b) => (
                     <SortableTile key={b.id} id={b.id} disabled={!editMode}
-                      className={`relative min-w-0 ${editMode ? 'pt-5' : ''} ${b.type === 'heading' || node.style.blockLayout === 'list' ? '' : 'min-h-44'}`}
+                      className={`relative min-w-0 ${editMode ? 'pt-14' : ''} ${b.type === 'heading' || node.style.blockLayout === 'list' ? '' : 'min-h-44'}`}
                       style={node.style.blockLayout !== 'list' && (b.type === 'heading' || b.type === 'codes' || b.type === 'table' || b.type === 'video') ? { gridColumn: '1 / -1' } : undefined}>
                       {(handle) => <>
                         {tileEdit(b.id, handle)}
@@ -372,6 +377,27 @@ function SortableTile({ id, disabled, className, style, children }: { id: string
   return (
     <div ref={setNodeRef} className={className} style={{ ...style, transform: CSS.Translate.toString(transform), transition, zIndex: isDragging ? 30 : undefined, opacity: isDragging ? .85 : undefined }}>
       {children(disabled ? undefined : { ...attributes, ...listeners })}
+    </div>
+  )
+}
+
+/** עיצוב ריבוע: רקע, צבע טקסט, מסגרת, עובי ועיגול פינות – נשמר בלחיצה על "שמירה" */
+function TileStyle({ block, onSave, onClose }: { block: Block; onSave: (st: NonNullable<Block['style']>) => void; onClose: () => void }) {
+  const [st, setSt] = useState<NonNullable<Block['style']>>({ ...(block.style || {}) })
+  const set = (p: Partial<NonNullable<Block['style']>>) => setSt((x) => ({ ...x, ...p }))
+  return (
+    <div className="absolute top-14 right-2 z-30 w-[min(340px,calc(100vw-2rem))] panel shadow-2xl ring-1 ring-black/10 dark:ring-white/10 p-4 space-y-3" onClick={(e) => e.stopPropagation()}>
+      <div className="rounded-lg p-3 text-sm font-medium" style={{ background: st.bg || undefined, color: st.color || undefined, border: st.border ? `${st.borderWidth ?? 2}px solid ${st.border}` : '1px dashed rgb(128 128 128 / .4)', borderRadius: st.radius ?? 12 }}>תצוגה מקדימה</div>
+      <ColorField label="רקע" value={st.bg} onChange={(bg) => set({ bg: bg || undefined })} />
+      <ColorField label="צבע טקסט" value={st.color} onChange={(color) => set({ color: color || undefined })} />
+      <ColorField label="מסגרת" value={st.border} onChange={(border) => set({ border: border || undefined })} />
+      {st.border && <Range label="עובי מסגרת" value={st.borderWidth ?? 2} min={1} max={8} unit="px" onChange={(borderWidth) => set({ borderWidth })} />}
+      <Range label="עיגול פינות" value={st.radius ?? 12} min={0} max={32} unit="px" onChange={(radius) => set({ radius })} />
+      <div className="flex gap-2 justify-end pt-1">
+        <button className="btn btn-soft" onClick={() => onSave({})} title="חזרה לעיצוב הרגיל">איפוס</button>
+        <button className="btn btn-soft" onClick={onClose}>ביטול</button>
+        <button className="btn btn-primary" onClick={() => onSave(st)}>שמירה</button>
+      </div>
     </div>
   )
 }
