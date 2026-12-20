@@ -4,6 +4,8 @@ import { Trash2 } from 'lucide-react'
 import { db } from '../lib/firebase'
 import { addComment, deleteComment } from '../lib/data'
 import { useAuth } from '../state/auth'
+import { useStore } from '../state/store'
+import { askConfirm } from './Dialogs'
 import type { Comment } from '../lib/types'
 import { Avatar } from './ui'
 import { timeAgo } from '../lib/util'
@@ -11,16 +13,24 @@ import { timeAgo } from '../lib/util'
 /** תגובות על כרטיסייה. תגובות אינן משנות תוכן ולכן עולות מיד (ללא אישור). */
 export default function Comments({ nodeId }: { nodeId: string }) {
   const { actor, isAdmin } = useAuth()
+  const { toast } = useStore()
   const [list, setList] = useState<Comment[]>([])
   const [text, setText] = useState('')
   useEffect(() => onSnapshot(query(collection(db, 'comments'), where('nodeId', '==', nodeId)), (s) => {
     setList(s.docs.map((d) => ({ ...(d.data() as Comment), id: d.id })).sort((a, b) => a.at - b.at))
   }, () => undefined), [nodeId])
 
+  const [sending, setSending] = useState(false)
   const send = async () => {
-    if (!text.trim() || !actor) return
-    await addComment(nodeId, text.trim(), actor)
-    setText('')
+    if (!text.trim() || !actor || sending) return
+    setSending(true)
+    try {
+      await addComment(nodeId, text.trim(), actor)
+      setText('')
+    } catch (e) {
+      const code = (e as { code?: string }).code ?? ''
+      toast(code.includes('permission') ? 'אין הרשאה לשלוח תגובה – צריך לעדכן את חוקי האבטחה ב-Firebase' : 'שליחת התגובה נכשלה, נסו שוב', 'err')
+    } finally { setSending(false) }
   }
   return (
     <section className="panel p-4 shadow-sm">
@@ -31,7 +41,7 @@ export default function Comments({ nodeId }: { nodeId: string }) {
             <Avatar src={c.authorPhoto} name={c.authorName} size={30} />
             <div className="flex-1 min-w-0 rounded-xl bg-black/5 dark:bg-white/5 px-3 py-2">
               <div className="text-xs opacity-60 flex justify-between gap-2"><span>{c.authorName} · {timeAgo(c.at)}</span>
-                {(c.authorUid === actor?.uid || isAdmin) && <button onClick={() => void deleteComment(c.id)} aria-label="מחיקה"><Trash2 size={13} /></button>}</div>
+                {(c.authorUid === actor?.uid || isAdmin) && <button className="opacity-70 hover:opacity-100 hover:text-red-500" title="מחיקת התגובה" onClick={() => void askConfirm('למחוק את התגובה?', { okText: 'כן, למחוק', danger: true }).then((ok) => { if (ok) deleteComment(c.id).catch(() => toast('המחיקה נכשלה', 'err')) })} aria-label="מחיקה"><Trash2 size={15} /></button>}</div>
               <div className="whitespace-pre-wrap break-words text-sm" dir="auto">{c.text}</div>
             </div>
           </div>
@@ -40,7 +50,7 @@ export default function Comments({ nodeId }: { nodeId: string }) {
       <div className="flex gap-2">
         <textarea className="input min-h-[42px] h-[42px] resize-y" placeholder="כתבו תגובה…" value={text} onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void send() } }} />
-        <button className="btn btn-primary shrink-0" onClick={send} disabled={!text.trim()}>שליחה</button>
+        <button className="btn btn-primary shrink-0" onClick={send} disabled={!text.trim() || sending}>{sending ? 'שולח…' : 'שליחה'}</button>
       </div>
     </section>
   )

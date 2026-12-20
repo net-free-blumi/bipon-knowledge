@@ -98,8 +98,8 @@ service cloud.firestore {
     // ---------- תגובות ----------
     match /comments/{id} {
       allow read: if isAllowed();
+      // כל משתמש מאושר (גם צופה) יכול להגיב
       allow create: if isAllowed()
-        && (isAdmin() || userDoc().data.get('role', 'editor') != 'viewer')
         && request.resource.data.authorUid == request.auth.uid
         && request.resource.data.text is string
         && request.resource.data.text.size() <= 4000;
