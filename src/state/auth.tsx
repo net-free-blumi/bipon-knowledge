@@ -24,7 +24,7 @@ interface AuthCtx {
   isViewer: boolean
   /** שם התצוגה של משתמש לפי המייל (מה שהמנהל קבע), אחרת המייל */
   nameOf: (email?: string | null) => string
-  signIn: () => Promise<void>
+  signIn: (mode?: 'redirect') => Promise<void>
   logout: () => Promise<void>
   error: string
 }
@@ -134,11 +134,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     })
   }, [])
 
-  const signIn = async () => {
+  const signIn = async (mode?: 'redirect') => {
     setError('')
     try {
       // בטלפון: התחברות בהפניה (כל הדף עובר לגוגל וחוזר) – אמין יותר מחלון קופץ
-      if (/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) && !localStorage.getItem(POPUP_KEY)) {
+      if (mode === 'redirect' || (/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) && !localStorage.getItem(POPUP_KEY))) {
         localStorage.setItem(REDIRECT_KEY, String(Date.now()))
         await signInWithRedirect(auth, googleProvider)
         return
@@ -151,7 +151,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         localStorage.removeItem(POPUP_KEY)
         localStorage.setItem(REDIRECT_KEY, String(Date.now()))
         await signInWithRedirect(auth, googleProvider)
-      } else if (code !== 'auth/popup-closed-by-user' && code !== 'auth/cancelled-popup-request') {
+      } else if (code === 'auth/popup-closed-by-user') {
+        // החלון נסגר בלי שהכניסה הושלמה (קורה כשסינון/תוסף/הגדרות דפדפן חוסמים את התקשורת עם החלון)
+        setError('חלון הכניסה נסגר לפני שהכניסה הושלמה. לחצו למטה על "כניסה בדרך אחרת".')
+      } else if (code !== 'auth/cancelled-popup-request') {
         console.error(e)
         const hints: Record<string, string> = {
           'auth/unauthorized-domain': 'הדומיין לא מאושר ב-Firebase (Authentication > Settings > Authorized domains).',

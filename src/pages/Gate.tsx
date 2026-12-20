@@ -28,6 +28,7 @@ export function Login() {
         <GoogleIcon /> כניסה עם Google
       </button>
       {error && <p className="text-red-600 text-sm">{error}</p>}
+      <button onClick={() => void signIn('redirect')} className="text-sm text-slate-500 underline hover:text-slate-700">לא מצליחים להיכנס? כניסה בדרך אחרת</button>
     </Shell>
   )
 }
