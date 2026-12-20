@@ -78,3 +78,4 @@ mark.sr { background:#fde68a; color:inherit; border-radius:.2rem; }
 .scrollbar-thin::-webkit-scrollbar { height:6px; width:6px; }
 .scrollbar-thin::-webkit-scrollbar-thumb { background: rgb(0 0 0 / .2); border-radius: 3px; }
 .safe-bottom { padding-bottom: env(safe-area-inset-bottom); }
+.no-scrollbar { scrollbar-width: none; } .no-scrollbar::-webkit-scrollbar { display: none; }

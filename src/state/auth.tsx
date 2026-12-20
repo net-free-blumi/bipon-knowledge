@@ -10,7 +10,7 @@ import { auth, db, googleProvider } from '../lib/firebase'
 import { isAdminEmail } from '../lib/config'
 import type { AppUser } from '../lib/types'
 import { emailKey } from '../lib/util'
-import { touchSelf, upsertUser, type Actor } from '../lib/data'
+import { setUserName, touchSelf, upsertUser, type Actor } from '../lib/data'
 
 type Status = 'loading' | 'signedOut' | 'checking' | 'allowed' | 'denied' | 'blocked'
 
@@ -59,8 +59,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [people, setPeople] = useState<Record<string, string>>({})
   useEffect(() => {
     if (status !== 'allowed') return
-    return onSnapshot(doc(db, 'settings', 'people'), (s) => setPeople(((s.data()?.names) as Record<string, string>) ?? {}), () => undefined)
+    return onSnapshot(doc(db, 'settings', 'people'), (s) => { setPeople(((s.data()?.names) as Record<string, string>) ?? {}); setPeopleLoaded(true) }, () => undefined)
   }, [status])
+  // מנהל שעוד לא קיבל שם – שומרים פעם אחת את השם מחשבון הגוגל שלו (לא בתוך ה-snapshot, ורק פעם אחת)
+  const namedRef = useRef(false)
+  const [peopleLoaded, setPeopleLoaded] = useState(false)
+  useEffect(() => {
+    if (!peopleLoaded || !isAdmin || !user?.email || !user.displayName || namedRef.current) return
+    namedRef.current = true
+    if (!people[emailKey(user.email)]) void setUserName(user.email, user.displayName).catch(() => undefined)
+  }, [peopleLoaded, isAdmin, user, people])
 
   useEffect(() => {
     if (!user?.email) return
@@ -91,7 +99,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const actor = useMemo<Actor | null>(() => user?.email
     ? { uid: user.uid, email: emailKey(user.email), name: people[emailKey(user.email)] || user.displayName || user.email, photo: user.photoURL || '', isAdmin }
     : null, [user, isAdmin, people])
-  const nameOf = useMemo(() => (email?: string | null) => (email ? people[emailKey(email)] || email : ''), [people])
+  const nameOf = useMemo(() => (email?: string | null) => {
+    if (!email) return ''
+    const k = emailKey(email)
+    if (people[k]) return people[k]
+    if (user?.email && emailKey(user.email) === k && user.displayName) return user.displayName
+    return k
+  }, [people, user])
 
   // אחרי חזרה מגוגל (התחברות בהפניה) – אם הייתה תקלה, מציגים אותה במקום להיתקע בשקט
   useEffect(() => {

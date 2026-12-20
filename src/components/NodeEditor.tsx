@@ -6,7 +6,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { DndContext, closestCenter, PointerSensor, TouchSensor, KeyboardSensor, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core'
 import { SortableContext, arrayMove, verticalListSortingStrategy, sortableKeyboardCoordinates } from '@dnd-kit/sortable'
 import { Lock, Plus } from 'lucide-react'
-import type { Block, BlockType, KNode } from '../lib/types'
+import type { Block, BlockType, CodeItem, KNode } from '../lib/types'
 import { useStore } from '../state/store'
 import { useAuth } from '../state/auth'
 import { acquireLock, setPresenceWhere } from '../lib/realtime'
@@ -344,6 +344,47 @@ export function SingleBlockEditor({ node, blockId, onClose }: { node: KNode; blo
             onMove={(dir) => { void commit(arrayMove(node.blocks.map((b) => (b.id === blockId ? block : b)), idx, idx + dir), `הזזת פריט ב"${node.title}"`) }} />
         </SortableContext>
       </DndContext>
+    </Modal>
+  )
+}
+
+/** עריכה של קוד אחד מתוך רשימת קודים (או הוספת קוד חדש כש-itemId הוא null) */
+export function SingleCodeEditor({ node, blockId, itemId, onClose }: { node: KNode; blockId: string; itemId: string | null; onClose: () => void }) {
+  const { change } = useStore()
+  const { isAdmin } = useAuth()
+  const block = node.blocks.find((b) => b.id === blockId)
+  const orig = itemId ? block?.items?.find((i) => i.id === itemId) : undefined
+  const [it, setIt] = useState<CodeItem>(() => orig ? { ...orig } : { id: uid(), title: '', code: '', note: '' })
+  const [saving, setSaving] = useState(false)
+  if (!block || (itemId && !orig)) return null
+  const commit = async (items: CodeItem[], summary: string) => {
+    setSaving(true)
+    const r = await change([updateNodeOp(node, { ...node, blocks: node.blocks.map((b) => (b.id === blockId ? { ...b, items } : b)) })], summary, 'edit')
+    setSaving(false)
+    if (r !== 'error') onClose()
+  }
+  const items = block.items ?? []
+  const save = () => {
+    if (!it.code.trim() && !it.title.trim()) { onClose(); return }
+    if (orig && JSON.stringify(orig) === JSON.stringify(it)) { onClose(); return }
+    void commit(orig ? items.map((x) => (x.id === it.id ? it : x)) : [...items, it], `${orig ? 'עריכת' : 'הוספת'} קוד ב"${node.title}"`)
+  }
+  return (
+    <Modal open onClose={onClose} title={<span>{orig ? '✏️ עריכת קוד' : '+ קוד חדש'} – {block.content || node.title}</span>}
+      footer={<>
+        {orig && <button className="btn btn-danger ml-auto" disabled={saving} onClick={() => {
+          void askConfirm('למחוק את הקוד הזה?', { okText: 'כן, למחוק', danger: true })
+            .then((ok) => { if (ok) void commit(items.filter((x) => x.id !== it.id), `מחיקת קוד מ"${node.title}"`) })
+        }}>מחיקה</button>}
+        {!isAdmin && <span className="text-xs opacity-70 self-center">השינוי יישלח לאישור המנהל</span>}
+        <button className="btn btn-soft" onClick={onClose}>ביטול</button>
+        <button className="btn btn-primary" disabled={saving} onClick={save}>{saving ? 'שומר…' : isAdmin ? 'שמירה' : 'שליחה לאישור'}</button>
+      </>}>
+      <div className="space-y-3">
+        <input className="input" dir="auto" placeholder="כותרת, למשל: בדיקת IMEI" value={it.title} onChange={(e) => setIt({ ...it, title: e.target.value })} autoFocus />
+        <input className="input font-mono text-left" dir="ltr" placeholder="*#06#" value={it.code} onChange={(e) => setIt({ ...it, code: e.target.value })} />
+        <textarea className="input min-h-20" dir="auto" placeholder="הסבר (לא חובה)" value={it.note} onChange={(e) => setIt({ ...it, note: e.target.value })} />
+      </div>
     </Modal>
   )
 }

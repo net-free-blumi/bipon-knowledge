@@ -1,6 +1,6 @@
 /** הצגת בלוק תוכן בודד, כולל התנהגות לחיצה עצמאית (העתקה / פתיחה / כלום) */
 import { useState } from 'react'
-import { Copy, ExternalLink, Eye, EyeOff, Info, StickyNote } from 'lucide-react'
+import { Copy, ExternalLink, Eye, EyeOff, Info, StickyNote, Pencil, Trash2 } from 'lucide-react'
 import type { Block } from '../lib/types'
 import { copyText, htmlToText, isSafeUrl, sanitize, youtubeEmbed } from '../lib/util'
 import { useStore } from '../state/store'
@@ -31,7 +31,9 @@ function plain(b: Block) {
 
 const TEXTY: Block['type'][] = ['text', 'note', 'info', 'code', 'copy', 'heading', 'select', 'table']
 
-export default function BlockView({ block, highlight }: { block: Block; highlight?: boolean }) {
+export type ItemAction = (kind: 'edit' | 'add' | 'dup' | 'del', itemId?: string) => void
+
+export default function BlockView({ block, highlight, onItemAction }: { block: Block; highlight?: boolean; onItemAction?: ItemAction }) {
   const { toast } = useStore()
   const nav = useNavigate()
   const b = block
@@ -48,7 +50,7 @@ export default function BlockView({ block, highlight }: { block: Block; highligh
   const clickable = b.onClick === 'copy' || (b.onClick === 'open' && isSafeUrl(b.url) && b.type !== 'link')
   const wrapStyle = { background: st.bg || undefined, color: st.color || undefined, textAlign: st.align }
 
-  if (b.type === 'codes') return <CodesView block={b} highlight={highlight} />
+  if (b.type === 'codes') return <CodesView block={b} highlight={highlight} onItemAction={onItemAction} />
 
   let inner: React.ReactNode
   switch (b.type) {
@@ -165,7 +167,7 @@ export default function BlockView({ block, highlight }: { block: Block; highligh
 }
 
 /** רשימת קודים: כל שורה עם כותרת, הסבר וקוד שמועתק בלחיצה */
-function CodesView({ block, highlight }: { block: Block; highlight?: boolean }) {
+function CodesView({ block, highlight, onItemAction }: { block: Block; highlight?: boolean; onItemAction?: ItemAction }) {
   const { toast } = useStore()
   const nav = useNavigate()
   const items = block.items ?? []
@@ -174,22 +176,37 @@ function CodesView({ block, highlight }: { block: Block; highlight?: boolean }) 
     toast(ok ? 'הועתק בהצלחה ✓' : 'ההעתקה נכשלה', ok ? 'ok' : 'err')
   }
   return (
-    <div id={`b-${block.id}`} className={`rounded-xl p-3 sm:p-4 bg-black/[.02] dark:bg-white/[.03] border border-black/5 dark:border-white/10 ${highlight ? 'hl-flash' : ''}`}
+    <div id={`b-${block.id}`} className={`min-w-0 overflow-hidden rounded-xl p-3 sm:p-4 bg-black/[.02] dark:bg-white/[.03] border border-black/5 dark:border-white/10 ${highlight ? 'hl-flash' : ''}`}
       style={{ background: block.style?.bg || undefined, color: block.style?.color || undefined }}>
       {block.content && <div className="font-bold text-lg mb-3 break-words" dir="auto">{block.content}</div>}
-      <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 190px), 1fr))' }}>
+      <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 240px), 1fr))' }}>
         {items.map((it) => (
-          <div key={it.id} className="rounded-xl border border-black/10 dark:border-white/10 bg-[var(--card)] p-3 flex flex-col gap-2 min-w-0">
-            {it.title && <div className="font-semibold break-words" dir="auto">{it.title}</div>}
+          <div key={it.id} className="relative rounded-xl border border-black/10 dark:border-white/10 bg-[var(--card)] p-3 flex flex-col gap-2 min-w-0 min-h-28">
+
+            {(it.title || onItemAction) && (
+              <div className="flex items-start gap-2">
+                {it.title && <div className="font-semibold break-words min-w-0" dir="auto">{it.title}</div>}
+            {onItemAction && (
+                <div className="mr-auto shrink-0 flex gap-0.5 rounded-md bg-black/5 dark:bg-white/10 p-0.5 text-xs">
+                  <button type="button" onClick={() => onItemAction('edit', it.id)} title="עריכת הקוד הזה" className="flex items-center gap-1 h-6 px-1.5 rounded hover:bg-black/10 dark:hover:bg-white/15"><Pencil size={12} />עריכה</button>
+                  <button type="button" onClick={() => onItemAction('dup', it.id)} title="שכפול הקוד" className="flex items-center h-6 px-1.5 rounded hover:bg-black/10 dark:hover:bg-white/15"><Copy size={12} /></button>
+                  <button type="button" onClick={() => onItemAction('del', it.id)} title="מחיקת הקוד" className="flex items-center h-6 px-1.5 rounded hover:bg-red-500 hover:text-white"><Trash2 size={12} /></button>
+                </div>
+              )}
+              </div>
+            )}
             {it.note && <div className="text-sm opacity-80 whitespace-pre-wrap break-words" dir="auto">{it.note}</div>}
             {it.code && (
-              <button onClick={() => void copy(it.code)} className="mt-auto group flex items-center gap-2 justify-between rounded-lg bg-slate-900 text-emerald-300 px-3 py-2.5 active:scale-[.98] transition text-left" title="לחצו להעתקה">
-                <span dir="ltr" className="font-mono text-base sm:text-lg break-all">{it.code}</span>
-                <span className="shrink-0 flex items-center gap-1 text-xs text-slate-300 opacity-70 group-hover:opacity-100"><Copy size={13} />העתקה</span>
+              <button onClick={() => void copy(it.code)} className="mt-auto w-full min-w-0 group flex items-center gap-2 rounded-lg bg-slate-900 text-emerald-300 px-3 py-2.5 active:scale-[.98] transition" title="לחצו להעתקה">
+                <span dir="ltr" className="flex-1 min-w-0 font-mono text-base whitespace-nowrap overflow-x-auto no-scrollbar text-left">{it.code}</span>
+                <span className="shrink-0 flex items-center justify-center rounded-md bg-white/10 w-8 h-8 text-slate-300 opacity-80 group-hover:opacity-100" aria-label="העתקה"><Copy size={15} /></span>
               </button>
             )}
           </div>
         ))}
+        {onItemAction && (
+          <button type="button" onClick={() => onItemAction('add')} className="rounded-xl border-2 border-dashed border-black/15 dark:border-white/15 min-h-28 opacity-70 hover:opacity-100 font-medium">+ הוספת קוד</button>
+        )}
       </div>
       {block.tags.length > 0 && (
         <div className="flex flex-wrap gap-1 mt-3">
