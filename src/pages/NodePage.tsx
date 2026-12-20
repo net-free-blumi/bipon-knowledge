@@ -22,6 +22,7 @@ import type { AuditLog } from '../lib/types'
 import { timeAgo } from '../lib/util'
 import { copyToOps, duplicateOps } from '../lib/ops'
 import { setClip, useClip } from '../lib/clip'
+import { showAlert } from '../components/Dialogs'
 
 /** פס מודגש שמסמן תוכן/מסך שרק מנהלים רואים */
 export function AdminOnlyBanner({ text }: { text: string }) {
@@ -88,7 +89,7 @@ export default function NodePage() {
   const seed = async () => {
     if (!actor) return
     setSeeding(true)
-    await commitOps(buildSeed(actor), actor, { summary: 'יצירת תוכן ראשוני' }).catch((e) => alert(String(e)))
+    await commitOps(buildSeed(actor), actor, { summary: 'יצירת תוכן ראשוני' }).catch((e) => showAlert('משהו השתבש', String(e)))
     setSeeding(false)
   }
 

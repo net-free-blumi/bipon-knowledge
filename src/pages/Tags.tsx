@@ -8,6 +8,7 @@ import BlockView from '../components/BlockView'
 import { updateNodeOp } from '../lib/ops'
 import type { ChangeOp, Tag } from '../lib/types'
 import { normTag } from '../lib/util'
+import { askConfirm } from '../components/Dialogs'
 
 export function useTagCounts() {
   const { nodes } = useStore()
@@ -57,7 +58,7 @@ function TagList() {
     if (r !== 'error') setEdit(null)
   }
   const deleteTag = async (t: Tag) => {
-    if (!window.confirm(`למחוק את התגית #${t.name} מכל הפריטים?`)) return
+    if (!(await askConfirm(`למחוק את התגית #${t.name}?`, { message: 'התגית תוסר מכל הפריטים.', okText: 'כן, למחוק', danger: true }))) return
     const ops: ChangeOp[] = []
     for (const n of nodes.values()) {
       if (!(n.tags.includes(t.id) || n.blocks.some((b) => b.tags.includes(t.id)))) continue

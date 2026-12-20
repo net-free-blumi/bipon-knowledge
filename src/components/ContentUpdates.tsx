@@ -7,6 +7,7 @@ import { useStore } from '../state/store'
 import { useAuth } from '../state/auth'
 import { CONTENT_PACKS, type ContentPack } from '../content/packs'
 import { buildImportOps } from '../lib/importer'
+import { askConfirm } from './Dialogs'
 
 export default function ContentUpdates() {
   const { isAdmin, actor } = useAuth()
@@ -51,7 +52,7 @@ export default function ContentUpdates() {
             <div className="text-sm opacity-70">{p.title}. שום דבר קיים לא יימחק, ומה שכבר קיים לא ייכנס פעמיים.</div>
           </div>
           <button className="btn btn-primary" disabled={busy} onClick={() => void apply(p)}>{busy ? 'מוסיף…' : 'הוספה לאתר'}</button>
-          <button className="btn btn-soft" disabled={busy} onClick={() => window.confirm('לדלג על העדכון הזה?') && void mark(p)}>דילוג</button>
+          <button className="btn btn-soft" disabled={busy} onClick={() => void askConfirm('לדלג על העדכון הזה?', { okText: 'כן, לדלג' }).then((ok) => { if (ok) void mark(p) })}>דילוג</button>
         </div>
       ))}
     </section>

@@ -5,6 +5,7 @@ import { StoreProvider, useStore } from './state/store'
 import { isConfigured } from './lib/firebase'
 import TopBar from './components/TopBar'
 import { Toasts } from './components/ui'
+import { DialogHost } from './components/Dialogs'
 import NodePage from './pages/NodePage'
 import { Denied, Loading, Login, NotConfigured } from './pages/Gate'
 
@@ -64,6 +65,7 @@ function Shell() {
           </Suspense>
         </main>
         <Toasts />
+        <DialogHost />
       </div>
     </StoreProvider>
   )

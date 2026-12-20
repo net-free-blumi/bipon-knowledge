@@ -15,6 +15,7 @@ import { Avatar, Empty } from '../components/ui'
 import { OpDiff } from '../components/Diff'
 import { AdminOnlyBanner } from './NodePage'
 import { formatTime } from '../lib/util'
+import { askConfirm, askText } from '../components/Dialogs'
 
 const STATUS: Record<string, string> = { pending: '⏳ ממתין', approved: '✅ אושר', rejected: '❌ נדחה', cancelled: '↩️ בוטל' }
 
@@ -43,7 +44,7 @@ export default function Review() {
     setBusy(p.id)
     try {
       const conflicts = await findConflicts(p)
-      if (conflicts.length && !window.confirm(`שימו לב: "${conflicts.join('", "')}" השתנה מאז שההצעה נשלחה. לאשר בכל זאת ולדרוס?`)) return
+      if (conflicts.length && !(await askConfirm('לאשר בכל זאת?', { message: `שימו לב: "${conflicts.join('", "')}" השתנה מאז שההצעה נשלחה. אישור ידרוס את השינוי.`, okText: 'לאשר ולדרוס', danger: true }))) return
       await approveProposal(p, actor!, rootOf)
       toast('אושר ועלה לאוויר ✓')
     } catch (e) {
@@ -52,14 +53,14 @@ export default function Review() {
     } finally { setBusy('') }
   }
   const reject = async (p: Proposal) => {
-    const note = window.prompt('סיבת הדחייה (תוצג לעובד, לא חובה):', '')
+    const note = await askText('לדחות את ההצעה?', { message: 'אפשר לכתוב סיבה – היא תוצג לעובד (לא חובה)', placeholder: 'סיבת הדחייה…', okText: 'דחייה', initial: '' })
     if (note === null) return
     setBusy(p.id)
     await rejectProposal(p, note).then(() => toast('נדחה')).catch(() => toast('הפעולה נכשלה', 'err'))
     setBusy('')
   }
   const approveAll = async () => {
-    if (!window.confirm(`לאשר את כל ${pending.length} ההצעות?`)) return
+    if (!(await askConfirm(`לאשר את כל ${pending.length} ההצעות?`, { okText: 'כן, לאשר הכל' }))) return
     for (const p of [...pending].reverse()) await approveProposal(p, actor!, rootOf).catch(() => toast(`נכשל: ${p.summary}`, 'err'))
     toast('כל ההצעות אושרו ✓')
   }

@@ -12,6 +12,7 @@ import { AdminOnlyBanner } from './NodePage'
 import { buildImportOps, isImportFile } from '../lib/importer'
 import { formatTime, timeAgo } from '../lib/util'
 import { isAdminEmail } from '../lib/config'
+import { askConfirm } from '../components/Dialogs'
 
 export default function Users() {
   const { isMainAdmin: isAdmin, actor, nameOf } = useAuth()
@@ -50,7 +51,7 @@ export default function Users() {
       if (!isImportFile(data)) return toast('זה לא קובץ ייבוא תוכן (אולי זה קובץ גיבוי?)', 'err')
       const { ops, newCards, newBlocks, updatedCards } = buildImportOps(data, nodes, tags, actor!)
       if (!ops.length) return toast('כל התוכן בקובץ כבר קיים באתר ✓', 'info')
-      if (!window.confirm(`להוסיף ${newCards} כרטיסיות חדשות ו-${newBlocks} פריטי תוכן (עדכון ${updatedCards} כרטיסיות קיימות)? שום דבר קיים לא יימחק.`)) return
+      if (!(await askConfirm('לייבא את התוכן?', { message: `יתווספו ${newCards} כרטיסיות חדשות ו-${newBlocks} פריטי תוכן (עדכון ${updatedCards} כרטיסיות קיימות).\nשום דבר קיים לא יימחק.`, okText: 'כן, לייבא' }))) return
       const r = await change(ops, `ייבוא תוכן מקובץ (${newCards} כרטיסיות, ${newBlocks} פריטים)`, 'import')
       if (r !== 'error') toast('התוכן יובא ✓')
     } catch (e) {
@@ -64,7 +65,7 @@ export default function Users() {
   const doImport = async (file: File) => {
     try {
       const data = JSON.parse(await file.text())
-      if (!window.confirm('לשחזר את כל המידע מהקובץ? פריטים קיימים עם אותו מזהה יוחלפו (הכל נרשם בהיסטוריה).')) return
+      if (!(await askConfirm('לשחזר את כל המידע מהקובץ?', { message: 'פריטים קיימים עם אותו מזהה יוחלפו (הכל נרשם בהיסטוריה).', okText: 'כן, לשחזר', danger: true }))) return
       const n = await importAll(data, actor!, nodes)
       toast(`שוחזרו ${n} פריטים ✓`)
     } catch (e) {
@@ -110,7 +111,7 @@ export default function Users() {
                   {u.status === 'active'
                     ? <button className="btn btn-soft" onClick={() => void setUserStatus(u.email, 'blocked').then(() => toast('נחסם'))}>חסימה</button>
                     : <button className="btn btn-soft" onClick={() => void setUserStatus(u.email, 'active').then(() => toast('החסימה שוחררה'))}>שחרור חסימה</button>}
-                  <button className="btn btn-danger" onClick={() => window.confirm(`להסיר את ${u.email}?`) && void removeUser(u.email).then(() => toast('הוסר'))}>הסרה</button>
+                  <button className="btn btn-danger" onClick={() => void askConfirm(`להסיר את ${nameOf(u.email)}?`, { message: 'הוא לא יוכל להיכנס לאתר יותר.', okText: 'כן, להסיר', danger: true }).then((ok) => { if (ok) void removeUser(u.email).then(() => toast('הוסר')) })}>הסרה</button>
                 </div>
               )}
             </div>

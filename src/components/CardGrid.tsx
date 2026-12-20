@@ -23,6 +23,7 @@ import { childrenOf, pathTo } from '../lib/tree'
 import { duplicateOps, moveOps, reorderOps, softDeleteOps, updateNodeOp } from '../lib/ops'
 import { useCols } from './hooks'
 import { readableTextColor } from '../lib/util'
+import { askConfirm } from './Dialogs'
 
 type Zone = 'before' | 'after' | 'into'
 
@@ -279,7 +280,7 @@ function Card({ node, cols, gridRef, editMode, dragging, target, onEdit, onMove,
             <MenuItem icon={<Pin size={16} />} label={node.pinned ? 'ביטול נעיצה' : 'נעיצה לכולם'} on={() => act(() => change([updateNodeOp(node, { ...node, pinned: !node.pinned })], `${node.pinned ? 'ביטול נעיצת' : 'נעיצת'} "${node.title}"`, 'pin'))} />
             <MenuItem icon={<Star size={16} />} label={fav ? 'הסרה ממועדפים' : 'הוספה למועדפים'} on={() => act(() => setPrefs({ favorites: fav ? prefs.favorites.filter((f) => f !== node.id) : [...prefs.favorites, node.id] }))} />
             <MenuItem danger icon={<Trash2 size={16} />} label="מחיקה" on={() => act(async () => {
-              if (window.confirm(`למחוק את "${node.title}" וכל מה שבתוכה? (אפשר לשחזר מסל המחזור)`)) await change(softDeleteOps(nodes, node.id), `מחיקת "${node.title}"`, 'delete')
+              if (await askConfirm(`למחוק את "${node.title}"?`, { message: 'גם כל מה שבתוכה יימחק. אפשר לשחזר מסל המחזור.', okText: 'כן, למחוק', danger: true })) await change(softDeleteOps(nodes, node.id), `מחיקת "${node.title}"`, 'delete')
             })} />
           </div>
         </>

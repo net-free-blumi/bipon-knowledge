@@ -11,6 +11,7 @@ import { OpDiff } from '../components/Diff'
 import { childrenOf } from '../lib/tree'
 import { updateNodeOp, createNodeOp } from '../lib/ops'
 import { formatTime } from '../lib/util'
+import { askConfirm } from '../components/Dialogs'
 
 const PAGE = 100
 const ACTIONS: Record<string, string> = { create: 'יצירה', update: 'עריכה', delete: 'מחיקה', restore: 'שחזור' }
@@ -58,7 +59,7 @@ export default function History() {
     if (l.col !== 'nodes' || !l.before) return
     const snapshot = l.before as unknown as KNode
     const cur = nodes.get(l.itemId)
-    if (!window.confirm(`לשחזר את "${snapshot.title}" למצב שלפני השינוי הזה?`)) return
+    if (!(await askConfirm(`לשחזר את "${snapshot.title}"?`, { message: 'הכרטיסייה תחזור למצב שלפני השינוי הזה.', okText: 'כן, לשחזר' }))) return
     const op = cur ? updateNodeOp(cur, { ...snapshot, id: cur.id, rev: cur.rev }) : createNodeOp(snapshot)
     op.action = 'restore'
     await change([op], `שחזור גרסה של "${snapshot.title}"`, 'restore')

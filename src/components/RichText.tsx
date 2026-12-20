@@ -13,6 +13,7 @@ import {
 } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { sanitize } from '../lib/util'
+import { askText } from './Dialogs'
 
 const FONTS = ['', 'Rubik', 'Heebo', 'Assistant', 'Arial', 'monospace']
 const SIZES = ['', '12px', '14px', '16px', '18px', '22px', '28px', '36px']
@@ -29,15 +30,15 @@ function Btn({ on, active, title, children }: { on: () => void; active?: boolean
 
 function Toolbar({ editor }: { editor: Editor }) {
   const c = () => editor.chain().focus()
-  const setLink = () => {
+  const setLink = async () => {
     const prev = editor.getAttributes('link').href as string | undefined
-    const url = window.prompt('כתובת הקישור', prev || 'https://')
+    const url = await askText('כתובת הקישור', { initial: prev || 'https://', message: 'כדי להסיר קישור – מוחקים את הכתובת ולוחצים אישור' })
     if (url === null) return
     if (!url) c().unsetLink().run()
     else c().extendMarkRange('link').setLink({ href: url, target: '_blank' }).run()
   }
-  const addImage = () => {
-    const url = window.prompt('כתובת התמונה (https://…)')
+  const addImage = async () => {
+    const url = await askText('כתובת התמונה', { placeholder: 'https://…' })
     if (url) c().setImage({ src: url }).run()
   }
   return (
