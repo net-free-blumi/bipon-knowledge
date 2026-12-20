@@ -86,3 +86,10 @@ main h1, main h2, main h3 { overflow-wrap: anywhere; }
 .break-words { overflow-wrap: anywhere !important; }
 
 @media (min-width: 768px) { .icon-btn { width:46px; height:46px; } .icon-btn svg { width:22px; height:22px; } .btn { min-height:44px; } }
+
+/* עריכה חיה: מסגרת מקווקוות במעבר עכבר, מסגרת מלאה כשעורכים */
+.inline-edit { cursor: text; transition: background .15s, box-shadow .15s; padding: 2px 4px; margin: -2px -4px; width: calc(100% + 8px); }
+.inline-edit:hover { box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary) 45%, transparent); }
+.inline-edit:focus { box-shadow: 0 0 0 2px var(--primary); background: rgb(0 0 0 / .04); }
+.dark .inline-edit:focus { background: rgb(255 255 255 / .06); }
+.inline-edit::placeholder { opacity: .45; }

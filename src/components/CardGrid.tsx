@@ -19,6 +19,7 @@ import { BG_MAX, ICON_MAX, firstImage, resizeImage } from '../lib/image'
 import type { KNode } from '../lib/types'
 import { useStore } from '../state/store'
 import { useAuth } from '../state/auth'
+import { InlineText } from './Inline'
 import { childrenOf, pathTo } from '../lib/tree'
 import { duplicateOps, moveOps, reorderOps, softDeleteOps, updateNodeOp } from '../lib/ops'
 import { useCols } from './hooks'
@@ -137,7 +138,7 @@ function CrumbDrop({ id, label, active }: { id: string; label: string; active: b
   return <div ref={setNodeRef} className={`px-3 py-2 rounded-lg text-sm font-medium border-2 ${active ? 'border-[var(--primary)] bg-[var(--primary)] text-white' : 'border-black/10 dark:border-white/10'}`}>{label}</div>
 }
 
-function CardFace({ node, overlay }: { node: KNode; overlay?: boolean }) {
+function CardFace({ node, overlay, onRename }: { node: KNode; overlay?: boolean; onRename?: (t: string) => void }) {
   const { nodes, theme, locks, prefs, dark } = useStore()
   const st = node.style
   const kids = childrenOf(nodes, node.id).length
@@ -165,7 +166,10 @@ function CardFace({ node, overlay }: { node: KNode; overlay?: boolean }) {
       )}
       <div className={`text-3xl sm:text-4xl leading-none mb-2 relative ${node.private ? 'mt-4' : ''} ${st.bgImage ? 'rounded-2xl bg-black/55 backdrop-blur-sm p-2 shadow-lg ring-1 ring-white/20' : ''}`}><NodeIcon node={node} size={40} /></div>
       <div className="min-w-0 w-full" style={st.bgImage ? { textShadow: '0 1px 3px rgb(0 0 0 / .9)' } : undefined}>
-        <div className="font-semibold leading-tight break-words" style={{ fontSize: st.titleSize ?? 18 }}>{node.title}</div>
+        {onRename
+          ? <div className="font-semibold leading-tight" style={{ fontSize: st.titleSize ?? 18 }} onClick={(e) => e.stopPropagation()} onPointerDown={(e) => e.stopPropagation()}>
+              <InlineText value={node.title} placeholder="שם" onSave={(t) => { if (t.trim()) onRename(t.trim()) }} /></div>
+          : <div className="font-semibold leading-tight break-words" style={{ fontSize: st.titleSize ?? 18 }}>{node.title}</div>}
         {preview && !st.showContent && <div dir="ltr" className="font-mono text-sm opacity-80 truncate mt-1 text-left">{preview.content}</div>}
         {st.showContent && node.blocks.length > 0 && (
           <div className="mt-2 space-y-2 w-full text-start cursor-auto" style={{ color: 'var(--fg, inherit)' }} onClick={(e) => e.stopPropagation()}>
@@ -190,7 +194,7 @@ function Card({ node, cols, gridRef, editMode, dragging, target, onEdit, onMove,
 }) {
   const nav = useNavigate()
   const { nodes, change, prefs, setPrefs, theme, toast } = useStore()
-  const { actor } = useAuth()
+  const { actor, isAdmin } = useAuth()
   const drag = useDraggable({ id: node.id, disabled: !editMode })
   const drop = useDroppable({ id: node.id, disabled: !editMode })
   const [menu, setMenu] = useState(false)
@@ -253,7 +257,7 @@ function Card({ node, cols, gridRef, editMode, dragging, target, onEdit, onMove,
       {target === 'after' && <div className="absolute -left-2 top-0 bottom-0 w-1 rounded bg-[var(--primary)] z-10" />}
       <div role="link" tabIndex={0} className={`block w-full h-full text-start rounded-[var(--radius)] cursor-pointer ${node.style.showContent ? '' : 'hover:-translate-y-0.5'} transition-transform focus-visible:outline-2 focus-visible:outline-[var(--primary)]`}
         onClick={() => nav(`/n/${node.id}`)} onKeyDown={(e) => { if (e.key === 'Enter' && e.target === e.currentTarget) nav(`/n/${node.id}`) }}>
-        <CardFace node={node} />
+        <CardFace node={node} onRename={editMode && isAdmin ? (t) => void change([updateNodeOp(node, { ...node, title: t })], `שינוי שם ל"${t}"`, 'edit') : undefined} />
       </div>
       {editMode && (
         <>

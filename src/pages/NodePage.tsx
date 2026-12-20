@@ -1,7 +1,13 @@
 /** עמוד כרטיסייה (וגם דף הבית כש-id ריק): נתיב ניווט, תוכן, תתי-כרטיסיות, תגובות */
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { DndContext, closestCenter, PointerSensor, TouchSensor, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core'
+import { SortableContext, arrayMove, rectSortingStrategy, verticalListSortingStrategy, useSortable } from '@dnd-kit/sortable'
+import { CSS } from '@dnd-kit/utilities'
+import { InlineText } from '../components/Inline'
+import { BLOCK_ICONS, BLOCK_LABELS } from '../components/BlockView'
+import { defaultClick } from '../components/BlockEditor'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { ChevronLeft, ChevronRight, ClipboardCopy, Copy, FolderInput, Lock, Pencil, Plus, Star, Trash2 } from 'lucide-react'
+import { ChevronLeft, ChevronRight, ClipboardCopy, Copy, FolderInput, GripVertical, Lock, Pencil, Plus, Settings2, Star, Trash2 } from 'lucide-react'
 import { collection, limit, onSnapshot, orderBy, query } from 'firebase/firestore'
 import { useStore } from '../state/store'
 import { useAuth } from '../state/auth'
@@ -18,7 +24,7 @@ import { Empty, NodeIcon, TagChip } from '../components/ui'
 import { commitOps } from '../lib/data'
 import { buildSeed } from '../lib/seed'
 import { setPresenceWhere } from '../lib/realtime'
-import type { AuditLog, Block } from '../lib/types'
+import type { AuditLog, Block, BlockType, KNode } from '../lib/types'
 import { timeAgo, uid } from '../lib/util'
 import { copyToOps, duplicateOps, updateNodeOp } from '../lib/ops'
 import { setBlockClip, setClip, useBlockClip, useClip } from '../lib/clip'
@@ -60,17 +66,35 @@ export default function NodePage() {
   const clipId = useClip()
   const clipNode = clipId ? nodes.get(clipId) : undefined
   const { isAdmin, isViewer, actor, nameOf } = useAuth()
-  const node = nodeId ? nodes.get(nodeId) : null
+  const storeNode = nodeId ? nodes.get(nodeId) : null
+  // עריכה חיה: מציגים מיד את מה שנשמר (לפני שהשרת מחזיר), וכותבים לפי הסדר – כדי ששני שינויים מהירים לא ידרסו אחד את השני
+  const [opt, setOpt] = useState<KNode | null>(null)
+  const node = storeNode && opt && opt.id === storeNode.id && opt.rev > storeNode.rev ? opt : storeNode
+  const liveRef = useRef<KNode | null>(null)
+  liveRef.current = node ?? null
+  const queue = useRef<Promise<unknown>>(Promise.resolve())
+  const mutateNode = (fn: (n: KNode) => KNode, summary: string) => {
+    queue.current = queue.current.then(async () => {
+      const cur = liveRef.current
+      if (!cur) return
+      const next = fn(cur)
+      if (isAdmin) { const o = { ...next, rev: cur.rev + 1 }; liveRef.current = o; setOpt(o) }
+      const r = await change([updateNodeOp(cur, next)], summary, 'edit')
+      if (r === 'error') setOpt(null)
+    })
+    return queue.current
+  }
+  const live = editMode && isAdmin
+  const patchBlock = (id: string) => (p: Partial<Block>) => mutateNode((n) => ({ ...n, blocks: n.blocks.map((x) => (x.id === id ? { ...x, ...p } : x)) }), `עריכת פריט ב"${storeNode?.title ?? ''}"`)
+  const [addOpen, setAddOpen] = useState(false)
+  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }), useSensor(TouchSensor, { activationConstraint: { delay: 200, tolerance: 6 } }))
   const [editor, setEditor] = useState<{ id?: string; parentId?: string | null; tab?: 'content' | 'details' | 'design' } | null>(null)
   const [moving, setMoving] = useState<string | null>(null)
   const [blockEdit, setBlockEdit] = useState<string | null>(null)
   const [codeEdit, setCodeEdit] = useState<{ blockId: string; itemId: string | null } | null>(null)
   /** כפתור עריכה קטן על כל ריבוע במצב עריכה */
   // פעולות על פריט בודד ישירות מהריבוע: עריכה, שכפול, העתקה, הזזה, מחיקה
-  const blocksChange = async (blocks: Block[], summary: string) => {
-    if (!node) return
-    await change([updateNodeOp(node, { ...node, blocks })], summary, 'edit')
-  }
+  const blocksChange = (fn: (bs: Block[]) => Block[], summary: string) => mutateNode((n) => ({ ...n, blocks: fn(n.blocks) }), summary)
   const freshCopy = (b: Block): Block => ({
     ...structuredClone(b), id: uid(),
     ...(b.items ? { items: b.items.map((x) => ({ ...x, id: uid() })) } : {}),
@@ -79,27 +103,28 @@ export default function NodePage() {
   const codeAction = (b: Block) => (kind: 'edit' | 'add' | 'dup' | 'del', itemId?: string) => {
     if (!node) return
     const items = b.items ?? []
-    const setItems = (next: typeof items, summary: string) => blocksChange(node.blocks.map((x) => (x.id === b.id ? { ...x, items: next } : x)), summary)
+    const setItems = (next: typeof items, summary: string) => blocksChange((bs) => bs.map((x) => (x.id === b.id ? { ...x, items: next } : x)), summary)
     if (kind === 'edit') setCodeEdit({ blockId: b.id, itemId: itemId! })
     else if (kind === 'add') setCodeEdit({ blockId: b.id, itemId: null })
     else if (kind === 'dup') { const i = items.findIndex((x) => x.id === itemId); const c = [...items]; c.splice(i + 1, 0, { ...items[i], id: uid() }); void setItems(c, `שכפול קוד ב"${node.title}"`) }
     else void askConfirm('למחוק את הקוד הזה?', { okText: 'כן, למחוק', danger: true }).then((ok) => { if (ok) void setItems(items.filter((x) => x.id !== itemId), `מחיקת קוד מ"${node.title}"`) })
   }
-  const tileEdit = (id: string) => {
+  const tileEdit = (id: string, handle?: Record<string, unknown>) => {
     if (!editMode || !node) return null
     const bs = node.blocks
     const i = bs.findIndex((b) => b.id === id)
     const b = bs[i]
     const btn = 'flex items-center justify-center h-9 min-w-9 px-2 rounded-lg hover:bg-white/25 active:scale-95 transition'
-    const move = (dir: -1 | 1) => { const c = [...bs]; const [x] = c.splice(i, 1); c.splice(i + dir, 0, x); void blocksChange(c, `הזזת פריט ב"${node.title}"`) }
+    const move = (dir: -1 | 1) => void blocksChange((bs) => { const j = bs.findIndex((x) => x.id === id); return arrayMove(bs, j, Math.max(0, Math.min(bs.length - 1, j + dir))) }, `הזזת פריט ב"${node.title}"`)
     return (
       <div className="absolute -top-1 right-3 z-10 flex items-center gap-0.5 rounded-xl bg-[var(--primary)] text-white text-sm shadow-lg p-1" onClick={(e) => e.stopPropagation()}>
-        <button type="button" className={`${btn} gap-1 font-medium`} onClick={() => setBlockEdit(id)} title="עריכת הפריט הזה"><Pencil size={18} />עריכה</button>
-        <button type="button" className={btn} title="שכפול (עותק ממש אחריו)" onClick={() => { const c = [...bs]; c.splice(i + 1, 0, freshCopy(b)); void blocksChange(c, `שכפול פריט ב"${node.title}"`) }}><Copy size={18} /></button>
+        {handle && <button type="button" className={`${btn} cursor-grab touch-none`} title="גררו כדי להזיז" {...handle}><GripVertical size={18} /></button>}
+        <button type="button" className={`${btn} gap-1 font-medium`} onClick={() => setBlockEdit(id)} title={live ? 'עוד הגדרות (סוג, צבעים, תגיות)' : 'עריכת הפריט הזה'}>{live ? <><Settings2 size={18} /></> : <><Pencil size={18} />עריכה</>}</button>
+        <button type="button" className={btn} title="שכפול (עותק ממש אחריו)" onClick={() => void blocksChange((bs) => { const c = [...bs]; c.splice(bs.findIndex((x) => x.id === id) + 1, 0, freshCopy(b)); return c }, `שכפול פריט ב"${node.title}"`)}><Copy size={18} /></button>
         <button type="button" className={btn} title="העתקה – כדי להדביק בכרטיסייה אחרת" onClick={() => { setBlockClip({ block: structuredClone(b), private: !!node.private, from: node.title }); toast('הפריט הועתק ✓ היכנסו לכרטיסייה הרצויה ולחצו על "הדבקה" בפס שלמטה במסך') }}><ClipboardCopy size={18} /></button>
         <button type="button" className={btn} title="הזזה אחורה" disabled={i === 0} style={{ opacity: i === 0 ? .4 : 1 }} onClick={() => move(-1)}><ChevronRight size={18} /></button>
         <button type="button" className={btn} title="הזזה קדימה" disabled={i === bs.length - 1} style={{ opacity: i === bs.length - 1 ? .4 : 1 }} onClick={() => move(1)}><ChevronLeft size={18} /></button>
-        <button type="button" className={`${btn} hover:!bg-red-500`} title="מחיקה" onClick={() => void askConfirm('למחוק את הפריט הזה?', { okText: 'כן, למחוק', danger: true }).then((ok) => { if (ok) void blocksChange(bs.filter((x) => x.id !== id), `מחיקת פריט מ"${node.title}"`) })}><Trash2 size={18} /></button>
+        <button type="button" className={`${btn} hover:!bg-red-500`} title="מחיקה" onClick={() => void askConfirm('למחוק את הפריט הזה?', { okText: 'כן, למחוק', danger: true }).then((ok) => { if (ok) void blocksChange((bs) => bs.filter((x) => x.id !== id), `מחיקת פריט מ"${node.title}"`) })}><Trash2 size={18} /></button>
       </div>
     )
   }
@@ -115,8 +140,9 @@ export default function NodePage() {
   const pasteBlock = async () => {
     if (!blockClip || !node) return
     if (blockClip.private && !node.private) { toast('אי אפשר להדביק פריט מהאזור של המנהלים בכרטיסייה שכל העובדים רואים', 'err'); return }
-    const r = await change([updateNodeOp(node, { ...node, blocks: [...node.blocks, freshCopy(blockClip.block)] })], `הדבקת פריט ב"${node.title}"`, 'edit')
-    if (r !== 'error') { setBlockClip(null); toast(isAdmin ? 'הפריט הודבק ✓' : 'נשלח לאישור המנהל ✓') }
+    const copyB = freshCopy(blockClip.block)
+    await blocksChange((bs) => [...bs, copyB], `הדבקת פריט ב"${node.title}"`)
+    setBlockClip(null); toast(isAdmin ? 'הפריט הודבק ✓' : 'נשלח לאישור המנהל ✓')
   }
   // Ctrl+V מדביק (כשלא כותבים בשדה טקסט)
   useEffect(() => {
@@ -171,7 +197,9 @@ export default function NodePage() {
           <div className="flex flex-wrap items-start gap-3">
             <div className="text-4xl sm:text-5xl leading-none"><NodeIcon node={node} size={52} /></div>
             <div className="flex-1 min-w-0">
-              <h1 className="text-2xl sm:text-3xl font-bold break-words">{node.title}</h1>
+              {live
+                ? <h1 className="text-2xl sm:text-3xl font-bold"><InlineText value={node.title} placeholder="שם הכרטיסייה" onSave={(t) => { if (t.trim()) void mutateNode((n) => ({ ...n, title: t.trim() }), `שינוי שם ל"${t.trim()}"`) }} /></h1>
+                : <h1 className="text-2xl sm:text-3xl font-bold break-words">{node.title}</h1>}
               {node.tags.length > 0 && <div className="flex flex-wrap gap-1.5 mt-2">{node.tags.map((t) => <TagChip key={t} tag={t} onClick={() => nav(`/tags/${encodeURIComponent(t)}`)} />)}</div>}
               <div className="text-xs opacity-50 mt-2">עודכן {timeAgo(node.updatedAt)} ע״י {nameOf(node.updatedBy)}</div>
             </div>
@@ -193,20 +221,56 @@ export default function NodePage() {
           </div>
           {lockedByOther && <div className="mt-3 text-sm p-2 rounded-lg bg-amber-100 text-amber-900 flex items-center gap-2"><Lock size={16} />{lock!.name} עורך את הכרטיסייה הזו עכשיו</div>}
           {pendingHere.length > 0 && <div className="mt-3 text-sm p-2 rounded-lg bg-sky-100 text-sky-900">⏳ יש {pendingHere.length} שינויים ממתינים לאישור המנהל בכרטיסייה הזו. <Link to="/review" className="underline">לצפייה</Link></div>}
-          {node.blocks.length > 0 && (node.style.blockLayout === 'list'
-            ? <div className={`mt-5 ${editMode ? "space-y-5" : "space-y-3"}`}>{node.blocks.map((b) => <div key={b.id} className={`relative ${editMode ? 'pt-5' : ''}`}>{tileEdit(b.id)}<BlockView block={b} highlight={hl === b.id} onItemAction={editMode && b.type === 'codes' ? codeAction(b) : undefined} /></div>)}</div>
-            : <div className={`mt-5 grid ${editMode ? "gap-x-3 gap-y-5" : "gap-3"}`} style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 300px), 1fr))' }}>
-                {node.blocks.map((b) => (
-                  <div key={b.id} className={`relative min-w-0 ${editMode ? 'pt-5' : ''} ${b.type === 'heading' ? '' : 'min-h-44'}`} style={b.type === 'heading' || b.type === 'codes' || b.type === 'table' || b.type === 'video' ? { gridColumn: '1 / -1' } : undefined}>
-                    {tileEdit(b.id)}
-                    <BlockView block={b} highlight={hl === b.id} onItemAction={editMode && b.type === 'codes' ? codeAction(b) : undefined} />
-                  </div>
-                ))}
-              </div>)}
-          {node.blocks.length > 0 && editMode && (
-            <button className="mt-3 w-full border-2 border-dashed border-black/15 dark:border-white/15 rounded-xl py-3 opacity-70 hover:opacity-100" onClick={() => setEditor({ id: node.id, tab: 'content' })}>+ הוספת פריט</button>
+          {node.blocks.length > 0 && (
+            <DndContext sensors={sensors} collisionDetection={closestCenter}
+              onDragEnd={(e: DragEndEvent) => { if (e.over && e.active.id !== e.over.id) void blocksChange((bs) => arrayMove(bs, bs.findIndex((x) => x.id === e.active.id), bs.findIndex((x) => x.id === e.over!.id)), `סידור פריטים ב"${node.title}"`) }}>
+              <SortableContext items={node.blocks.map((b) => b.id)} strategy={node.style.blockLayout === 'list' ? verticalListSortingStrategy : rectSortingStrategy}>
+                <div className={node.style.blockLayout === 'list' ? `mt-5 ${editMode ? 'space-y-5' : 'space-y-3'}` : `mt-5 grid ${editMode ? 'gap-x-3 gap-y-5' : 'gap-3'}`}
+                  style={node.style.blockLayout === 'list' ? undefined : { gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 300px), 1fr))' }}>
+                  {node.blocks.map((b) => (
+                    <SortableTile key={b.id} id={b.id} disabled={!editMode}
+                      className={`relative min-w-0 ${editMode ? 'pt-5' : ''} ${b.type === 'heading' || node.style.blockLayout === 'list' ? '' : 'min-h-44'}`}
+                      style={node.style.blockLayout !== 'list' && (b.type === 'heading' || b.type === 'codes' || b.type === 'table' || b.type === 'video') ? { gridColumn: '1 / -1' } : undefined}>
+                      {(handle) => <>
+                        {tileEdit(b.id, handle)}
+                        <BlockView block={b} highlight={hl === b.id} onPatch={live ? patchBlock(b.id) : undefined}
+                          onItemAction={editMode && b.type === 'codes' ? codeAction(b) : undefined} />
+                      </>}
+                    </SortableTile>
+                  ))}
+                </div>
+              </SortableContext>
+            </DndContext>
           )}
-          {node.blocks.length === 0 && editMode && (
+          {node.blocks.length > 0 && editMode && (live ? (
+            addOpen ? (
+              <div className="mt-3 rounded-xl border-2 border-dashed border-black/15 dark:border-white/15 p-3">
+                <div className="text-sm opacity-70 mb-2">איזה פריט להוסיף?</div>
+                <div className="flex flex-wrap gap-2">
+                  {(Object.keys(BLOCK_LABELS) as BlockType[]).map((t) => (
+                    <button key={t} className="btn btn-soft !min-h-10 text-sm" onClick={() => {
+                      setAddOpen(false)
+                      void blocksChange((bs) => [...bs, { id: uid(), type: t, content: '', onClick: defaultClick(t), tags: [], ...(t === 'codes' ? { items: [{ id: uid(), title: '', code: '', note: '' }] } : {}) }], `הוספת פריט ל"${node.title}"`)
+                    }}>{BLOCK_ICONS[t]} {BLOCK_LABELS[t]}</button>
+                  ))}
+                  <button className="btn btn-soft !min-h-10 text-sm" onClick={() => setAddOpen(false)}>✕</button>
+                </div>
+              </div>
+            ) : <button className="mt-3 w-full border-2 border-dashed border-black/15 dark:border-white/15 rounded-xl py-3 opacity-70 hover:opacity-100" onClick={() => setAddOpen(true)}>+ הוספת פריט</button>
+          ) : (
+            <button className="mt-3 w-full border-2 border-dashed border-black/15 dark:border-white/15 rounded-xl py-3 opacity-70 hover:opacity-100" onClick={() => setEditor({ id: node.id, tab: 'content' })}>+ הוספת פריט</button>
+          ))}
+          {node.blocks.length === 0 && editMode && live && !addOpen && (
+            <button className="mt-4 w-full border-2 border-dashed border-black/15 dark:border-white/15 rounded-xl py-6 opacity-70 hover:opacity-100" onClick={() => setAddOpen(true)}>+ הוספת תוכן לכרטיסייה</button>
+          )}
+          {node.blocks.length === 0 && editMode && live && addOpen && (
+            <div className="mt-3 flex flex-wrap gap-2">
+              {(Object.keys(BLOCK_LABELS) as BlockType[]).map((t) => (
+                <button key={t} className="btn btn-soft !min-h-10 text-sm" onClick={() => { setAddOpen(false); void blocksChange((bs) => [...bs, { id: uid(), type: t, content: '', onClick: defaultClick(t), tags: [], ...(t === 'codes' ? { items: [{ id: uid(), title: '', code: '', note: '' }] } : {}) }], `הוספת פריט ל"${node.title}"`) }}>{BLOCK_ICONS[t]} {BLOCK_LABELS[t]}</button>
+              ))}
+            </div>
+          )}
+          {node.blocks.length === 0 && editMode && !live && (
             <button className="mt-4 w-full border-2 border-dashed border-black/15 dark:border-white/15 rounded-xl py-6 opacity-70 hover:opacity-100" onClick={() => setEditor({ id: node.id, tab: 'content' })}>+ הוספת תוכן לכרטיסייה</button>
           )}
         </section>
@@ -299,5 +363,15 @@ function RecentUpdates() {
         })}
       </div>
     </section>
+  )
+}
+
+/** ריבוע שאפשר לגרור (רק במצב עריכה) – הגרירה מתחילה מכפתור הגרירה בפס */
+function SortableTile({ id, disabled, className, style, children }: { id: string; disabled: boolean; className: string; style?: CSSProperties; children: (handle?: Record<string, unknown>) => ReactNode }) {
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id, disabled })
+  return (
+    <div ref={setNodeRef} className={className} style={{ ...style, transform: CSS.Translate.toString(transform), transition, zIndex: isDragging ? 30 : undefined, opacity: isDragging ? .85 : undefined }}>
+      {children(disabled ? undefined : { ...attributes, ...listeners })}
+    </div>
   )
 }

@@ -1,11 +1,13 @@
 /** הצגת בלוק תוכן בודד, כולל התנהגות לחיצה עצמאית (העתקה / פתיחה / כלום) */
 import { useState } from 'react'
 import { Copy, ExternalLink, Eye, EyeOff, Info, StickyNote, Pencil, Trash2 } from 'lucide-react'
-import type { Block } from '../lib/types'
+import type { Block, CodeItem } from '../lib/types'
 import { copyText, htmlToText, isSafeUrl, sanitize, youtubeEmbed } from '../lib/util'
 import { useStore } from '../state/store'
 import { TagChip } from './ui'
 import { useNavigate } from 'react-router-dom'
+import { InlineRich, InlineText } from './Inline'
+import { uid } from '../lib/util'
 
 export const BLOCK_LABELS: Record<Block['type'], string> = {
   text: 'טקסט רגיל',
@@ -29,11 +31,11 @@ function plain(b: Block) {
   return ['code', 'copy', 'heading', 'select'].includes(b.type) ? b.content : htmlToText(b.content)
 }
 
-const TEXTY: Block['type'][] = ['text', 'note', 'info', 'code', 'copy', 'heading', 'select', 'table']
 
 export type ItemAction = (kind: 'edit' | 'add' | 'dup' | 'del', itemId?: string) => void
 
-export default function BlockView({ block, highlight, onItemAction }: { block: Block; highlight?: boolean; onItemAction?: ItemAction }) {
+/** onPatch – עריכה חיה במקום (מנהל במצב עריכה): כל שינוי נשמר מיד */
+export default function BlockView({ block, highlight, onItemAction, onPatch }: { block: Block; highlight?: boolean; onItemAction?: ItemAction; onPatch?: (p: Partial<Block>) => void }) {
   const { toast } = useStore()
   const nav = useNavigate()
   const b = block
@@ -47,13 +49,15 @@ export default function BlockView({ block, highlight, onItemAction }: { block: B
     else if (b.onClick === 'open' && isSafeUrl(b.url)) window.open(b.url, '_blank', 'noopener')
   }
   // בקישור – רק הקישור עצמו פותח את האתר, לא כל הריבוע
-  const clickable = b.onClick === 'copy' || (b.onClick === 'open' && isSafeUrl(b.url) && b.type !== 'link')
+  const E = !!onPatch
+  const clickable = !E && (b.onClick === 'copy' || (b.onClick === 'open' && isSafeUrl(b.url) && b.type !== 'link'))
   const wrapStyle = { background: st.bg || undefined, color: st.color || undefined, textAlign: st.align }
 
-  if (b.type === 'codes') return <CodesView block={b} highlight={highlight} onItemAction={onItemAction} />
+  if (b.type === 'codes') return <CodesView block={b} highlight={highlight} onItemAction={onItemAction} onPatch={onPatch} />
 
   let inner: React.ReactNode
-  switch (b.type) {
+  if (E) inner = <EditInner b={b} onPatch={onPatch!} />
+  else switch (b.type) {
     case 'code':
       inner = (
         <pre dir="ltr" className="font-mono text-lg sm:text-xl tracking-wide text-left whitespace-pre-wrap break-all">{b.content}</pre>
@@ -137,23 +141,13 @@ export default function BlockView({ block, highlight, onItemAction }: { block: B
             : 'bg-black/[.02] dark:bg-white/[.03] border border-black/5 dark:border-white/5'
 
   return (
-    <div id={`b-${b.id}`} className={`group relative h-full min-w-0 overflow-hidden [overflow-wrap:anywhere] rounded-xl p-4 sm:p-5 ${box} ${clickable ? 'cursor-pointer active:scale-[.99] transition' : ''} ${b.onClick === 'copy' || (TEXTY.includes(b.type) && plain(b).trim()) ? 'pt-8 sm:pt-8' : ''} ${highlight ? 'hl-flash' : ''}`}
+    <div id={`b-${b.id}`} className={`group relative h-full min-w-0 overflow-hidden [overflow-wrap:anywhere] rounded-xl p-4 sm:p-5 ${box} ${clickable ? 'cursor-pointer active:scale-[.99] transition' : ''} ${highlight ? 'hl-flash' : ''}`}
       style={wrapStyle} onClick={clickable ? onClick : undefined} role={clickable ? 'button' : undefined} tabIndex={clickable ? 0 : undefined}
       onKeyDown={(e) => clickable && (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), onClick())}>
-      {b.onClick === 'copy' && (
-        <span className="absolute top-2 left-2 flex items-center gap-1 text-xs opacity-60 group-hover:opacity-100 bg-black/10 dark:bg-white/10 rounded-md px-1.5 py-0.5">
-          <Copy size={12} /> העתקה
-        </span>
-      )}
-      {b.onClick !== 'copy' && TEXTY.includes(b.type) && plain(b).trim() && (
-        <button type="button" onClick={(e) => { e.stopPropagation(); void doCopy() }} title="העתקת הטקסט"
-          className="absolute top-2 left-2 flex items-center gap-1 text-xs opacity-60 hover:opacity-100 bg-black/10 dark:bg-white/10 rounded-md px-1.5 py-0.5">
-          <Copy size={12} /> העתקה
-        </button>
-      )}
-      {b.title && <div className="font-bold mb-1.5 break-words" dir="auto">{b.title}</div>}
+      {E ? <InlineText value={b.title || ''} placeholder="+ כותרת (לא חובה)" className="font-bold mb-1.5" onSave={(title) => onPatch!({ title: title.trim() || undefined })} />
+        : b.title && <div className="font-bold mb-1.5 break-words" dir="auto">{b.title}</div>}
       {inner}
-      {b.rows?.some((r) => r.value.trim()) && (
+      {E ? <RowsEdit b={b} onPatch={onPatch!} /> : b.rows?.some((r) => r.value.trim()) && (
         <div className="mt-2 space-y-1.5">
           {b.rows.filter((r) => r.value.trim()).map((r) => (
             <InfoRow key={r.id} label={r.label} value={r.value} shown={r.value} copyLabel={r.copy ? (r.label || 'הטקסט') : undefined} />
@@ -170,10 +164,12 @@ export default function BlockView({ block, highlight, onItemAction }: { block: B
 }
 
 /** רשימת קודים: כל שורה עם כותרת, הסבר וקוד שמועתק בלחיצה */
-function CodesView({ block, highlight, onItemAction }: { block: Block; highlight?: boolean; onItemAction?: ItemAction }) {
+function CodesView({ block, highlight, onItemAction, onPatch }: { block: Block; highlight?: boolean; onItemAction?: ItemAction; onPatch?: (p: Partial<Block>) => void }) {
   const { toast } = useStore()
   const nav = useNavigate()
   const items = block.items ?? []
+  const E = !!onPatch
+  const upd = (id: string, p: Partial<CodeItem>) => onPatch!({ items: items.map((x) => (x.id === id ? { ...x, ...p } : x)) })
   const copy = async (code: string) => {
     const ok = await copyText(code)
     toast(ok ? 'הועתק בהצלחה ✓' : 'ההעתקה נכשלה', ok ? 'ok' : 'err')
@@ -181,25 +177,34 @@ function CodesView({ block, highlight, onItemAction }: { block: Block; highlight
   return (
     <div id={`b-${block.id}`} className={`min-w-0 overflow-hidden [overflow-wrap:anywhere] rounded-xl p-3 sm:p-4 bg-black/[.02] dark:bg-white/[.03] border border-black/5 dark:border-white/10 ${highlight ? 'hl-flash' : ''}`}
       style={{ background: block.style?.bg || undefined, color: block.style?.color || undefined }}>
-      {block.content && <div className="font-bold text-lg mb-3 break-words" dir="auto">{block.content}</div>}
+      {E ? <InlineText value={block.content} placeholder="+ כותרת לרשימה" className="font-bold text-lg mb-3" onSave={(content) => onPatch!({ content })} />
+        : block.content && <div className="font-bold text-lg mb-3 break-words" dir="auto">{block.content}</div>}
       <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 240px), 1fr))' }}>
         {items.map((it) => (
           <div key={it.id} className="relative rounded-xl border border-black/10 dark:border-white/10 bg-[var(--card)] p-3 flex flex-col gap-2 min-w-0 min-h-28">
 
-            {(it.title || onItemAction) && (
+            {(it.title || onItemAction || E) && (
               <div className="flex items-start gap-2">
-                {it.title && <div className="font-semibold break-words min-w-0" dir="auto">{it.title}</div>}
+                {E ? <InlineText value={it.title} placeholder="כותרת" className="font-semibold min-w-0 flex-1" onSave={(title) => upd(it.id, { title })} />
+                  : it.title && <div className="font-semibold break-words min-w-0" dir="auto">{it.title}</div>}
             {onItemAction && (
                 <div className="mr-auto shrink-0 flex gap-0.5 rounded-lg bg-black/5 dark:bg-white/10 p-0.5 text-sm">
-                  <button type="button" onClick={() => onItemAction('edit', it.id)} title="עריכת הקוד הזה" className="flex items-center gap-1 h-8 min-w-8 justify-center px-2 rounded-md hover:bg-black/10 dark:hover:bg-white/15"><Pencil size={15} />עריכה</button>
+                  {!E && <button type="button" onClick={() => onItemAction('edit', it.id)} title="עריכת הקוד הזה" className="flex items-center gap-1 h-8 min-w-8 justify-center px-2 rounded-md hover:bg-black/10 dark:hover:bg-white/15"><Pencil size={15} />עריכה</button>}
                   <button type="button" onClick={() => onItemAction('dup', it.id)} title="שכפול הקוד" className="flex items-center h-8 min-w-8 justify-center px-2 rounded-md hover:bg-black/10 dark:hover:bg-white/15"><Copy size={15} /></button>
                   <button type="button" onClick={() => onItemAction('del', it.id)} title="מחיקת הקוד" className="flex items-center h-8 min-w-8 justify-center px-2 rounded-md hover:bg-red-500 hover:text-white"><Trash2 size={15} /></button>
                 </div>
               )}
               </div>
             )}
-            {it.note && <div className="text-sm opacity-80 whitespace-pre-wrap break-words" dir="auto">{it.note}</div>}
-            {it.code && (
+            {E ? (
+              <>
+                <InlineText value={it.note} multiline placeholder="+ הסבר (לא חובה)" className="text-sm opacity-80" onSave={(note) => upd(it.id, { note })} />
+                <div className="mt-auto rounded-lg bg-slate-900 text-emerald-300 px-3 py-2">
+                  <InlineText value={it.code} ltr placeholder="*#06#" className="font-mono text-base" onSave={(code) => upd(it.id, { code: code.trim() })} />
+                </div>
+              </>
+            ) : <>{it.note && <div className="text-sm opacity-80 whitespace-pre-wrap break-words" dir="auto">{it.note}</div>}</>}
+            {!E && it.code && (
               <button onClick={() => void copy(it.code)} className="mt-auto w-full min-w-0 group flex items-center gap-2 rounded-lg bg-slate-900 text-emerald-300 px-3 py-2.5 active:scale-[.98] transition" title="לחצו להעתקה">
                 <span dir="ltr" className="flex-1 min-w-0 font-mono text-base whitespace-nowrap overflow-x-auto no-scrollbar text-left">{it.code}</span>
                 <span className="shrink-0 flex items-center justify-center rounded-md bg-white/10 w-8 h-8 text-slate-300 opacity-80 group-hover:opacity-100" aria-label="העתקה"><Copy size={15} /></span>
@@ -208,7 +213,7 @@ function CodesView({ block, highlight, onItemAction }: { block: Block; highlight
           </div>
         ))}
         {onItemAction && (
-          <button type="button" onClick={() => onItemAction('add')} className="rounded-xl border-2 border-dashed border-black/15 dark:border-white/15 min-h-28 opacity-70 hover:opacity-100 font-medium">+ הוספת קוד</button>
+          <button type="button" onClick={() => E ? onPatch!({ items: [...items, { id: uid(), title: '', code: '', note: '' }] }) : onItemAction('add')} className="rounded-xl border-2 border-dashed border-black/15 dark:border-white/15 min-h-28 opacity-70 hover:opacity-100 font-medium">+ הוספת קוד</button>
         )}
       </div>
       {block.tags.length > 0 && (
@@ -252,6 +257,91 @@ function LoginRows({ username, password }: { username?: string; password?: strin
       {username && <InfoRow label="שם משתמש" value={username} shown={username} copyLabel="שם המשתמש" ltr />}
       {password && <InfoRow label="סיסמה" value={password} shown={show ? password : '••••••••'} copyLabel="הסיסמה" ltr
         extra={<button type="button" className="shrink-0 opacity-70 hover:opacity-100" onClick={() => setShow((v) => !v)} aria-label={show ? 'הסתרה' : 'הצגה'}>{show ? <EyeOff size={15} /> : <Eye size={15} />}</button>} />}
+    </div>
+  )
+}
+
+/** תוכן הבלוק בעריכה חיה – כל שדה ניתן לשינוי במקום */
+function EditInner({ b, onPatch }: { b: Block; onPatch: (p: Partial<Block>) => void }) {
+  const st = b.style || {}
+  const dir = st.dir || 'auto'
+  const urlField = (ph: string) => (
+    <div className="flex items-center gap-2 rounded-lg bg-black/5 dark:bg-white/5 px-2.5 py-1.5 mt-2">
+      <span className="text-xs opacity-70 shrink-0">כתובת</span>
+      <InlineText value={b.url || ''} ltr placeholder={ph} className="font-mono text-sm" onSave={(url) => onPatch({ url: url.trim() })} />
+    </div>
+  )
+  switch (b.type) {
+    case 'code':
+      return <InlineText value={b.content} multiline ltr placeholder="הקוד כאן…" className="font-mono text-lg sm:text-xl tracking-wide" onSave={(content) => onPatch({ content })} />
+    case 'copy':
+      return <InlineText value={b.content} multiline dir={dir} placeholder="הטקסט להעתקה…" className="text-base font-medium" onSave={(content) => onPatch({ content })} />
+    case 'select':
+      return <InlineText value={b.content} multiline dir={dir} placeholder="הטקסט כאן…" onSave={(content) => onPatch({ content })} />
+    case 'heading':
+      return <InlineText value={b.content} dir={dir} placeholder="כותרת" className="text-xl sm:text-2xl font-bold" onSave={(content) => onPatch({ content })} />
+    case 'link':
+      return (
+        <>
+          <div className="flex items-start gap-2 font-semibold text-primary" style={st.color ? { color: st.color } : undefined}>
+            <ExternalLink size={17} className="shrink-0 mt-1" />
+            <InlineText value={b.content} multiline placeholder="שם הקישור (שורות נוספות יוצגו מתחת)" onSave={(content) => onPatch({ content })} />
+          </div>
+          {urlField('https://…')}
+          <div className="grid grid-cols-2 gap-1.5 mt-1.5">
+            <div className="rounded-lg bg-black/5 dark:bg-white/5 px-2.5 py-1.5"><div className="text-[11px] opacity-60">שם משתמש</div>
+              <InlineText value={b.username || ''} ltr placeholder="—" className="font-mono text-sm" onSave={(v) => onPatch({ username: v.trim() || undefined })} /></div>
+            <div className="rounded-lg bg-black/5 dark:bg-white/5 px-2.5 py-1.5"><div className="text-[11px] opacity-60">סיסמה</div>
+              <InlineText value={b.password || ''} ltr placeholder="—" className="font-mono text-sm" onSave={(v) => onPatch({ password: v.trim() || undefined })} /></div>
+          </div>
+        </>
+      )
+    case 'image':
+      return (
+        <>
+          {isSafeUrl(b.url) && <img src={b.url} alt="" className="max-w-full max-h-60 rounded-lg mx-auto" />}
+          {urlField('כתובת התמונה https://…')}
+          <InlineText value={b.content} placeholder="כיתוב (לא חובה)" className="text-sm mt-1.5 text-center" onSave={(content) => onPatch({ content })} />
+        </>
+      )
+    case 'video':
+      return (
+        <>
+          <div className="text-sm opacity-70">🎬 סרטון</div>
+          {urlField('קישור YouTube או קובץ וידאו')}
+          <InlineText value={b.content} placeholder="כיתוב (לא חובה)" className="text-sm mt-1.5" onSave={(content) => onPatch({ content })} />
+        </>
+      )
+    case 'note':
+    case 'info':
+      return (
+        <div className="flex gap-2">{b.type === 'note' ? <StickyNote size={18} className="shrink-0 mt-1 text-amber-500" /> : <Info size={18} className="shrink-0 mt-1 text-sky-500" />}
+          <InlineRich value={b.content} dir={dir} className="flex-1" onSave={(content) => onPatch({ content })} /></div>
+      )
+    default:
+      return <InlineRich value={b.content} dir={dir} onSave={(content) => onPatch({ content })} />
+  }
+}
+
+/** שורות נוספות בעריכה חיה: משנים תווית/ערך במקום, מדליקים/מכבים כפתור העתקה, מוחקים ומוסיפים */
+function RowsEdit({ b, onPatch }: { b: Block; onPatch: (p: Partial<Block>) => void }) {
+  const rows = b.rows ?? []
+  const set = (next: typeof rows) => onPatch({ rows: next.length ? next : undefined })
+  return (
+    <div className="mt-2 space-y-1.5" onClick={(e) => e.stopPropagation()}>
+      {rows.map((r) => (
+        <div key={r.id} className="flex items-center gap-2 rounded-lg bg-black/5 dark:bg-white/5 px-2.5 py-1.5">
+          <InlineText value={r.label || ''} placeholder="תווית" className="text-xs opacity-80 !w-24 shrink-0" onSave={(label) => set(rows.map((x) => (x.id === r.id ? { ...x, label: label.trim() || undefined } : x)))} />
+          <InlineText value={r.value} multiline placeholder="תוכן השורה" className="text-sm flex-1 min-w-0" onSave={(value) => set(rows.map((x) => (x.id === r.id ? { ...x, value } : x)))} />
+          <button type="button" title={r.copy ? 'יש כפתור העתקה – לחצו כדי שיהיה רק תצוגה' : 'רק תצוגה – לחצו כדי להוסיף כפתור העתקה'}
+            className={`shrink-0 h-7 w-7 flex items-center justify-center rounded-md ${r.copy ? 'bg-[var(--primary)] text-white' : 'bg-black/10 dark:bg-white/10 opacity-60'}`}
+            onClick={() => set(rows.map((x) => (x.id === r.id ? { ...x, copy: !x.copy } : x)))}><Copy size={13} /></button>
+          <button type="button" title="מחיקת השורה" className="shrink-0 h-7 w-7 flex items-center justify-center rounded-md hover:bg-red-500 hover:text-white opacity-70"
+            onClick={() => set(rows.filter((x) => x.id !== r.id))}><Trash2 size={13} /></button>
+        </div>
+      ))}
+      <button type="button" className="w-full text-xs rounded-lg border border-dashed border-black/20 dark:border-white/20 py-1.5 opacity-60 hover:opacity-100"
+        onClick={() => set([...rows, { id: uid(), value: '', copy: true }])}>+ הוספת שורה</button>
     </div>
   )
 }
