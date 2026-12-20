@@ -131,6 +131,16 @@ export interface ThemeSettings {
   cardMinHeight: number
   /** תמונת רקע לכל האתר (לא חובה) */
   bgImage?: string
+  /** הכהיית תמונת הרקע 0-90 (%) */
+  bgDim?: number
+  /** טשטוש תמונת הרקע (px) */
+  bgBlur?: number
+  /** איך התמונה ממלאת את המסך */
+  bgFit?: 'cover' | 'contain' | 'repeat' | 'stretch'
+  /** מיקום התמונה */
+  bgPos?: 'center' | 'top' | 'bottom' | 'left' | 'right'
+  /** שקיפות הכרטיסיות מעל התמונה 40-100 (%) */
+  cardOpacity?: number
   /** מילים נרדפות לחיפוש חכם: כל שורה היא קבוצה */
   synonyms: string[][]
 }

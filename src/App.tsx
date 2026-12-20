@@ -16,6 +16,7 @@ const Tags = lazy(() => import('./pages/Tags'))
 const Design = lazy(() => import('./pages/Design'))
 const Export = lazy(() => import('./pages/Export'))
 import Diag from './pages/Diag'
+import { applyTheme } from './lib/applyTheme'
 const Favorites = lazy(() => import('./pages/Misc').then((m) => ({ default: m.Favorites })))
 const Trash = lazy(() => import('./pages/Misc').then((m) => ({ default: m.Trash })))
 const Online = lazy(() => import('./pages/Misc').then((m) => ({ default: m.Online })))
@@ -23,20 +24,7 @@ const Online = lazy(() => import('./pages/Misc').then((m) => ({ default: m.Onlin
 /** מחיל את העיצוב הכללי + מצב כהה כמשתני CSS */
 function ThemeApplier() {
   const { theme, dark } = useStore()
-  useEffect(() => {
-    const r = document.documentElement
-    r.classList.toggle('dark', dark)
-    r.style.setProperty('--primary', theme.primary)
-    r.style.setProperty('--bg', dark ? theme.backgroundDark : theme.background)
-    r.style.setProperty('--card', dark ? theme.cardBgDark : theme.cardBg)
-    r.style.setProperty('--radius', `${theme.radius}px`)
-    r.style.setProperty('--gap', `${theme.gap}px`)
-    r.style.setProperty('--font', `'${theme.fontFamily}'`)
-    r.style.setProperty('--base', `${theme.baseFontSize}px`)
-    if (theme.bgImage) r.style.setProperty('--bg-image', `url("${theme.bgImage}")`)
-    else r.style.removeProperty('--bg-image')
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme.primary)
-  }, [theme, dark])
+  useEffect(() => { applyTheme(theme, dark) }, [theme, dark])
   return null
 }
 

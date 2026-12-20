@@ -8,11 +8,9 @@ import { BLOCK_ICONS, BLOCK_LABELS, hasCopyBtn } from '../components/BlockView'
 import { defaultClick } from '../components/BlockEditor'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { ChevronLeft, ChevronRight, ClipboardCopy, Copy, FolderInput, GripVertical, Lock, Palette, Pencil, Plus, Settings2, Star, Trash2 } from 'lucide-react'
-import { collection, limit, onSnapshot, orderBy, query } from 'firebase/firestore'
 import { useStore } from '../state/store'
 import { useAuth } from '../state/auth'
 import { childrenOf, isVisible, pathTo } from '../lib/tree'
-import { db } from '../lib/firebase'
 import CardGrid from '../components/CardGrid'
 import BlockView from '../components/BlockView'
 import NodeEditor, { SingleBlockEditor, SingleCodeEditor } from '../components/NodeEditor'
@@ -24,7 +22,7 @@ import { ColorField, Empty, NodeIcon, Range, TagChip } from '../components/ui'
 import { commitOps } from '../lib/data'
 import { buildSeed } from '../lib/seed'
 import { setPresenceWhere } from '../lib/realtime'
-import type { AuditLog, Block, BlockType, KNode } from '../lib/types'
+import type { Block, BlockType, KNode } from '../lib/types'
 import { timeAgo, uid } from '../lib/util'
 import { copyToOps, duplicateOps, updateNodeOp } from '../lib/ops'
 import { setBlockClip, setClip, useBlockClip, useClip } from '../lib/clip'
@@ -200,6 +198,11 @@ export default function NodePage() {
       <Breadcrumbs id={nodeId} />
 
       {!nodeId && <ContentUpdates />}
+      {!nodeId && editMode && isAdmin && (
+        <Link to="/design#bg" className="panel shadow-sm flex items-center gap-3 px-4 py-3 font-medium hover:ring-2 ring-[var(--primary)]">
+          <span className="text-2xl">🖼️</span><span className="flex-1">תמונת רקע לאתר וכל העיצוב (צבעים, גודל, הכהיה…)</span><ChevronLeft size={20} />
+        </Link>
+      )}
 
       {node && (
         <section className={`panel p-4 sm:p-6 shadow-sm ${node.private ? 'ring-4 ring-amber-400' : ''}`}>
@@ -321,7 +324,6 @@ export default function NodePage() {
         )}
       </section>
 
-      {!nodeId && isAdmin && <RecentUpdates />}
       {node && !node.private && <Comments nodeId={node.id} />}
 
       {!isViewer && (clipNode || (blockClip && node)) && (
@@ -342,44 +344,6 @@ export default function NodePage() {
       {editor && <NodeEditor nodeId={editor.id} parentId={editor.parentId} initialTab={editor.tab} onClose={() => setEditor(null)} />}
       {moving && <MoveDialog nodeId={moving} onClose={() => setMoving(null)} />}
     </div>
-  )
-}
-
-function RecentUpdates() {
-  const [logs, setLogs] = useState<AuditLog[]>([])
-  const { nodes } = useStore()
-  const { nameOf } = useAuth()
-  useEffect(() => onSnapshot(query(collection(db, 'auditLogs'), orderBy('at', 'desc'), limit(60)), (s) => {
-    // מקבצים פעולות שנעשו יחד (למשל שכפול/העברה של עץ שלם) לשורה אחת
-    const seen = new Set<string>()
-    const out: AuditLog[] = []
-    for (const d of s.docs) {
-      const l = { ...(d.data() as AuditLog), id: d.id }
-      const key = (l as AuditLog & { batchId?: string }).batchId || l.id
-      if (seen.has(key)) continue
-      seen.add(key)
-      out.push(l)
-    }
-    setLogs(out.slice(0, 10))
-  }, () => undefined), [])
-  if (!logs.length) return null
-  return (
-    <section>
-      <h2 className="font-semibold mb-2 opacity-80">🕒 עדכונים אחרונים</h2>
-      <div className="panel shadow-sm divide-y divide-black/5 dark:divide-white/5">
-        {logs.map((l) => {
-          const exists = l.col === 'nodes' && nodes.get(l.itemId) && !nodes.get(l.itemId)!.deleted
-          const inner = (
-            <div className="flex items-center gap-2 px-4 py-2.5 text-sm">
-              <span className="opacity-60 shrink-0 w-20">{timeAgo(l.at)}</span>
-              <span className="truncate flex-1">{(l as AuditLog & { summary?: string }).summary || l.itemTitle}</span>
-              <span className="opacity-60 text-xs shrink-0 hidden sm:inline">{l.proposedByEmail ? nameOf(l.proposedByEmail) : l.proposedBy || nameOf(l.actorEmail) || l.actorName}</span>
-            </div>
-          )
-          return exists ? <Link key={l.id} to={`/n/${l.itemId}`} className="block hover:bg-black/5 dark:hover:bg-white/5">{inner}</Link> : <div key={l.id}>{inner}</div>
-        })}
-      </div>
-    </section>
   )
 }
 

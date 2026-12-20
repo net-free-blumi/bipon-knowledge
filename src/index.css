@@ -24,7 +24,11 @@ body {
 * { box-sizing: border-box; }
 /* סמן יד על כל מה שאפשר ללחוץ עליו */
 button:not(:disabled), [role="button"], [role="link"], a[href], select, summary, label:has(> input[type="checkbox"]), input[type="color"], input[type="file"] { cursor: pointer; }
-body { background-image: var(--bg-image, none); background-size: cover; background-position: center; background-attachment: fixed; }
+/* תמונת רקע לכל האתר: שכבה קבועה מאחורי הכל, עם הכהיה וטשטוש */
+.has-bg-image body::before { content:''; position:fixed; inset:-30px; z-index:-1; pointer-events:none;
+  background: linear-gradient(rgb(0 0 0 / var(--bg-dim, 0)), rgb(0 0 0 / var(--bg-dim, 0))), var(--bg-image) var(--bg-pos, center) / var(--bg-size, cover) var(--bg-repeat, no-repeat);
+  filter: blur(var(--bg-blur, 0px)); }
+.has-bg-image body { background: var(--bg); }
 
 @layer components {
 .btn { display:inline-flex; align-items:center; gap:.4rem; justify-content:center; border-radius:.75rem; padding:.5rem .9rem; font-weight:500; min-height:40px; transition: background .15s, opacity .15s; cursor:pointer; user-select:none; }
@@ -43,7 +47,7 @@ body { background-image: var(--bg-image, none); background-size: cover; backgrou
 .input { width:100%; border-radius:.75rem; padding:.55rem .8rem; border:1px solid rgb(0 0 0 / .15); background:#fff; min-height:42px; color:inherit; }
 .dark .input { background:#0f172a; border-color: rgb(255 255 255 / .15); }
 .input:focus { outline: 2px solid var(--primary); outline-offset: 0; }
-.panel { background: var(--card); border-radius: var(--radius); }
+.panel { background: color-mix(in srgb, var(--card) var(--card-op, 100%), transparent); border-radius: var(--radius); }
 .text-primary { color: var(--primary); }
 .bg-primary { background: var(--primary); }
 

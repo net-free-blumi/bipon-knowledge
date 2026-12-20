@@ -11,19 +11,25 @@ import type { ThemeSettings } from '../lib/types'
 import { defaultTheme } from '../lib/data'
 import { ImagePick } from '../components/NodeEditor'
 import { SITE_BG_MAX } from '../lib/image'
+import { applyTheme, themeToDoc } from '../lib/applyTheme'
 
 export default function Design() {
-  const { theme, change, prefs, setPrefs } = useStore()
+  const { theme, change, prefs, setPrefs, dark } = useStore()
   const { isAdmin } = useAuth()
   const [t, setT] = useState<ThemeSettings>(theme)
   const [syn, setSyn] = useState(theme.synonyms.map((g) => g.join(', ')).join('\n'))
   useEffect(() => { setT(theme); setSyn(theme.synonyms.map((g) => g.join(', ')).join('\n')) }, [theme])
   const set = (p: Partial<ThemeSettings>) => setT((x) => ({ ...x, ...p }))
+  // תצוגה מקדימה חיה: כל שינוי נראה מיד על האתר, ואם יוצאים בלי לשמור – חוזר למה שהיה
+  useEffect(() => { applyTheme(t, dark) }, [t, dark])
+  useEffect(() => () => applyTheme(theme, dark), [theme, dark])
+  useEffect(() => { if (location.hash === '#bg') document.getElementById('bg')?.scrollIntoView({ behavior: 'smooth' }) }, [])
+  const dirty = JSON.stringify(t) !== JSON.stringify(theme)
 
   const save = async () => {
     const synonyms = syn.split('\n').map((l) => l.split(',').map((s) => s.trim()).filter(Boolean)).filter((g) => g.length > 1)
     const after = { ...t, synonyms }
-    await change([{ col: 'settings', id: 'theme', action: 'update', before: theme as unknown as Record<string, unknown>, after: after as unknown as Record<string, unknown> }], 'שינוי העיצוב הכללי', 'theme')
+    await change([{ col: 'settings', id: 'theme', action: 'update', before: themeToDoc(theme), after: themeToDoc(after) }], 'שינוי העיצוב הכללי', 'theme')
   }
 
   return (
@@ -42,13 +48,42 @@ export default function Design() {
         </div>
       </section>
 
+      <section className="panel p-4 shadow-sm space-y-4" id="bg">
+        <h2 className="font-semibold">🖼️ תמונת רקע לאתר <span className="text-xs font-normal opacity-60">(השינויים נראים מיד · נשמרים בלחיצה על "{isAdmin ? 'שמירה לכולם' : 'שליחה לאישור'}")</span></h2>
+        <ImagePick label="בחירת תמונה (אפשר גם לגרור לכאן)" value={t.bgImage} max={SITE_BG_MAX} preview={t.bgImage ? <img src={t.bgImage} alt="" className="h-20 w-36 object-cover rounded-lg" /> : null} onChange={(bgImage) => set({ bgImage })} />
+        {t.bgImage && (
+          <div className="grid sm:grid-cols-2 gap-5">
+            <Range label="הכהיית התמונה (כדי שהטקסט ייקרא טוב)" value={t.bgDim ?? 0} min={0} max={90} unit="%" onChange={(bgDim) => set({ bgDim })} />
+            <Range label="טשטוש התמונה" value={t.bgBlur ?? 0} min={0} max={20} unit="px" onChange={(bgBlur) => set({ bgBlur })} />
+            <Range label="אטימות הכרטיסיות מעל התמונה" value={t.cardOpacity ?? 100} min={40} max={100} unit="%" onChange={(cardOpacity) => set({ cardOpacity })} />
+            <Field label="איך התמונה ממלאת את המסך">
+              <select className="input" value={t.bgFit ?? 'cover'} onChange={(e) => set({ bgFit: e.target.value as ThemeSettings['bgFit'] })}>
+                <option value="cover">ממלאת את כל המסך (מומלץ)</option><option value="contain">כל התמונה נראית</option><option value="stretch">מתיחה לגודל המסך</option><option value="repeat">חזרה כמו טפט</option>
+              </select>
+            </Field>
+            <Field label="מיקום התמונה">
+              <select className="input" value={t.bgPos ?? 'center'} onChange={(e) => set({ bgPos: e.target.value as ThemeSettings['bgPos'] })}>
+                <option value="center">מרכז</option><option value="top">למעלה</option><option value="bottom">למטה</option><option value="right">ימין</option><option value="left">שמאל</option>
+              </select>
+            </Field>
+            <div className="flex items-end gap-2">
+              <button className="btn btn-soft" onClick={() => set({ bgDim: 0, bgBlur: 0, cardOpacity: 100, bgFit: 'cover', bgPos: 'center' })}>איפוס הגדרות התמונה</button>
+              <button className="btn btn-soft text-red-600" onClick={() => set({ bgImage: undefined })}>הסרת התמונה</button>
+            </div>
+          </div>
+        )}
+        <div className="flex gap-2 justify-end">
+          {dirty && <button className="btn btn-soft" onClick={() => setT(theme)}>ביטול השינויים</button>}
+          <button className="btn btn-primary" disabled={!dirty} onClick={save}>{isAdmin ? 'שמירה לכולם' : 'שליחה לאישור'}</button>
+        </div>
+      </section>
+
       <section className="panel p-4 shadow-sm space-y-5">
         <h2 className="font-semibold">🎨 עיצוב כללי <span className="text-xs font-normal opacity-60">(משפיע על כל העובדים{!isAdmin && ' · יישלח לאישור המנהל'})</span></h2>
         <div className="grid sm:grid-cols-2 gap-5">
           <ColorField label="צבע ראשי" value={t.primary} onChange={(primary) => set({ primary: primary || defaultTheme.primary })} />
           <ColorField label="רקע האתר (בהיר)" value={t.background} onChange={(background) => set({ background: background || defaultTheme.background })} />
           <ColorField label="רקע כרטיסייה (בהיר)" value={t.cardBg} onChange={(cardBg) => set({ cardBg: cardBg || defaultTheme.cardBg })} />
-          <ImagePick label="תמונת רקע לכל האתר (לא חובה)" value={t.bgImage} max={SITE_BG_MAX} preview={t.bgImage ? <img src={t.bgImage} alt="" className="h-16 w-28 object-cover rounded-lg" /> : null} onChange={(bgImage) => set({ bgImage })} />
           <ColorField label="רקע האתר (כהה)" value={t.backgroundDark} onChange={(backgroundDark) => set({ backgroundDark: backgroundDark || defaultTheme.backgroundDark })} />
           <ColorField label="רקע כרטיסייה (כהה)" value={t.cardBgDark} onChange={(cardBgDark) => set({ cardBgDark: cardBgDark || defaultTheme.cardBgDark })} />
           <Field label="פונט">

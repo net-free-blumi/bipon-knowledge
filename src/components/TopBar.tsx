@@ -146,7 +146,7 @@ export default function TopBar() {
                 <MItem to="/review" icon={<Inbox size={17} />} label={isAdmin ? 'אישור הצעות' : 'ההצעות שלי'} />
                 <MItem to="/online" icon={<Users size={17} />} label={`מחוברים (${online.length})`} />
                 <MItem to="/tags" icon={<Tags size={17} />} label="תגיות" />
-                <MItem to="/design" icon={<Palette size={17} />} label="עיצוב ותצוגה" />
+                <MItem to="/design" icon={<Palette size={17} />} label="עיצוב ותצוגה ותמונת רקע" />
                 <MItem to="/trash" icon={<Trash2 size={17} />} label="סל מחזור" />
                 {isAdmin && <MItem to="/users" icon={<ShieldCheck size={17} />} label="ניהול משתמשים וגיבויים 🔒" />}
                 <MItem to="/diag" icon={<CloudOff size={17} />} label="בדיקת חיבור" />

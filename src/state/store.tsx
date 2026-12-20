@@ -2,6 +2,7 @@
  * מצב האפליקציה: מאזין בזמן אמת לכל הכרטיסיות, התגיות וההגדרות.
  * שינוי של כל עובד מופיע אצל כולם מיד, ללא רענון.
  */
+import { themeFromDoc } from '../lib/applyTheme'
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { collection, doc, onSnapshot, query, where } from 'firebase/firestore'
 import { db } from '../lib/firebase'
@@ -107,7 +108,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }), [])
 
   useEffect(() => onSnapshot(doc(db, 'settings', 'theme'), (s) => {
-    setTheme({ ...defaultTheme, ...(s.data() as Partial<ThemeSettings> | undefined) })
+    const d = themeFromDoc(s.data())
+    if (!d.synonyms) delete d.synonyms
+    setTheme({ ...defaultTheme, ...d })
   }), [])
 
   useEffect(() => {
