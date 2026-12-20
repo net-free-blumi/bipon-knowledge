@@ -90,16 +90,16 @@ export default function NodePage() {
     const bs = node.blocks
     const i = bs.findIndex((b) => b.id === id)
     const b = bs[i]
-    const btn = 'flex items-center justify-center h-7 min-w-7 px-1.5 rounded-md hover:bg-white/20 transition'
+    const btn = 'flex items-center justify-center h-9 min-w-9 px-2 rounded-lg hover:bg-white/25 active:scale-95 transition'
     const move = (dir: -1 | 1) => { const c = [...bs]; const [x] = c.splice(i, 1); c.splice(i + dir, 0, x); void blocksChange(c, `הזזת פריט ב"${node.title}"`) }
     return (
-      <div className="absolute -top-3.5 right-3 z-10 flex items-center gap-0.5 rounded-lg bg-[var(--primary)] text-white text-xs shadow-lg p-0.5" onClick={(e) => e.stopPropagation()}>
-        <button type="button" className={`${btn} gap-1 font-medium`} onClick={() => setBlockEdit(id)} title="עריכת הפריט הזה"><Pencil size={13} />עריכה</button>
-        <button type="button" className={btn} title="שכפול (עותק ממש אחריו)" onClick={() => { const c = [...bs]; c.splice(i + 1, 0, freshCopy(b)); void blocksChange(c, `שכפול פריט ב"${node.title}"`) }}><Copy size={13} /></button>
-        <button type="button" className={btn} title="העתקה – כדי להדביק בכרטיסייה אחרת" onClick={() => { setBlockClip({ block: structuredClone(b), private: !!node.private, from: node.title }); toast('הפריט הועתק ✓ פותחים עריכה בכרטיסייה אחרת ולוחצים "הדבקה"') }}><ClipboardCopy size={13} /></button>
-        <button type="button" className={btn} title="הזזה אחורה" disabled={i === 0} style={{ opacity: i === 0 ? .4 : 1 }} onClick={() => move(-1)}><ChevronRight size={14} /></button>
-        <button type="button" className={btn} title="הזזה קדימה" disabled={i === bs.length - 1} style={{ opacity: i === bs.length - 1 ? .4 : 1 }} onClick={() => move(1)}><ChevronLeft size={14} /></button>
-        <button type="button" className={`${btn} hover:!bg-red-500`} title="מחיקה" onClick={() => void askConfirm('למחוק את הפריט הזה?', { okText: 'כן, למחוק', danger: true }).then((ok) => { if (ok) void blocksChange(bs.filter((x) => x.id !== id), `מחיקת פריט מ"${node.title}"`) })}><Trash2 size={13} /></button>
+      <div className="absolute -top-1 right-3 z-10 flex items-center gap-0.5 rounded-xl bg-[var(--primary)] text-white text-sm shadow-lg p-1" onClick={(e) => e.stopPropagation()}>
+        <button type="button" className={`${btn} gap-1 font-medium`} onClick={() => setBlockEdit(id)} title="עריכת הפריט הזה"><Pencil size={18} />עריכה</button>
+        <button type="button" className={btn} title="שכפול (עותק ממש אחריו)" onClick={() => { const c = [...bs]; c.splice(i + 1, 0, freshCopy(b)); void blocksChange(c, `שכפול פריט ב"${node.title}"`) }}><Copy size={18} /></button>
+        <button type="button" className={btn} title="העתקה – כדי להדביק בכרטיסייה אחרת" onClick={() => { setBlockClip({ block: structuredClone(b), private: !!node.private, from: node.title }); toast('הפריט הועתק ✓ פותחים עריכה בכרטיסייה אחרת ולוחצים "הדבקה"') }}><ClipboardCopy size={18} /></button>
+        <button type="button" className={btn} title="הזזה אחורה" disabled={i === 0} style={{ opacity: i === 0 ? .4 : 1 }} onClick={() => move(-1)}><ChevronRight size={18} /></button>
+        <button type="button" className={btn} title="הזזה קדימה" disabled={i === bs.length - 1} style={{ opacity: i === bs.length - 1 ? .4 : 1 }} onClick={() => move(1)}><ChevronLeft size={18} /></button>
+        <button type="button" className={`${btn} hover:!bg-red-500`} title="מחיקה" onClick={() => void askConfirm('למחוק את הפריט הזה?', { okText: 'כן, למחוק', danger: true }).then((ok) => { if (ok) void blocksChange(bs.filter((x) => x.id !== id), `מחיקת פריט מ"${node.title}"`) })}><Trash2 size={18} /></button>
       </div>
     )
   }
@@ -168,10 +168,10 @@ export default function NodePage() {
           {lockedByOther && <div className="mt-3 text-sm p-2 rounded-lg bg-amber-100 text-amber-900 flex items-center gap-2"><Lock size={16} />{lock!.name} עורך את הכרטיסייה הזו עכשיו</div>}
           {pendingHere.length > 0 && <div className="mt-3 text-sm p-2 rounded-lg bg-sky-100 text-sky-900">⏳ יש {pendingHere.length} שינויים ממתינים לאישור המנהל בכרטיסייה הזו. <Link to="/review" className="underline">לצפייה</Link></div>}
           {node.blocks.length > 0 && (node.style.blockLayout === 'list'
-            ? <div className={`mt-5 ${editMode ? "space-y-6 pt-2" : "space-y-3"}`}>{node.blocks.map((b) => <div key={b.id} className="relative">{tileEdit(b.id)}<BlockView block={b} highlight={hl === b.id} onItemAction={editMode && b.type === 'codes' ? codeAction(b) : undefined} /></div>)}</div>
-            : <div className={`mt-5 grid ${editMode ? "gap-x-3 gap-y-6 pt-2" : "gap-3"}`} style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 300px), 1fr))' }}>
+            ? <div className={`mt-5 ${editMode ? "space-y-5" : "space-y-3"}`}>{node.blocks.map((b) => <div key={b.id} className={`relative ${editMode ? 'pt-5' : ''}`}>{tileEdit(b.id)}<BlockView block={b} highlight={hl === b.id} onItemAction={editMode && b.type === 'codes' ? codeAction(b) : undefined} /></div>)}</div>
+            : <div className={`mt-5 grid ${editMode ? "gap-x-3 gap-y-5" : "gap-3"}`} style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 300px), 1fr))' }}>
                 {node.blocks.map((b) => (
-                  <div key={b.id} className={`relative min-w-0 ${b.type === 'heading' ? '' : 'min-h-44'}`} style={b.type === 'heading' || b.type === 'codes' || b.type === 'table' || b.type === 'video' ? { gridColumn: '1 / -1' } : undefined}>
+                  <div key={b.id} className={`relative min-w-0 ${editMode ? 'pt-5' : ''} ${b.type === 'heading' ? '' : 'min-h-44'}`} style={b.type === 'heading' || b.type === 'codes' || b.type === 'table' || b.type === 'video' ? { gridColumn: '1 / -1' } : undefined}>
                     {tileEdit(b.id)}
                     <BlockView block={b} highlight={hl === b.id} onItemAction={editMode && b.type === 'codes' ? codeAction(b) : undefined} />
                   </div>

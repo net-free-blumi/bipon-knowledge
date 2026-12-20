@@ -190,10 +190,10 @@ function CodesView({ block, highlight, onItemAction }: { block: Block; highlight
               <div className="flex items-start gap-2">
                 {it.title && <div className="font-semibold break-words min-w-0" dir="auto">{it.title}</div>}
             {onItemAction && (
-                <div className="mr-auto shrink-0 flex gap-0.5 rounded-md bg-black/5 dark:bg-white/10 p-0.5 text-xs">
-                  <button type="button" onClick={() => onItemAction('edit', it.id)} title="עריכת הקוד הזה" className="flex items-center gap-1 h-6 px-1.5 rounded hover:bg-black/10 dark:hover:bg-white/15"><Pencil size={12} />עריכה</button>
-                  <button type="button" onClick={() => onItemAction('dup', it.id)} title="שכפול הקוד" className="flex items-center h-6 px-1.5 rounded hover:bg-black/10 dark:hover:bg-white/15"><Copy size={12} /></button>
-                  <button type="button" onClick={() => onItemAction('del', it.id)} title="מחיקת הקוד" className="flex items-center h-6 px-1.5 rounded hover:bg-red-500 hover:text-white"><Trash2 size={12} /></button>
+                <div className="mr-auto shrink-0 flex gap-0.5 rounded-lg bg-black/5 dark:bg-white/10 p-0.5 text-sm">
+                  <button type="button" onClick={() => onItemAction('edit', it.id)} title="עריכת הקוד הזה" className="flex items-center gap-1 h-8 min-w-8 justify-center px-2 rounded-md hover:bg-black/10 dark:hover:bg-white/15"><Pencil size={15} />עריכה</button>
+                  <button type="button" onClick={() => onItemAction('dup', it.id)} title="שכפול הקוד" className="flex items-center h-8 min-w-8 justify-center px-2 rounded-md hover:bg-black/10 dark:hover:bg-white/15"><Copy size={15} /></button>
+                  <button type="button" onClick={() => onItemAction('del', it.id)} title="מחיקת הקוד" className="flex items-center h-8 min-w-8 justify-center px-2 rounded-md hover:bg-red-500 hover:text-white"><Trash2 size={15} /></button>
                 </div>
               )}
               </div>

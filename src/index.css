@@ -84,3 +84,5 @@ mark.sr { background:#fde68a; color:inherit; border-radius:.2rem; }
 .rich, .rich a { overflow-wrap: anywhere; }
 main h1, main h2, main h3 { overflow-wrap: anywhere; }
 .break-words { overflow-wrap: anywhere !important; }
+
+@media (min-width: 768px) { .icon-btn { width:46px; height:46px; } .icon-btn svg { width:22px; height:22px; } .btn { min-height:44px; } }

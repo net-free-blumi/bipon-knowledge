@@ -258,8 +258,8 @@ function Card({ node, cols, gridRef, editMode, dragging, target, onEdit, onMove,
       {editMode && (
         <>
           <div className="absolute top-1.5 left-1.5 flex gap-1">
-            <button {...drag.listeners} {...drag.attributes} className="icon-btn !w-8 !h-8 bg-white/80 dark:bg-black/50 text-slate-800 dark:text-white cursor-grab touch-none shadow" aria-label="גרירה"><GripVertical size={16} /></button>
-            <button className="icon-btn !w-8 !h-8 bg-white/80 dark:bg-black/50 text-slate-800 dark:text-white shadow" onClick={() => setMenu((m) => !m)} aria-label="פעולות"><MoreVertical size={16} /></button>
+            <button {...drag.listeners} {...drag.attributes} className="icon-btn !w-10 !h-10 bg-white/80 dark:bg-black/50 text-slate-800 dark:text-white cursor-grab touch-none shadow" aria-label="גרירה"><GripVertical size={19} /></button>
+            <button className="icon-btn !w-10 !h-10 bg-white/80 dark:bg-black/50 text-slate-800 dark:text-white shadow" onClick={() => setMenu((m) => !m)} aria-label="פעולות"><MoreVertical size={19} /></button>
           </div>
           <div onPointerDown={startResize} title="גררו לשינוי גודל"
             className="absolute bottom-1 left-1 w-6 h-6 cursor-nesw-resize touch-none rounded-md bg-white/80 dark:bg-black/50 shadow flex items-center justify-center text-slate-700 dark:text-white text-xs select-none">⤡</div>
