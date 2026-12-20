@@ -150,7 +150,7 @@ function CardFace({ node, overlay }: { node: KNode; overlay?: boolean }) {
     <div className="h-full w-full flex flex-col justify-between relative overflow-hidden"
       style={{
         background: st.bgImage
-          ? `linear-gradient(rgb(0 0 0 / .15), rgb(0 0 0 / .55)), url("${st.bgImage}") center / cover no-repeat`
+          ? `linear-gradient(to bottom, rgb(0 0 0 / 0) 0%, rgb(0 0 0 / .05) 30%, rgb(0 0 0 / .78) 58%, rgb(0 0 0 / .9) 100%), url("${st.bgImage}") center top / cover no-repeat`
           : st.bg || (dark ? theme.cardBgDark : theme.cardBg),
         color,
         borderRadius: st.radius ?? theme.radius,
@@ -163,8 +163,8 @@ function CardFace({ node, overlay }: { node: KNode; overlay?: boolean }) {
       {node.private && (
         <div className="absolute top-0 inset-x-0 bg-amber-400 text-amber-950 text-[11px] font-bold text-center py-0.5">🔒 מנהלים בלבד – עובדים לא רואים</div>
       )}
-      <div className={`text-3xl sm:text-4xl leading-none mb-2 relative ${node.private ? 'mt-4' : ''}`}><NodeIcon node={node} size={40} /></div>
-      <div className="min-w-0 w-full">
+      <div className={`text-3xl sm:text-4xl leading-none mb-2 relative ${node.private ? 'mt-4' : ''} ${st.bgImage ? 'rounded-2xl bg-black/55 backdrop-blur-sm p-2 shadow-lg ring-1 ring-white/20' : ''}`}><NodeIcon node={node} size={40} /></div>
+      <div className="min-w-0 w-full" style={st.bgImage ? { textShadow: '0 1px 3px rgb(0 0 0 / .9)' } : undefined}>
         <div className="font-semibold leading-tight break-words" style={{ fontSize: st.titleSize ?? 18 }}>{node.title}</div>
         {preview && !st.showContent && <div dir="ltr" className="font-mono text-sm opacity-80 truncate mt-1 text-left">{preview.content}</div>}
         {st.showContent && node.blocks.length > 0 && (
