@@ -144,3 +144,9 @@ export function Empty({ icon, text, children }: { icon: string; text: string; ch
     </div>
   )
 }
+
+/** אייקון של כרטיסייה: תמונה (אם הועלתה) או אימוג'י */
+export function NodeIcon({ node, className = '', size = 40 }: { node: { icon: string; iconImage?: string }; className?: string; size?: number }) {
+  if (node.iconImage) return <img src={node.iconImage} alt="" className={`object-contain rounded-lg ${className}`} style={{ width: size, height: size }} draggable={false} />
+  return <span className={className}>{node.icon}</span>
+}

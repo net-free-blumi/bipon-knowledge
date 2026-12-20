@@ -63,6 +63,8 @@ export interface CardStyle {
   showContent?: boolean
   /** פריסת הפריטים בתוך הכרטיסייה: ריבועים (ברירת מחדל) או רשימה לרוחב מלא */
   blockLayout?: 'grid' | 'list'
+  /** תמונת רקע לכרטיס (data URL מוקטן) */
+  bgImage?: string
 }
 
 /** כרטיסייה = קטגוריה = פריט תוכן. כל כרטיסייה יכולה להכיל בלוקים וגם תתי-כרטיסיות. */
@@ -71,6 +73,8 @@ export interface KNode {
   parentId: string | null
   title: string
   icon: string
+  /** תמונה כאייקון (data URL מוקטן, נשמר בתוך המסמך – בלי שירות אחסון בתשלום) */
+  iconImage?: string
   order: number
   tags: string[]
   blocks: Block[]

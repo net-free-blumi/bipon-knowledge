@@ -14,7 +14,8 @@ import { makeNode } from '../lib/data'
 import { createNodeOp, newTagOps, updateNodeOp, allTagsOf } from '../lib/ops'
 import { nextOrder } from '../lib/tree'
 import { uid, formatTime } from '../lib/util'
-import { Modal, EmojiPicker, ColorField, Range, Field } from './ui'
+import { Modal, EmojiPicker, ColorField, Range, Field, NodeIcon } from './ui'
+import { BG_MAX, ICON_MAX, firstImage, resizeImage } from '../lib/image'
 import { TagInput } from './TagInput'
 import BlockEditor, { defaultClick } from './BlockEditor'
 import { BLOCK_ICONS, BLOCK_LABELS } from './BlockView'
@@ -125,7 +126,8 @@ export default function NodeEditor({ nodeId, parentId, onClose, initialTab = 'co
         {tab === 'details' && (
           <div className="space-y-4">
             <Field label="שם הכרטיסייה"><input className="input text-lg" autoFocus value={draft.title} onChange={(e) => set({ title: e.target.value })} /></Field>
-            <div><div className="text-sm mb-1 opacity-80">אייקון</div><EmojiPicker value={draft.icon} onChange={(icon) => set({ icon })} /></div>
+            <div><div className="text-sm mb-1 opacity-80">אייקון</div><EmojiPicker value={draft.icon} onChange={(icon) => set({ icon, iconImage: undefined })} /></div>
+            <ImagePick label="או תמונה כאייקון" value={draft.iconImage} max={ICON_MAX} preview={<NodeIcon node={draft} size={48} />} onChange={(iconImage) => set({ iconImage })} />
             <div><div className="text-sm mb-1 opacity-80">תגיות</div><TagInput value={draft.tags} onChange={(t) => set({ tags: t })} /></div>
             {isAdmin && isNew && !draft.parentId && (
               <label className="flex items-start gap-2 p-3 rounded-xl bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-400/30">
@@ -167,6 +169,7 @@ export default function NodeEditor({ nodeId, parentId, onClose, initialTab = 'co
         {tab === 'design' && (
           <div className="grid sm:grid-cols-2 gap-5">
             <ColorField label="צבע רקע" value={draft.style.bg} onChange={(bg) => setStyle({ bg })} />
+            <ImagePick label="תמונת רקע" value={draft.style.bgImage} max={BG_MAX} preview={draft.style.bgImage ? <img src={draft.style.bgImage} alt="" className="h-16 w-28 object-cover rounded-lg" /> : null} onChange={(bgImage) => setStyle({ bgImage })} />
             <ColorField label="צבע טקסט" value={draft.style.color} onChange={(color) => setStyle({ color })} />
             <ColorField label="צבע מסגרת" value={draft.style.border} onChange={(border) => setStyle({ border })} />
             <Field label="צל">
@@ -237,5 +240,32 @@ function BulkColors({ blocks, onApply }: { blocks: Block[]; onApply: (fn: (b: Bl
         <div className="text-xs opacity-60">משתנה מיד ב-{count} פריטים. לסיום לוחצים "שמירה".</div>
       </div>
     </details>
+  )
+}
+
+/** בחירת תמונה: לחיצה (גם בטלפון) או גרירה של קובץ. התמונה מוקטנת ונשמרת בתוך הכרטיסייה */
+function ImagePick({ label, value, max, preview, onChange }: { label: string; value?: string; max: { side: number; bytes: number }; preview: React.ReactNode; onChange: (v: string | undefined) => void }) {
+  const ref = useRef<HTMLInputElement>(null)
+  const [over, setOver] = useState(false)
+  const [err, setErr] = useState('')
+  const take = async (f?: File) => {
+    setErr('')
+    if (!f) return
+    try { onChange(await resizeImage(f, max.side, max.bytes)) } catch (e) { setErr((e as Error).message) }
+  }
+  return (
+    <div>
+      <div className="text-sm mb-1 opacity-80">{label}</div>
+      <div className={`flex items-center gap-3 rounded-xl border-2 border-dashed p-3 ${over ? 'border-[var(--primary)] bg-[var(--primary)]/10' : 'border-black/15 dark:border-white/15'}`}
+        onDragOver={(e) => { e.preventDefault(); setOver(true) }} onDragLeave={() => setOver(false)}
+        onDrop={(e) => { e.preventDefault(); setOver(false); void take(firstImage(e.dataTransfer)) }}>
+        {value && preview}
+        <input ref={ref} type="file" accept="image/*" hidden onChange={(e) => { void take(e.target.files?.[0]); e.target.value = '' }} />
+        <button type="button" className="btn btn-soft" onClick={() => ref.current?.click()}>🖼️ {value ? 'החלפה' : 'בחירת תמונה'}</button>
+        {value && <button type="button" className="btn btn-soft text-red-600" onClick={() => onChange(undefined)}>הסרה</button>}
+        <span className="text-xs opacity-60 hidden sm:inline">או לגרור לכאן תמונה</span>
+      </div>
+      {err && <div className="text-xs text-red-600 mt-1">{err}</div>}
+    </div>
   )
 }

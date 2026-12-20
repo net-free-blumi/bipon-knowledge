@@ -14,6 +14,8 @@ import { useNavigate } from 'react-router-dom'
 import { ClipboardCopy, Copy, Eye, EyeOff, FolderInput, GripVertical, Lock, MoreVertical, Palette, Pencil, Pin, Star, Trash2 } from 'lucide-react'
 import BlockView from './BlockView'
 import { setClip } from '../lib/clip'
+import { NodeIcon } from './ui'
+import { BG_MAX, ICON_MAX, firstImage, resizeImage } from '../lib/image'
 import type { KNode } from '../lib/types'
 import { useStore } from '../state/store'
 import { useAuth } from '../state/auth'
@@ -141,12 +143,14 @@ function CardFace({ node, overlay }: { node: KNode; overlay?: boolean }) {
   const lock = locks[node.id]
   const lockActive = lock && lock.expiresAt > Date.now()
   const fav = prefs.favorites.includes(node.id)
-  const color = st.color || (st.bg ? readableTextColor(st.bg) : undefined)
+  const color = st.color || (st.bgImage ? '#ffffff' : st.bg ? readableTextColor(st.bg) : undefined)
   const preview = node.blocks.find((b) => b.type === 'code' || b.type === 'copy')
   return (
     <div className="h-full w-full flex flex-col justify-between relative overflow-hidden"
       style={{
-        background: st.bg || (dark ? theme.cardBgDark : theme.cardBg),
+        background: st.bgImage
+          ? `linear-gradient(rgb(0 0 0 / .15), rgb(0 0 0 / .55)), url("${st.bgImage}") center / cover no-repeat`
+          : st.bg || (dark ? theme.cardBgDark : theme.cardBg),
         color,
         borderRadius: st.radius ?? theme.radius,
         border: node.private ? '3px dashed #f59e0b' : st.border ? `2px solid ${st.border}` : '1px solid rgb(0 0 0 / .06)',
@@ -158,7 +162,7 @@ function CardFace({ node, overlay }: { node: KNode; overlay?: boolean }) {
       {node.private && (
         <div className="absolute top-0 inset-x-0 bg-amber-400 text-amber-950 text-[11px] font-bold text-center py-0.5">🔒 מנהלים בלבד – עובדים לא רואים</div>
       )}
-      <div className={`text-3xl sm:text-4xl leading-none mb-2 ${node.private ? 'mt-4' : ''}`}>{node.icon}</div>
+      <div className={`text-3xl sm:text-4xl leading-none mb-2 relative ${node.private ? 'mt-4' : ''}`}><NodeIcon node={node} size={40} /></div>
       <div className="min-w-0 w-full">
         <div className="font-semibold leading-tight break-words" style={{ fontSize: st.titleSize ?? 18 }}>{node.title}</div>
         {preview && !st.showContent && <div dir="ltr" className="font-mono text-sm opacity-80 truncate mt-1 text-left">{preview.content}</div>}
@@ -189,6 +193,7 @@ function Card({ node, cols, gridRef, editMode, dragging, target, onEdit, onMove,
   const drag = useDraggable({ id: node.id, disabled: !editMode })
   const drop = useDroppable({ id: node.id, disabled: !editMode })
   const [menu, setMenu] = useState(false)
+  const [imgDrop, setImgDrop] = useState(false)
   const [preview, setPreview] = useState<{ c: number; r: number } | null>(null)
   const colSpan = Math.min(preview?.c ?? node.style.colSpan ?? 1, cols)
   const rowSpan = preview?.r ?? node.style.rowSpan ?? 1
@@ -226,7 +231,23 @@ function Card({ node, cols, gridRef, editMode, dragging, target, onEdit, onMove,
   return (
     <div ref={(el) => { drop.setNodeRef(el); drag.setNodeRef(el) }}
       className={`relative group min-w-0 transition-[outline] ${dragging ? 'opacity-30' : ''} ${target === 'into' ? 'outline-4 outline-dashed outline-[var(--primary)] outline-offset-2 rounded-[var(--radius)]' : ''}`}
-      style={{ gridColumn: `span ${colSpan}`, gridRow: `span ${rowSpan}` }}>
+      style={{ gridColumn: `span ${colSpan}`, gridRow: `span ${rowSpan}` }}
+      onDragOver={(e) => { if (editMode && e.dataTransfer.types.includes('Files')) { e.preventDefault(); setImgDrop(true) } }}
+      onDragLeave={() => setImgDrop(false)}
+      onDrop={async (e) => {
+        const f = editMode ? firstImage(e.dataTransfer) : undefined
+        setImgDrop(false)
+        if (!f) return
+        e.preventDefault()
+        // שחרור על החלק העליון (איפה שהאייקון) = אייקון; בשאר הכרטיס = רקע
+        const r = e.currentTarget.getBoundingClientRect()
+        const asIcon = e.clientY - r.top < 70
+        try {
+          const data = asIcon ? await resizeImage(f, ICON_MAX.side, ICON_MAX.bytes) : await resizeImage(f, BG_MAX.side, BG_MAX.bytes)
+          await change([updateNodeOp(node, asIcon ? { ...node, iconImage: data } : { ...node, style: { ...node.style, bgImage: data } })], `${asIcon ? 'אייקון' : 'רקע'} מתמונה ל"${node.title}"`, 'design')
+        } catch (err) { toast((err as Error).message, 'err') }
+      }}>
+      {imgDrop && <div className="absolute inset-0 z-20 rounded-[var(--radius)] border-4 border-dashed border-[var(--primary)] bg-[var(--primary)]/20 flex flex-col items-center justify-center text-sm font-bold text-white pointer-events-none" style={{ textShadow: '0 1px 3px #000' }}><span>⬆ למעלה = אייקון</span><span>באמצע/למטה = רקע</span></div>}
       {target === 'before' && <div className="absolute -right-2 top-0 bottom-0 w-1 rounded bg-[var(--primary)] z-10" />}
       {target === 'after' && <div className="absolute -left-2 top-0 bottom-0 w-1 rounded bg-[var(--primary)] z-10" />}
       <div role="link" tabIndex={0} className={`block w-full h-full text-start rounded-[var(--radius)] cursor-pointer ${node.style.showContent ? '' : 'hover:-translate-y-0.5'} transition-transform focus-visible:outline-2 focus-visible:outline-[var(--primary)]`}

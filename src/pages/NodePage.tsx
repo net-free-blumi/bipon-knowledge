@@ -14,7 +14,7 @@ import MoveDialog from '../components/MoveDialog'
 import Comments from '../components/Comments'
 import ContentUpdates from '../components/ContentUpdates'
 import { Loading } from './Gate'
-import { Empty, TagChip } from '../components/ui'
+import { Empty, NodeIcon, TagChip } from '../components/ui'
 import { commitOps } from '../lib/data'
 import { buildSeed } from '../lib/seed'
 import { setPresenceWhere } from '../lib/realtime'
@@ -102,7 +102,7 @@ export default function NodePage() {
         <section className={`panel p-4 sm:p-6 shadow-sm ${node.private ? 'ring-4 ring-amber-400' : ''}`}>
           {node.private && <AdminOnlyBanner text="הכרטיסייה הזו נמצאת באזור הנעול. רק מנהלים רואים אותה ואת כל מה שבתוכה." />}
           <div className="flex flex-wrap items-start gap-3">
-            <div className="text-4xl sm:text-5xl leading-none">{node.icon}</div>
+            <div className="text-4xl sm:text-5xl leading-none"><NodeIcon node={node} size={52} /></div>
             <div className="flex-1 min-w-0">
               <h1 className="text-2xl sm:text-3xl font-bold break-words">{node.title}</h1>
               {node.tags.length > 0 && <div className="flex flex-wrap gap-1.5 mt-2">{node.tags.map((t) => <TagChip key={t} tag={t} onClick={() => nav(`/tags/${encodeURIComponent(t)}`)} />)}</div>}
