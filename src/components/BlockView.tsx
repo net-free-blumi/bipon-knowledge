@@ -28,6 +28,9 @@ export const BLOCK_ICONS: Record<Block['type'], string> = {
   text: '📝', copy: '📋', code: '💻', select: '🖱️', link: '🔗', image: '🖼️', video: '🎬', table: '📊', note: '📌', heading: '🔠', info: 'ℹ️', codes: '🧾', phones: '📞',
 }
 
+/** האם להציג כפתור העתקה גלוי בפריט */
+export const hasCopyBtn = (b: Block) => b.showCopy ?? (b.type === 'copy' || b.type === 'code' || b.onClick === 'copy')
+
 function plain(b: Block) {
   return ['code', 'copy', 'heading', 'select'].includes(b.type) ? b.content : htmlToText(b.content)
 }
@@ -150,6 +153,12 @@ export default function BlockView({ block, highlight, onItemAction, onPatch }: {
       {E ? <InlineText value={b.title || ''} placeholder="+ כותרת (לא חובה)" className="font-bold mb-1.5" onSave={(title) => onPatch!({ title: title.trim() || undefined })} />
         : b.title && <div className="font-bold mb-1.5 break-words" dir="auto">{b.title}</div>}
       {inner}
+      {!E && hasCopyBtn(b) && !['link', 'image', 'video', 'codes', 'phones'].includes(b.type) && plain(b).trim() && (
+        <div className="mt-2 flex justify-end">
+          <button type="button" onClick={(e) => { e.stopPropagation(); void doCopy() }} title="העתקת התוכן"
+            className="flex items-center gap-1 text-xs rounded-md bg-black/10 dark:bg-white/10 hover:bg-black/15 dark:hover:bg-white/20 px-2.5 py-1.5"><Copy size={13} />העתקה</button>
+        </div>
+      )}
       {E ? <RowsEdit b={b} onPatch={onPatch!} /> : b.rows?.some((r) => r.value.trim()) && (
         <div className="mt-2 space-y-1.5">
           {b.rows.filter((r) => r.value.trim()).map((r) => (
@@ -210,7 +219,7 @@ function CodesView({ block, highlight, onItemAction, onPatch }: { block: Block; 
             {!E && it.code && (
               <button onClick={() => void copy(it.code)} className="mt-auto w-full min-w-0 group flex items-center gap-2 rounded-lg bg-slate-900 text-emerald-300 px-3 py-2.5 active:scale-[.98] transition" title="לחצו להעתקה">
                 <span dir="ltr" className="flex-1 min-w-0 font-mono text-base whitespace-nowrap overflow-x-auto no-scrollbar text-left">{it.code}</span>
-                <span className="shrink-0 flex items-center justify-center rounded-md bg-white/10 w-8 h-8 text-slate-300 opacity-80 group-hover:opacity-100" aria-label="העתקה"><Copy size={15} /></span>
+                <span className="shrink-0 flex items-center gap-1 rounded-md bg-white/10 h-8 px-2 text-xs text-slate-200 opacity-85 group-hover:opacity-100"><Copy size={14} />העתקה</span>
               </button>
             )}
           </div>

@@ -4,7 +4,7 @@ import { DndContext, closestCenter, PointerSensor, TouchSensor, useSensor, useSe
 import { SortableContext, arrayMove, rectSortingStrategy, verticalListSortingStrategy, useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import { InlineText } from '../components/Inline'
-import { BLOCK_ICONS, BLOCK_LABELS } from '../components/BlockView'
+import { BLOCK_ICONS, BLOCK_LABELS, hasCopyBtn } from '../components/BlockView'
 import { defaultClick } from '../components/BlockEditor'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { ChevronLeft, ChevronRight, ClipboardCopy, Copy, FolderInput, GripVertical, Lock, Palette, Pencil, Plus, Settings2, Star, Trash2 } from 'lucide-react'
@@ -124,6 +124,10 @@ export default function NodePage() {
           {handle && <button type="button" className={`${btn} cursor-grab touch-none`} title="גררו כדי להזיז למקום אחר" {...handle}><GripVertical size={17} />גרירה</button>}
           {live && <button type="button" className={btn} title="צבע, רקע, מסגרת" onClick={() => setStyling(styling === id ? null : id)}><Palette size={17} />עיצוב</button>}
           <button type="button" className={btn} onClick={() => setBlockEdit(id)} title={live ? 'סוג הפריט, תגיות ועוד הגדרות' : 'עריכת הפריט הזה'}>{live ? <><Settings2 size={17} />הגדרות</> : <><Pencil size={17} />עריכה</>}</button>
+          {!['link', 'image', 'video', 'codes', 'phones'].includes(b.type) && (
+            <button type="button" className={`${btn} ${hasCopyBtn(b) ? 'bg-white/25' : ''}`} title={hasCopyBtn(b) ? 'יש כפתור "העתקה" בפריט – לחצו כדי להסתיר' : 'הוספת כפתור "העתקה" לפריט'}
+              onClick={() => void patchBlock(id)({ showCopy: !hasCopyBtn(b) })}><ClipboardCopy size={17} />{hasCopyBtn(b) ? 'כפתור העתקה ✓' : 'כפתור העתקה'}</button>
+          )}
           <button type="button" className={btn} title="שכפול – עותק ממש אחריו" onClick={() => void blocksChange((bs) => { const c = [...bs]; c.splice(bs.findIndex((x) => x.id === id) + 1, 0, freshCopy(b)); return c }, `שכפול פריט ב"${node.title}"`)}><Copy size={17} />שכפול</button>
           <button type="button" className={btn} title="העתקה – כדי להדביק בכרטיסייה אחרת" onClick={() => { setBlockClip({ block: structuredClone(b), private: !!node.private, from: node.title }); toast('הפריט הועתק ✓ היכנסו לכרטיסייה הרצויה ולחצו על "הדבקה" בפס שלמטה במסך') }}><ClipboardCopy size={17} />העתקה</button>
           <button type="button" className={btn} title="הזזה אחורה" disabled={i === 0} style={{ opacity: i === 0 ? .4 : 1 }} onClick={() => move(-1)}><ChevronRight size={17} />הזזה</button>
