@@ -1,6 +1,6 @@
 /** הצגת בלוק תוכן בודד, כולל התנהגות לחיצה עצמאית (העתקה / פתיחה / כלום) */
 import { useState } from 'react'
-import { Copy, ExternalLink, Eye, EyeOff, Info, StickyNote, Pencil, Trash2 } from 'lucide-react'
+import { Copy, ExternalLink, Phone, Eye, EyeOff, Info, StickyNote, Pencil, Trash2 } from 'lucide-react'
 import type { Block, CodeItem } from '../lib/types'
 import { copyText, htmlToText, isSafeUrl, sanitize, youtubeEmbed } from '../lib/util'
 import { useStore } from '../state/store'
@@ -22,9 +22,10 @@ export const BLOCK_LABELS: Record<Block['type'], string> = {
   heading: 'כותרת',
   info: 'בלוק מידע',
   codes: 'רשימת קודים',
+  phones: 'טלפונים',
 }
 export const BLOCK_ICONS: Record<Block['type'], string> = {
-  text: '📝', copy: '📋', code: '💻', select: '🖱️', link: '🔗', image: '🖼️', video: '🎬', table: '📊', note: '📌', heading: '🔠', info: 'ℹ️', codes: '🧾',
+  text: '📝', copy: '📋', code: '💻', select: '🖱️', link: '🔗', image: '🖼️', video: '🎬', table: '📊', note: '📌', heading: '🔠', info: 'ℹ️', codes: '🧾', phones: '📞',
 }
 
 function plain(b: Block) {
@@ -55,6 +56,7 @@ export default function BlockView({ block, highlight, onItemAction, onPatch }: {
     ...(st.border ? { border: `${st.borderWidth ?? 2}px solid ${st.border}` } : {}), ...(st.radius != null ? { borderRadius: st.radius } : {}) }
 
   if (b.type === 'codes') return <CodesView block={b} highlight={highlight} onItemAction={onItemAction} onPatch={onPatch} />
+  if (b.type === 'phones') return <PhonesView block={b} highlight={highlight} onItemAction={onItemAction} onPatch={onPatch} />
 
   let inner: React.ReactNode
   if (E) inner = <EditInner b={b} onPatch={onPatch!} />
@@ -346,6 +348,53 @@ function RowsEdit({ b, onPatch }: { b: Block; onPatch: (p: Partial<Block>) => vo
       ))}
       <button type="button" className="w-full text-xs rounded-lg border border-dashed border-black/20 dark:border-white/20 py-1.5 opacity-60 hover:opacity-100"
         onClick={() => set([...rows, { id: uid(), value: '', copy: true }])}>+ הוספת שורה</button>
+    </div>
+  )
+}
+
+/** רשימת טלפונים: לכל שורה שם + מספר. לחיצה על השורה מעתיקה את המספר */
+function PhonesView({ block, highlight, onItemAction, onPatch }: { block: Block; highlight?: boolean; onItemAction?: ItemAction; onPatch?: (p: Partial<Block>) => void }) {
+  const { toast } = useStore()
+  const items = block.items ?? []
+  const E = !!onPatch
+  const st = block.style || {}
+  const upd = (id: string, p: Partial<CodeItem>) => onPatch!({ items: items.map((x) => (x.id === id ? { ...x, ...p } : x)) })
+  const copy = async (num: string) => { const ok = await copyText(num.trim()); toast(ok ? `המספר ${num.trim()} הועתק ✓` : 'ההעתקה נכשלה', ok ? 'ok' : 'err') }
+  return (
+    <div id={`b-${block.id}`} className={`h-full min-w-0 overflow-hidden rounded-xl p-4 sm:p-5 bg-black/[.02] dark:bg-white/[.03] border border-black/5 dark:border-white/5 ${highlight ? 'hl-flash' : ''}`}
+      style={{ background: st.bg || undefined, color: st.color || undefined, ...(st.border ? { border: `${st.borderWidth ?? 2}px solid ${st.border}` } : {}), ...(st.radius != null ? { borderRadius: st.radius } : {}) }}>
+      {E ? <InlineText value={block.content} placeholder="+ כותרת (לא חובה)" className="font-bold mb-2" onSave={(content) => onPatch!({ content })} />
+        : block.content && <div className="font-bold mb-2 break-words" dir="auto">{block.content}</div>}
+      <div className="space-y-2">
+        {items.map((it) => E ? (
+          <div key={it.id} className="flex items-center gap-2 rounded-lg bg-black/5 dark:bg-white/5 px-3 py-2">
+            <Phone size={17} className="shrink-0 text-emerald-500" />
+            <InlineText value={it.title} placeholder="שם" className="font-medium flex-1 min-w-0" onSave={(title) => upd(it.id, { title })} />
+            <InlineText value={it.code} ltr placeholder="050-0000000" className="font-mono !w-36 shrink-0" onSave={(code) => upd(it.id, { code: code.trim() })} />
+            <button type="button" title="מחיקה" className="shrink-0 h-8 w-8 flex items-center justify-center rounded-md hover:bg-red-500 hover:text-white opacity-70"
+              onClick={() => onPatch!({ items: items.filter((x) => x.id !== it.id) })}><Trash2 size={15} /></button>
+          </div>
+        ) : (
+          <div key={it.id} role="button" tabIndex={0} title="לחצו להעתקת המספר" onClick={() => void copy(it.code)}
+            onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), void copy(it.code))}
+            className="group flex items-center gap-2.5 rounded-lg bg-black/5 dark:bg-white/5 hover:bg-black/10 dark:hover:bg-white/10 px-3 py-2.5 active:scale-[.99] transition">
+            <span className="shrink-0 w-8 h-8 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center"><Phone size={16} /></span>
+            <span className="flex-1 min-w-0 font-medium break-words" dir="auto">{it.title}</span>
+            <span dir="ltr" className="shrink-0 font-mono text-base">{it.code}</span>
+            <span className="shrink-0 flex items-center gap-1 text-xs rounded-md bg-black/10 dark:bg-white/10 px-2 py-1 opacity-80 group-hover:opacity-100"><Copy size={13} />העתקה</span>
+            {onItemAction && (
+              <span className="shrink-0 flex gap-0.5" onClick={(e) => e.stopPropagation()}>
+                <button type="button" title="עריכה" onClick={() => onItemAction('edit', it.id)} className="h-7 w-7 flex items-center justify-center rounded hover:bg-black/10 dark:hover:bg-white/15"><Pencil size={13} /></button>
+                <button type="button" title="מחיקה" onClick={() => onItemAction('del', it.id)} className="h-7 w-7 flex items-center justify-center rounded hover:bg-red-500 hover:text-white"><Trash2 size={13} /></button>
+              </span>
+            )}
+          </div>
+        ))}
+        {(E || onItemAction) && (
+          <button type="button" className="w-full text-sm rounded-lg border border-dashed border-black/20 dark:border-white/20 py-2 opacity-70 hover:opacity-100"
+            onClick={() => E ? onPatch!({ items: [...items, { id: uid(), title: '', code: '', note: '' }] }) : onItemAction!('add')}>+ הוספת טלפון</button>
+        )}
+      </div>
     </div>
   )
 }

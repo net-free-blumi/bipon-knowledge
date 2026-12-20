@@ -10,7 +10,7 @@ import { htmlToText, sanitize, youtubeEmbed } from './util'
 
 const TYPE_LABEL: Record<Block['type'], string> = {
   text: 'טקסט', copy: 'טקסט להעתקה', code: 'קוד', select: 'טקסט לבחירה', link: 'קישור', image: 'תמונה',
-  video: 'סרטון', table: 'טבלה', note: 'הערה', heading: 'כותרת', info: 'מידע', codes: 'רשימת קודים',
+  video: 'סרטון', table: 'טבלה', note: 'הערה', heading: 'כותרת', info: 'מידע', codes: 'רשימת קודים', phones: 'טלפונים',
 }
 
 export interface ExportItem { node: KNode; depth: number; path: KNode[] }
@@ -33,7 +33,7 @@ export function flattenTree(map: NodeMap, rootId: string | null): ExportItem[] {
 
 export const blockPlain = (b: Block) => [blockPlainMain(b), ...(b.rows ?? []).map((r) => (r.label ? `${r.label}: ${r.value}` : r.value))].filter(Boolean).join('\n')
 
-const blockPlainMain = (b: Block) => b.type === 'codes'
+const blockPlainMain = (b: Block) => b.type === 'codes' || b.type === 'phones'
   ? [b.content, ...(b.items ?? []).map((i) => `${i.title}: ${i.code}${i.note ? ` – ${i.note}` : ''}`)].filter(Boolean).join('\n')
   :   ['code', 'copy', 'heading', 'select', 'link', 'image', 'video'].includes(b.type) ? b.content : htmlToText(b.content)
 
@@ -137,7 +137,7 @@ export async function exportExcel(map: NodeMap, tags: Map<string, Tag>, rootId: 
   ]
   for (const { node: n, path } of items) {
     n.blocks.forEach((b, i) => {
-      if (b.type === 'codes') {
+      if (b.type === 'codes' || b.type === 'phones') {
         for (const it of b.items ?? []) {
           const row = s3.addRow({ code: it.code, note: [it.title, it.note].filter(Boolean).join(' – '), path: path.map((p) => p.title).join(' › ') })
           row.getCell('code').font = { name: 'Consolas', size: 12, bold: true }
@@ -179,6 +179,7 @@ function blockHtml(b: Block): string {
   let body = ''
   switch (b.type) {
     case 'code': body = `<pre class="code" dir="ltr">${esc(b.content)}</pre>`; break
+    case 'phones':
     case 'codes': body = `${b.content ? `<div class="bh">${esc(b.content)}</div>` : ''}<table class="codes">${(b.items ?? []).map((i) => `<tr><td class="ct">${esc(i.title)}${i.note ? `<div class="cn">${esc(i.note)}</div>` : ''}</td><td><pre class="code" dir="ltr">${esc(i.code)}</pre></td></tr>`).join('')}</table>`; break
     case 'copy':
     case 'select': body = `<div class="plain">${esc(b.content).replace(/\n/g, '<br>')}</div>`; break

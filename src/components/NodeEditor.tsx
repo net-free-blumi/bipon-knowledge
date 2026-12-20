@@ -84,7 +84,7 @@ export default function NodeEditor({ nodeId, parentId, onClose, initialTab = 'co
   const setBlocks = (fn: (b: Block[]) => Block[]) => setDraft((d) => ({ ...d, blocks: fn(d.blocks) }))
   const addBlock = (type: BlockType) => setBlocks((b) => [...b, {
     id: uid(), type, content: '', tags: [], onClick: defaultClick(type),
-    ...(type === 'codes' ? { items: [{ id: uid(), title: '', code: '', note: '' }] } : {}),
+    ...(type === 'codes' || type === 'phones' ? { items: [{ id: uid(), title: '', code: '', note: '' }] } : {}),
   }])
 
   const onDragEnd = (e: DragEndEvent) => {

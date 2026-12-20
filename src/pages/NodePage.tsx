@@ -247,7 +247,7 @@ export default function NodePage() {
                       {(handle) => <>
                         {tileEdit(b.id, handle)}
                         <BlockView block={b} highlight={hl === b.id} onPatch={live ? patchBlock(b.id) : undefined}
-                          onItemAction={editMode && b.type === 'codes' ? codeAction(b) : undefined} />
+                          onItemAction={editMode && (b.type === 'codes' || b.type === 'phones') ? codeAction(b) : undefined} />
                       </>}
                     </SortableTile>
                   ))}
@@ -263,7 +263,7 @@ export default function NodePage() {
                   {(Object.keys(BLOCK_LABELS) as BlockType[]).map((t) => (
                     <button key={t} className="btn btn-soft !min-h-10 text-sm" onClick={() => {
                       setAddOpen(false)
-                      void blocksChange((bs) => [...bs, { id: uid(), type: t, content: '', onClick: defaultClick(t), tags: [], ...(t === 'codes' ? { items: [{ id: uid(), title: '', code: '', note: '' }] } : {}) }], `הוספת פריט ל"${node.title}"`)
+                      void blocksChange((bs) => [...bs, { id: uid(), type: t, content: '', onClick: defaultClick(t), tags: [], ...(t === 'codes' || t === 'phones' ? { items: [{ id: uid(), title: '', code: '', note: '' }] } : {}) }], `הוספת פריט ל"${node.title}"`)
                     }}>{BLOCK_ICONS[t]} {BLOCK_LABELS[t]}</button>
                   ))}
                   <button className="btn btn-soft !min-h-10 text-sm" onClick={() => setAddOpen(false)}>✕</button>
@@ -279,7 +279,7 @@ export default function NodePage() {
           {node.blocks.length === 0 && editMode && live && addOpen && (
             <div className="mt-3 flex flex-wrap gap-2">
               {(Object.keys(BLOCK_LABELS) as BlockType[]).map((t) => (
-                <button key={t} className="btn btn-soft !min-h-10 text-sm" onClick={() => { setAddOpen(false); void blocksChange((bs) => [...bs, { id: uid(), type: t, content: '', onClick: defaultClick(t), tags: [], ...(t === 'codes' ? { items: [{ id: uid(), title: '', code: '', note: '' }] } : {}) }], `הוספת פריט ל"${node.title}"`) }}>{BLOCK_ICONS[t]} {BLOCK_LABELS[t]}</button>
+                <button key={t} className="btn btn-soft !min-h-10 text-sm" onClick={() => { setAddOpen(false); void blocksChange((bs) => [...bs, { id: uid(), type: t, content: '', onClick: defaultClick(t), tags: [], ...(t === 'codes' || t === 'phones' ? { items: [{ id: uid(), title: '', code: '', note: '' }] } : {}) }], `הוספת פריט ל"${node.title}"`) }}>{BLOCK_ICONS[t]} {BLOCK_LABELS[t]}</button>
               ))}
             </div>
           )}

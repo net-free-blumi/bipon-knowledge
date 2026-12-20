@@ -57,7 +57,7 @@ export function buildDocs(map: NodeMap): SearchDoc[] {
       id: n.id, nodeId: n.id, kind: 'card', title: n.title, text: '', tags: n.tags.join(' '), path: pathStr, rootId,
     })
     for (const bl of n.blocks || []) {
-      const text = bl.type === 'codes'
+      const text = bl.type === 'codes' || bl.type === 'phones'
         ? `${bl.content} ${(bl.items ?? []).map((i) => `${i.title} ${i.code} ${i.note}`).join(' ')}`
         : ['code', 'copy', 'heading', 'select', 'link', 'image', 'video'].includes(bl.type)
           ? `${bl.content} ${bl.url ?? ''}`

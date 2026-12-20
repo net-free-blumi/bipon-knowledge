@@ -13,6 +13,7 @@ export type BlockType =
   | 'heading'
   | 'info' // בלוק מידע
   | 'codes' // רשימת קודים: כותרת + קוד להעתקה + הסבר לכל שורה
+  | 'phones' // רשימת טלפונים: שם + מספר להעתקה
 
 export interface CodeItem {
   id: string

@@ -7,7 +7,7 @@ import { BLOCK_ICONS, BLOCK_LABELS } from './BlockView'
 const ACTION: Record<string, string> = { create: '➕ יצירה', update: '✏️ עריכה', delete: '🗑️ מחיקה', restore: '♻️ שחזור' }
 const COL: Record<string, string> = { nodes: 'כרטיסייה', privateNodes: '🔒 כרטיסייה נעולה', tags: 'תגית', settings: 'הגדרות עיצוב' }
 
-const blockText = (b: Block) => b.type === 'codes'
+const blockText = (b: Block) => b.type === 'codes' || b.type === 'phones'
   ? `${b.content} ${(b.items ?? []).map((i) => `[${i.title}] ${i.code} – ${i.note}`).join(' | ')}`
   : (['code', 'copy', 'heading', 'select'].includes(b.type) ? b.content : htmlToText(b.content)) + (b.url ? ` (${b.url})` : '')
 

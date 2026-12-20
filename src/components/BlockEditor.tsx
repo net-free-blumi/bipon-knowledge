@@ -57,11 +57,11 @@ export default function BlockEditor({ block, onChange, onDelete, onDuplicate, on
         <button className="icon-btn !w-8 !h-8 text-red-600" onClick={onDelete} aria-label="מחיקת בלוק"><Trash2 size={16} /></button>
       </div>
       <div className="p-3 space-y-3">
-        {block.type !== 'codes' && block.type !== 'heading' && (
+        {block.type !== 'codes' && block.type !== 'phones' && block.type !== 'heading' && (
           <input className="input font-semibold" dir="auto" value={block.title || ''} placeholder="כותרת לפריט (לא חובה), למשל: כתובת" onChange={(e) => set({ title: e.target.value || undefined })} />
         )}
-        {block.type === 'codes' ? (
-          <CodesEditor block={block} onChange={onChange} />
+        {block.type === 'codes' || block.type === 'phones' ? (
+          <CodesEditor block={block} onChange={onChange} phone={block.type === 'phones'} />
         ) : isRich ? (
           <Suspense fallback={<div className="h-24 animate-pulse rounded-xl bg-black/5" />}>
             <RichText value={block.content} onChange={(content) => set({ content })} />
@@ -87,7 +87,7 @@ export default function BlockEditor({ block, onChange, onDelete, onDuplicate, on
               onChange={(e) => set({ content: e.target.value })} />
           </>
         )}
-        {block.type !== 'codes' && <RowsEditor rows={block.rows ?? []} onChange={(rows) => set({ rows: rows.length ? rows : undefined })} />}
+        {block.type !== 'codes' && block.type !== 'phones' && <RowsEditor rows={block.rows ?? []} onChange={(rows) => set({ rows: rows.length ? rows : undefined })} />}
         <details className="text-sm rounded-lg border border-black/10 dark:border-white/10 px-3 py-2">
           <summary className="cursor-pointer font-medium select-none">🎨 צבעים, עיצוב ותגיות</summary>
           <div className="grid sm:grid-cols-2 gap-3 mt-3">
@@ -112,7 +112,7 @@ export default function BlockEditor({ block, onChange, onDelete, onDuplicate, on
 }
 
 /** עורך רשימת קודים: מוסיפים כמה שורות שרוצים – לכל אחת כותרת, קוד והסבר */
-function CodesEditor({ block, onChange }: { block: Block; onChange: (b: Block) => void }) {
+function CodesEditor({ block, onChange, phone }: { block: Block; onChange: (b: Block) => void; phone?: boolean }) {
   const items = block.items ?? []
   const setItems = (next: CodeItem[]) => onChange({ ...block, items: next })
   const upd = (id: string, p: Partial<CodeItem>) => setItems(items.map((i) => (i.id === id ? { ...i, ...p } : i)))
@@ -124,23 +124,23 @@ function CodesEditor({ block, onChange }: { block: Block; onChange: (b: Block) =
   }
   return (
     <div className="space-y-3">
-      <input className="input font-semibold" dir="auto" placeholder="כותרת לרשימה (לא חובה), למשל: קודים לשיאומי" value={block.content} onChange={(e) => onChange({ ...block, content: e.target.value })} />
+      <input className="input font-semibold" dir="auto" placeholder={phone ? 'כותרת לרשימה (לא חובה), למשל: טלפונים של ספקים' : 'כותרת לרשימה (לא חובה), למשל: קודים לשיאומי'} value={block.content} onChange={(e) => onChange({ ...block, content: e.target.value })} />
       {items.map((it, i) => (
         <div key={it.id} className="rounded-xl border border-black/10 dark:border-white/10 p-3 space-y-2 bg-[var(--card)]">
           <div className="flex items-center gap-1">
-            <span className="text-sm opacity-60 flex-1">קוד {i + 1}</span>
+            <span className="text-sm opacity-60 flex-1">{phone ? 'טלפון' : 'קוד'} {i + 1}</span>
             <button type="button" className="icon-btn !w-8 !h-8" disabled={i === 0} onClick={() => move(i, -1)} aria-label="למעלה"><ChevronUp size={16} /></button>
             <button type="button" className="icon-btn !w-8 !h-8" disabled={i === items.length - 1} onClick={() => move(i, 1)} aria-label="למטה"><ChevronDown size={16} /></button>
             <button type="button" className="icon-btn !w-8 !h-8" onClick={() => setItems([...items.slice(0, i + 1), { ...it, id: uid() }, ...items.slice(i + 1)])} aria-label="שכפול"><Copy size={15} /></button>
             <button type="button" className="icon-btn !w-8 !h-8 text-red-600" onClick={() => setItems(items.filter((x) => x.id !== it.id))} aria-label="מחיקה"><Trash2 size={15} /></button>
           </div>
-          <input className="input" dir="auto" placeholder="כותרת, למשל: בדיקת IMEI" value={it.title} onChange={(e) => upd(it.id, { title: e.target.value })} />
-          <input className="input font-mono text-left" dir="ltr" placeholder="*#06#" value={it.code} onChange={(e) => upd(it.id, { code: e.target.value })} />
-          <textarea className="input min-h-16" dir="auto" placeholder="הסבר (לא חובה)" value={it.note} onChange={(e) => upd(it.id, { note: e.target.value })} />
+          <input className="input" dir="auto" placeholder={phone ? 'שם, למשל: מעבדה – יוסי' : 'כותרת, למשל: בדיקת IMEI'} value={it.title} onChange={(e) => upd(it.id, { title: e.target.value })} />
+          <input className="input font-mono text-left" dir="ltr" placeholder={phone ? '050-0000000' : '*#06#'} value={it.code} onChange={(e) => upd(it.id, { code: e.target.value })} />
+          {!phone && <textarea className="input min-h-16" dir="auto" placeholder="הסבר (לא חובה)" value={it.note} onChange={(e) => upd(it.id, { note: e.target.value })} />}
         </div>
       ))}
       <button type="button" className="btn btn-soft w-full border-2 border-dashed border-black/15 dark:border-white/15"
-        onClick={() => setItems([...items, { id: uid(), title: '', code: '', note: '' }])}>+ הוספת קוד</button>
+        onClick={() => setItems([...items, { id: uid(), title: '', code: '', note: '' }])}>{phone ? '+ הוספת טלפון' : '+ הוספת קוד'}</button>
     </div>
   )
 }
