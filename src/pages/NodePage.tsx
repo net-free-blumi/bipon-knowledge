@@ -88,6 +88,7 @@ export default function NodePage() {
   const patchBlock = (id: string) => (p: Partial<Block>) => mutateNode((n) => ({ ...n, blocks: n.blocks.map((x) => (x.id === id ? { ...x, ...p } : x)) }), `עריכת פריט ב"${storeNode?.title ?? ''}"`)
   const [addOpen, setAddOpen] = useState(false)
   const [styling, setStyling] = useState<string | null>(null)
+  const [bulkStyle, setBulkStyle] = useState(false)
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }), useSensor(TouchSensor, { activationConstraint: { delay: 200, tolerance: 6 } }))
   const [editor, setEditor] = useState<{ id?: string; parentId?: string | null; tab?: 'content' | 'details' | 'design' } | null>(null)
   const [moving, setMoving] = useState<string | null>(null)
@@ -226,6 +227,13 @@ export default function NodePage() {
           </div>
           {lockedByOther && <div className="mt-3 text-sm p-2 rounded-lg bg-amber-100 text-amber-900 flex items-center gap-2"><Lock size={16} />{lock!.name} עורך את הכרטיסייה הזו עכשיו</div>}
           {pendingHere.length > 0 && <div className="mt-3 text-sm p-2 rounded-lg bg-sky-100 text-sky-900">⏳ יש {pendingHere.length} שינויים ממתינים לאישור המנהל בכרטיסייה הזו. <Link to="/review" className="underline">לצפייה</Link></div>}
+          {live && node.blocks.length > 1 && (
+            <div className="relative mt-4">
+              <button className="btn btn-soft" onClick={() => setBulkStyle((v) => !v)}><Palette size={17} />עיצוב לכל הריבועים בבת אחת</button>
+              {bulkStyle && <TileStyle className="absolute top-12 right-0" title="🎨 העיצוב יחול על כל הריבועים בדף הזה" onClose={() => setBulkStyle(false)}
+                onSave={(st) => { setBulkStyle(false); void blocksChange((bs) => bs.map((b) => ({ ...b, style: Object.keys(st).length ? { ...b.style, ...st } : {} })), `עיצוב כל הפריטים ב"${node.title}"`) }} />}
+            </div>
+          )}
           {node.blocks.length > 0 && (
             <DndContext sensors={sensors} collisionDetection={closestCenter}
               onDragEnd={(e: DragEndEvent) => { if (e.over && e.active.id !== e.over.id) void blocksChange((bs) => arrayMove(bs, bs.findIndex((x) => x.id === e.active.id), bs.findIndex((x) => x.id === e.over!.id)), `סידור פריטים ב"${node.title}"`) }}>
@@ -382,11 +390,12 @@ function SortableTile({ id, disabled, className, style, children }: { id: string
 }
 
 /** עיצוב ריבוע: רקע, צבע טקסט, מסגרת, עובי ועיגול פינות – נשמר בלחיצה על "שמירה" */
-function TileStyle({ block, onSave, onClose }: { block: Block; onSave: (st: NonNullable<Block['style']>) => void; onClose: () => void }) {
-  const [st, setSt] = useState<NonNullable<Block['style']>>({ ...(block.style || {}) })
+function TileStyle({ block, onSave, onClose, className, title }: { block?: Block; onSave: (st: NonNullable<Block['style']>) => void; onClose: () => void; className?: string; title?: string }) {
+  const [st, setSt] = useState<NonNullable<Block['style']>>({ ...(block?.style || {}) })
   const set = (p: Partial<NonNullable<Block['style']>>) => setSt((x) => ({ ...x, ...p }))
   return (
-    <div className="absolute top-14 right-2 z-30 w-[min(340px,calc(100vw-2rem))] panel shadow-2xl ring-1 ring-black/10 dark:ring-white/10 p-4 space-y-3" onClick={(e) => e.stopPropagation()}>
+    <div className={`${className ?? 'absolute top-14 right-2'} z-30 w-[min(340px,calc(100vw-2rem))] panel shadow-2xl ring-1 ring-black/10 dark:ring-white/10 p-4 space-y-3`} onClick={(e) => e.stopPropagation()}>
+      {title && <div className="font-semibold">{title}</div>}
       <div className="rounded-lg p-3 text-sm font-medium" style={{ background: st.bg || undefined, color: st.color || undefined, border: st.border ? `${st.borderWidth ?? 2}px solid ${st.border}` : '1px dashed rgb(128 128 128 / .4)', borderRadius: st.radius ?? 12 }}>תצוגה מקדימה</div>
       <ColorField label="רקע" value={st.bg} onChange={(bg) => set({ bg: bg || undefined })} />
       <ColorField label="צבע טקסט" value={st.color} onChange={(color) => set({ color: color || undefined })} />
