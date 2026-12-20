@@ -11,7 +11,9 @@ import {
   type DragEndEvent, type DragMoveEvent, type DragStartEvent,
 } from '@dnd-kit/core'
 import { useNavigate } from 'react-router-dom'
-import { Copy, FolderInput, GripVertical, Lock, MoreVertical, Palette, Pencil, Pin, Star, Trash2 } from 'lucide-react'
+import { ClipboardCopy, Copy, Eye, EyeOff, FolderInput, GripVertical, Lock, MoreVertical, Palette, Pencil, Pin, Star, Trash2 } from 'lucide-react'
+import BlockView from './BlockView'
+import { setClip } from '../lib/clip'
 import type { KNode } from '../lib/types'
 import { useStore } from '../state/store'
 import { useAuth } from '../state/auth'
@@ -159,7 +161,12 @@ function CardFace({ node, overlay }: { node: KNode; overlay?: boolean }) {
       <div className={`text-3xl sm:text-4xl leading-none mb-2 ${node.private ? 'mt-4' : ''}`}>{node.icon}</div>
       <div className="min-w-0 w-full">
         <div className="font-semibold leading-tight break-words" style={{ fontSize: st.titleSize ?? 18 }}>{node.title}</div>
-        {preview && <div dir="ltr" className="font-mono text-sm opacity-80 truncate mt-1 text-left">{preview.content}</div>}
+        {preview && !st.showContent && <div dir="ltr" className="font-mono text-sm opacity-80 truncate mt-1 text-left">{preview.content}</div>}
+        {st.showContent && node.blocks.length > 0 && (
+          <div className="mt-2 space-y-2 w-full text-start cursor-auto" style={{ color: 'var(--fg, inherit)' }} onClick={(e) => e.stopPropagation()}>
+            {node.blocks.map((b) => <BlockView key={b.id} block={b} />)}
+          </div>
+        )}
         <div className="text-xs mt-1 flex flex-wrap items-center gap-1.5">
           <span className="opacity-60">{kids > 0 && `${kids} תתי-כרטיסיות`}{kids > 0 && node.blocks.length > 0 && ' · '}{node.blocks.length > 0 && `${node.blocks.length} פריטים`}</span>
           {node.pinned && <Pin size={13} className="opacity-70" />}
@@ -177,7 +184,7 @@ function Card({ node, cols, gridRef, editMode, dragging, target, onEdit, onMove,
   onResize: (n: KNode, c: number, r: number) => void
 }) {
   const nav = useNavigate()
-  const { nodes, change, prefs, setPrefs, theme } = useStore()
+  const { nodes, change, prefs, setPrefs, theme, toast } = useStore()
   const { actor } = useAuth()
   const drag = useDraggable({ id: node.id, disabled: !editMode })
   const drop = useDroppable({ id: node.id, disabled: !editMode })
@@ -222,10 +229,10 @@ function Card({ node, cols, gridRef, editMode, dragging, target, onEdit, onMove,
       style={{ gridColumn: `span ${colSpan}`, gridRow: `span ${rowSpan}` }}>
       {target === 'before' && <div className="absolute -right-2 top-0 bottom-0 w-1 rounded bg-[var(--primary)] z-10" />}
       {target === 'after' && <div className="absolute -left-2 top-0 bottom-0 w-1 rounded bg-[var(--primary)] z-10" />}
-      <button className="block w-full h-full text-start rounded-[var(--radius)] hover:-translate-y-0.5 transition-transform focus-visible:outline-2 focus-visible:outline-[var(--primary)]"
-        onClick={() => nav(`/n/${node.id}`)}>
+      <div role="link" tabIndex={0} className={`block w-full h-full text-start rounded-[var(--radius)] cursor-pointer ${node.style.showContent ? '' : 'hover:-translate-y-0.5'} transition-transform focus-visible:outline-2 focus-visible:outline-[var(--primary)]`}
+        onClick={() => nav(`/n/${node.id}`)} onKeyDown={(e) => { if (e.key === 'Enter' && e.target === e.currentTarget) nav(`/n/${node.id}`) }}>
         <CardFace node={node} />
-      </button>
+      </div>
       {editMode && (
         <>
           <div className="absolute top-1.5 left-1.5 flex gap-1">
@@ -245,6 +252,8 @@ function Card({ node, cols, gridRef, editMode, dragging, target, onEdit, onMove,
             <MenuItem icon={<Palette size={16} />} label="עיצוב וגודל" on={() => act(() => onEdit(node.id, 'design'))} />
             <MenuItem icon={<Pencil size={16} />} label="שם, אייקון ותגיות" on={() => act(() => onEdit(node.id, 'details'))} />
             <MenuItem icon={<FolderInput size={16} />} label="העברה לקטגוריה…" on={() => act(() => onMove(node.id))} />
+            <MenuItem icon={node.style.showContent ? <EyeOff size={16} /> : <Eye size={16} />} label={node.style.showContent ? 'הסתרת התוכן מהכרטיס' : 'הצגת התוכן על הכרטיס'} on={() => act(() => change([updateNodeOp(node, { ...node, style: { ...node.style, showContent: !node.style.showContent } })], `${node.style.showContent ? 'הסתרת' : 'הצגת'} התוכן על הכרטיס "${node.title}"`, 'design'))} />
+            <MenuItem icon={<ClipboardCopy size={16} />} label="העתקה (להדבקה בקטגוריה אחרת)" on={() => act(() => { setClip(node.id); toast(`"${node.title}" הועתק. היכנסו לקטגוריה הרצויה ולחצו "הדבקה כאן"`, 'info') })} />
             <MenuItem icon={<Copy size={16} />} label="שכפול" on={() => act(() => change(duplicateOps(nodes, node.id, actor!.email), `שכפול "${node.title}"`, 'duplicate'))} />
             <MenuItem icon={<Pin size={16} />} label={node.pinned ? 'ביטול נעיצה' : 'נעיצה לכולם'} on={() => act(() => change([updateNodeOp(node, { ...node, pinned: !node.pinned })], `${node.pinned ? 'ביטול נעיצת' : 'נעיצת'} "${node.title}"`, 'pin'))} />
             <MenuItem icon={<Star size={16} />} label={fav ? 'הסרה ממועדפים' : 'הוספה למועדפים'} on={() => act(() => setPrefs({ favorites: fav ? prefs.favorites.filter((f) => f !== node.id) : [...prefs.favorites, node.id] }))} />

@@ -145,7 +145,7 @@ export default function NodeEditor({ nodeId, parentId, onClose, initialTab = 'co
             <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
               <SortableContext items={draft.blocks.map((b) => b.id)} strategy={verticalListSortingStrategy}>
                 {draft.blocks.map((b, i) => (
-                  <BlockEditor key={b.id} block={b} first={i === 0} last={i === draft.blocks.length - 1}
+                  <BlockEditor key={b.id} block={b} isPrivate={!!draft.private} first={i === 0} last={i === draft.blocks.length - 1}
                     onChange={(nb) => setBlocks((bs) => bs.map((x) => (x.id === b.id ? nb : x)))}
                     onDelete={() => setBlocks((bs) => bs.filter((x) => x.id !== b.id))}
                     onDuplicate={() => setBlocks((bs) => { const c = [...bs]; c.splice(i + 1, 0, { ...structuredClone(b), id: uid() }); return c })}
@@ -174,6 +174,16 @@ export default function NodeEditor({ nodeId, parentId, onClose, initialTab = 'co
                 <option value="">לפי ההגדרה הכללית</option><option value="none">ללא</option><option value="sm">עדין</option><option value="md">בינוני</option><option value="lg">חזק</option>
               </select>
             </Field>
+            <label className="block"><div className="mb-1 opacity-80">סידור הפריטים בתוך הכרטיסייה</div>
+              <select className="input" value={draft.style.blockLayout || 'grid'} onChange={(e) => setStyle({ blockLayout: e.target.value as 'grid' | 'list' })}>
+                <option value="grid">ריבועים זה לצד זה</option>
+                <option value="list">רשימה לרוחב מלא</option>
+              </select>
+            </label>
+            <label className="flex items-center gap-2 rounded-xl border border-black/10 dark:border-white/10 p-3 cursor-pointer">
+              <input type="checkbox" className="w-5 h-5" checked={!!draft.style.showContent} onChange={(e) => setStyle({ showContent: e.target.checked })} />
+              <span><b>להציג את התוכן על הכרטיס</b><br /><span className="text-sm opacity-70">הפרטים יופיעו ישר בדף, בלי להיכנס לכרטיסייה</span></span>
+            </label>
             <Range label="רוחב (עמודות)" value={draft.style.colSpan || 1} min={1} max={6} onChange={(colSpan) => setStyle({ colSpan })} />
             <Range label="גובה (שורות)" value={draft.style.rowSpan || 1} min={1} max={4} onChange={(rowSpan) => setStyle({ rowSpan })} />
             <Range label="עיגול פינות" value={draft.style.radius ?? 16} min={0} max={40} unit="px" onChange={(radius) => setStyle({ radius })} />

@@ -72,6 +72,30 @@ export function duplicateOps(map: NodeMap, id: string, actorEmail: string): Chan
   })
 }
 
+/** העתקה של כרטיסייה (עם כל מה שבתוכה) לקטגוריה אחרת – "העתק / הדבק" */
+export function copyToOps(map: NodeMap, id: string, targetParent: string | null, actorEmail: string): ChangeOp[] | string {
+  const src = map.get(id)
+  if (!src) return 'הכרטיסייה שהועתקה כבר לא קיימת'
+  const target = targetParent ? map.get(targetParent) : null
+  const toPrivate = !!target?.private
+  if (src.private && !toPrivate) return 'אי אפשר להדביק תוכן מהאזור הנעול מחוץ לו'
+  const all = [src, ...descendants(map, id)]
+  if (targetParent && all.some((n) => n.id === targetParent)) return 'אי אפשר להדביק כרטיסייה בתוך עצמה'
+  const idMap = new Map<string, string>()
+  all.forEach((n) => idMap.set(n.id, uid()))
+  const now = Date.now()
+  return all.map((n) => createNodeOp({
+    ...n,
+    id: idMap.get(n.id)!,
+    parentId: n.id === src.id ? targetParent : idMap.get(n.parentId!)!,
+    title: n.id === src.id && src.parentId === targetParent ? `${n.title} (עותק)` : n.title,
+    order: n.id === src.id ? nextOrder(map, targetParent) : n.order,
+    blocks: n.blocks.map((b) => ({ ...b, id: uid() })),
+    private: toPrivate || undefined,
+    rev: 0, createdAt: now, updatedAt: now, createdBy: actorEmail, updatedBy: actorEmail, pinned: false,
+  }))
+}
+
 export function moveOps(map: NodeMap, id: string, newParent: string | null): ChangeOp[] | string {
   const n = map.get(id)!
   if (newParent === id) return 'אי אפשר להעביר כרטיסייה לתוך עצמה'

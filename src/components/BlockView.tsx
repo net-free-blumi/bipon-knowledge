@@ -1,5 +1,6 @@
 /** הצגת בלוק תוכן בודד, כולל התנהגות לחיצה עצמאית (העתקה / פתיחה / כלום) */
-import { Copy, ExternalLink, Info, StickyNote } from 'lucide-react'
+import { useState } from 'react'
+import { Copy, ExternalLink, Eye, EyeOff, Info, StickyNote } from 'lucide-react'
 import type { Block } from '../lib/types'
 import { copyText, htmlToText, isSafeUrl, sanitize, youtubeEmbed } from '../lib/util'
 import { useStore } from '../state/store'
@@ -70,7 +71,8 @@ export default function BlockView({ block, highlight }: { block: Block; highligh
           className={`inline-flex items-center gap-2 underline break-all ${st.color ? '' : 'text-primary'}`} style={st.color ? { color: st.color } : undefined}>
           <ExternalLink size={16} />{b.content || b.url}
         </a>
-      ) : <span className="opacity-60">קישור לא תקין</span>
+      ) : <span className="opacity-60">{b.url ? 'קישור לא תקין' : b.content}</span>
+      if (b.username || b.password) inner = <>{inner}<LoginRows username={b.username} password={b.password} /></>
       break
     case 'image':
       inner = isSafeUrl(b.url) ? (
@@ -113,7 +115,7 @@ export default function BlockView({ block, highlight }: { block: Block; highligh
             : 'bg-black/[.02] dark:bg-white/[.03] border border-black/5 dark:border-white/5'
 
   return (
-    <div id={`b-${b.id}`} className={`group relative rounded-xl p-3 sm:p-4 ${box} ${clickable ? 'cursor-pointer active:scale-[.99] transition' : ''} ${b.onClick === 'copy' || (TEXTY.includes(b.type) && plain(b).trim()) ? 'pt-8 sm:pt-8' : ''} ${highlight ? 'hl-flash' : ''}`}
+    <div id={`b-${b.id}`} className={`group relative h-full rounded-xl p-3 sm:p-4 ${box} ${clickable ? 'cursor-pointer active:scale-[.99] transition' : ''} ${b.onClick === 'copy' || (TEXTY.includes(b.type) && plain(b).trim()) ? 'pt-8 sm:pt-8' : ''} ${highlight ? 'hl-flash' : ''}`}
       style={wrapStyle} onClick={clickable ? onClick : undefined} role={clickable ? 'button' : undefined} tabIndex={clickable ? 0 : undefined}
       onKeyDown={(e) => clickable && (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), onClick())}>
       {b.onClick === 'copy' && (
@@ -127,6 +129,7 @@ export default function BlockView({ block, highlight }: { block: Block; highligh
           <Copy size={12} /> העתקה
         </button>
       )}
+      {b.title && <div className="font-bold mb-1.5 break-words" dir="auto">{b.title}</div>}
       {inner}
       {b.tags.length > 0 && (
         <div className="flex flex-wrap gap-1 mt-2" onClick={(e) => e.stopPropagation()}>
@@ -150,7 +153,7 @@ function CodesView({ block, highlight }: { block: Block; highlight?: boolean }) 
     <div id={`b-${block.id}`} className={`rounded-xl p-3 sm:p-4 bg-black/[.02] dark:bg-white/[.03] border border-black/5 dark:border-white/10 ${highlight ? 'hl-flash' : ''}`}
       style={{ background: block.style?.bg || undefined, color: block.style?.color || undefined }}>
       {block.content && <div className="font-bold text-lg mb-3 break-words" dir="auto">{block.content}</div>}
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+      <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 190px), 1fr))' }}>
         {items.map((it) => (
           <div key={it.id} className="rounded-xl border border-black/10 dark:border-white/10 bg-[var(--card)] p-3 flex flex-col gap-2 min-w-0">
             {it.title && <div className="font-semibold break-words" dir="auto">{it.title}</div>}
@@ -169,6 +172,28 @@ function CodesView({ block, highlight }: { block: Block; highlight?: boolean }) 
           {block.tags.map((t) => <TagChip key={t} tag={t} onClick={() => nav(`/tags/${encodeURIComponent(t)}`)} />)}
         </div>
       )}
+    </div>
+  )
+}
+
+/** שם משתמש וסיסמה לאתר – כל אחד מועתק בלחיצה; הסיסמה מוסתרת עד שלוחצים על העין */
+function LoginRows({ username, password }: { username?: string; password?: string }) {
+  const { toast } = useStore()
+  const [show, setShow] = useState(false)
+  const copy = async (v: string, what: string) => { const ok = await copyText(v); toast(ok ? `${what} הועתק ✓` : 'ההעתקה נכשלה', ok ? 'ok' : 'err') }
+  const row = (label: string, value: string, shown: string, extra?: React.ReactNode) => (
+    <div className="flex items-center gap-2 rounded-lg bg-black/5 dark:bg-white/5 px-2.5 py-1.5" onClick={(e) => e.stopPropagation()}>
+      <span className="text-xs opacity-70 shrink-0 w-16">{label}</span>
+      <span dir="ltr" className="font-mono text-sm flex-1 min-w-0 truncate text-left">{shown}</span>
+      {extra}
+      <button type="button" className="shrink-0 flex items-center gap-1 text-xs opacity-70 hover:opacity-100" onClick={() => void copy(value, label)}><Copy size={13} />העתקה</button>
+    </div>
+  )
+  return (
+    <div className="mt-2 space-y-1.5">
+      {username && row('משתמש', username, username)}
+      {password && row('סיסמה', password, show ? password : '••••••••',
+        <button type="button" className="shrink-0 opacity-70 hover:opacity-100" onClick={() => setShow((v) => !v)} aria-label={show ? 'הסתרה' : 'הצגה'}>{show ? <EyeOff size={15} /> : <Eye size={15} />}</button>)}
     </div>
   )
 }

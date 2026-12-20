@@ -20,7 +20,8 @@ import { buildSeed } from '../lib/seed'
 import { setPresenceWhere } from '../lib/realtime'
 import type { AuditLog } from '../lib/types'
 import { timeAgo } from '../lib/util'
-import { duplicateOps } from '../lib/ops'
+import { copyToOps, duplicateOps } from '../lib/ops'
+import { setClip, useClip } from '../lib/clip'
 
 /** פס מודגש שמסמן תוכן/מסך שרק מנהלים רואים */
 export function AdminOnlyBanner({ text }: { text: string }) {
@@ -54,7 +55,9 @@ export default function NodePage() {
   const [params] = useSearchParams()
   const hl = params.get('b')
   const nav = useNavigate()
-  const { nodes, ready, editMode, prefs, setPrefs, locks, pending, change } = useStore()
+  const { nodes, ready, editMode, prefs, setPrefs, locks, pending, change, toast } = useStore()
+  const clipId = useClip()
+  const clipNode = clipId ? nodes.get(clipId) : undefined
   const { isAdmin, actor } = useAuth()
   const node = nodeId ? nodes.get(nodeId) : null
   const [editor, setEditor] = useState<{ id?: string; parentId?: string | null; tab?: 'content' | 'details' | 'design' } | null>(null)
@@ -123,7 +126,15 @@ export default function NodePage() {
           </div>
           {lockedByOther && <div className="mt-3 text-sm p-2 rounded-lg bg-amber-100 text-amber-900 flex items-center gap-2"><Lock size={16} />{lock!.name} עורך את הכרטיסייה הזו עכשיו</div>}
           {pendingHere.length > 0 && <div className="mt-3 text-sm p-2 rounded-lg bg-sky-100 text-sky-900">⏳ יש {pendingHere.length} שינויים ממתינים לאישור המנהל בכרטיסייה הזו. <Link to="/review" className="underline">לצפייה</Link></div>}
-          {node.blocks.length > 0 && <div className="mt-5 space-y-3">{node.blocks.map((b) => <BlockView key={b.id} block={b} highlight={hl === b.id} />)}</div>}
+          {node.blocks.length > 0 && (node.style.blockLayout === 'list'
+            ? <div className="mt-5 space-y-3">{node.blocks.map((b) => <BlockView key={b.id} block={b} highlight={hl === b.id} />)}</div>
+            : <div className="mt-5 grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 280px), 1fr))' }}>
+                {node.blocks.map((b) => (
+                  <div key={b.id} className="min-w-0" style={b.type === 'heading' || b.type === 'codes' || b.type === 'table' || b.type === 'video' ? { gridColumn: '1 / -1' } : undefined}>
+                    <BlockView block={b} highlight={hl === b.id} />
+                  </div>
+                ))}
+              </div>)}
           {node.blocks.length === 0 && editMode && (
             <button className="mt-4 w-full border-2 border-dashed border-black/15 dark:border-white/15 rounded-xl py-6 opacity-70 hover:opacity-100" onClick={() => setEditor({ id: node.id, tab: 'content' })}>+ הוספת תוכן לכרטיסייה</button>
           )}
@@ -150,6 +161,17 @@ export default function NodePage() {
           <button className="mt-3 w-full sm:w-auto btn btn-soft border-2 border-dashed border-black/15 dark:border-white/15" onClick={() => setEditor({ parentId: nodeId })}>
             <Plus size={18} />{nodeId ? 'הוספת תת-כרטיסייה' : 'הוספת קטגוריה ראשית'}
           </button>
+        )}
+        {editMode && clipNode && (
+          <div className="mt-3 inline-flex flex-wrap items-center gap-2 sm:ms-2">
+            <button className="btn btn-primary" onClick={async () => {
+              const ops = copyToOps(nodes, clipNode.id, nodeId, actor!.email)
+              if (typeof ops === 'string') return toast(ops, 'err')
+              const r = await change(ops, `הדבקת עותק של "${clipNode.title}"`, 'duplicate')
+              if (r !== 'error' && isAdmin) setEditor({ id: ops[0].id, tab: 'content' })
+            }}>📋 הדבקה כאן: {clipNode.icon} {clipNode.title}</button>
+            <button className="btn btn-soft" onClick={() => setClip(null)} title="ביטול ההעתקה">✕</button>
+          </div>
         )}
         {!nodeId && kids.length === 0 && (
           <Empty icon="🗂️" text={isAdmin ? 'המאגר ריק. אפשר ליצור את התוכן ההתחלתי מהאפיון בלחיצה אחת.' : 'המאגר עדיין ריק.'}>

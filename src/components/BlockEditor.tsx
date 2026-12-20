@@ -16,7 +16,8 @@ export function defaultClick(type: BlockType): ClickAction {
   return type === 'code' || type === 'copy' ? 'copy' : type === 'link' ? 'open' : 'none'
 }
 
-export default function BlockEditor({ block, onChange, onDelete, onDuplicate, onMove, first, last }: {
+export default function BlockEditor({ block, onChange, onDelete, onDuplicate, onMove, first, last, isPrivate }: {
+  isPrivate?: boolean
   block: Block
   onChange: (b: Block) => void
   onDelete: () => void
@@ -54,6 +55,9 @@ export default function BlockEditor({ block, onChange, onDelete, onDuplicate, on
         <button className="icon-btn !w-8 !h-8 text-red-600" onClick={onDelete} aria-label="מחיקת בלוק"><Trash2 size={16} /></button>
       </div>
       <div className="p-3 space-y-3">
+        {block.type !== 'codes' && block.type !== 'heading' && (
+          <input className="input font-semibold" dir="auto" value={block.title || ''} placeholder="כותרת לפריט (לא חובה), למשל: כתובת" onChange={(e) => set({ title: e.target.value || undefined })} />
+        )}
         {block.type === 'codes' ? (
           <CodesEditor block={block} onChange={onChange} />
         ) : isRich ? (
@@ -68,6 +72,13 @@ export default function BlockEditor({ block, onChange, onDelete, onDuplicate, on
           <>
             {(block.type === 'link' || block.type === 'image' || block.type === 'video') && (
               <input dir="ltr" className="input text-left" value={block.url || ''} placeholder={block.type === 'video' ? 'קישור YouTube או קובץ וידאו https://…' : 'https://…'} onChange={(e) => set({ url: e.target.value })} />
+            )}
+            {block.type === 'link' && (
+              <div className="grid sm:grid-cols-2 gap-2">
+                <input dir="ltr" className="input text-left" autoComplete="off" value={block.username || ''} placeholder="שם משתמש (לא חובה)" onChange={(e) => set({ username: e.target.value || undefined })} />
+                <input dir="ltr" className="input text-left" autoComplete="new-password" value={block.password || ''} placeholder="סיסמה (לא חובה)" onChange={(e) => set({ password: e.target.value || undefined })} />
+                {block.password && !isPrivate && <div className="sm:col-span-2 text-xs rounded-lg bg-amber-100 text-amber-900 px-2 py-1.5">⚠️ הכרטיסייה הזו גלויה לכל העובדים, אז גם הסיסמה. סיסמה רגישה עדיף לשים באזור "מנהלים בלבד".</div>}
+              </div>
             )}
             <textarea className="input min-h-20" dir="auto" value={block.content}
               placeholder={block.type === 'link' ? 'טקסט הקישור' : block.type === 'image' || block.type === 'video' ? 'כיתוב (לא חובה)' : 'הטקסט כאן…'}
