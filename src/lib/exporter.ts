@@ -31,7 +31,9 @@ export function flattenTree(map: NodeMap, rootId: string | null): ExportItem[] {
   return out
 }
 
-export const blockPlain = (b: Block) => b.type === 'codes'
+export const blockPlain = (b: Block) => [blockPlainMain(b), ...(b.rows ?? []).map((r) => (r.label ? `${r.label}: ${r.value}` : r.value))].filter(Boolean).join('\n')
+
+const blockPlainMain = (b: Block) => b.type === 'codes'
   ? [b.content, ...(b.items ?? []).map((i) => `${i.title}: ${i.code}${i.note ? ` – ${i.note}` : ''}`)].filter(Boolean).join('\n')
   :   ['code', 'copy', 'heading', 'select', 'link', 'image', 'video'].includes(b.type) ? b.content : htmlToText(b.content)
 

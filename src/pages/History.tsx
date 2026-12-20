@@ -5,6 +5,7 @@ import { collection, getDocs, limit, orderBy, query, startAfter, type QueryDocum
 import { RotateCcw } from 'lucide-react'
 import { db } from '../lib/firebase'
 import { useStore } from '../state/store'
+import { useAuth } from '../state/auth'
 import type { AuditLog, KNode } from '../lib/types'
 import { OpDiff } from '../components/Diff'
 import { childrenOf } from '../lib/tree'
@@ -15,6 +16,8 @@ const PAGE = 100
 const ACTIONS: Record<string, string> = { create: 'יצירה', update: 'עריכה', delete: 'מחיקה', restore: 'שחזור' }
 
 export default function History() {
+  const { nameOf } = useAuth()
+  const whoOf = (l: AuditLog) => (l.proposedBy ? (l.proposedByEmail ? nameOf(l.proposedByEmail) : l.proposedBy) : (l.actorEmail ? nameOf(l.actorEmail) : l.actorName))
   const { nodes, change } = useStore()
   const [logs, setLogs] = useState<AuditLog[]>([])
   const [cursor, setCursor] = useState<QueryDocumentSnapshot | null>(null)
@@ -38,10 +41,10 @@ export default function History() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { void load(true) }, [])
 
-  const users = useMemo(() => [...new Set(logs.map((l) => (l as AuditLog).proposedBy || l.actorName))], [logs])
+  const users = useMemo(() => [...new Set(logs.map((l) => whoOf(l as AuditLog)))], [logs])
   const roots = useMemo(() => childrenOf(nodes, null), [nodes])
   const filtered = logs.filter((l) => {
-    const who = l.proposedBy || l.actorName
+    const who = whoOf(l as AuditLog)
     if (f.user && who !== f.user) return false
     if (f.from && l.at < new Date(f.from).getTime()) return false
     if (f.to && l.at > new Date(f.to).getTime() + 86400000) return false
@@ -79,7 +82,7 @@ export default function History() {
               <span className="opacity-60 w-32 shrink-0">{formatTime(l.at)}</span>
               <span className="font-medium shrink-0">{ACTIONS[l.action] ?? l.action}</span>
               <span className="flex-1 min-w-0 truncate">{(l as AuditLog & { summary?: string }).summary || l.itemTitle}</span>
-              <span className="opacity-70 text-xs">{l.proposedBy ? `${l.proposedBy} (אושר ע״י ${l.actorName})` : l.actorName}</span>
+              <span className="opacity-70 text-xs">{l.proposedBy ? `${whoOf(l as AuditLog)} (אושר ע״י ${nameOf(l.actorEmail) || l.actorName})` : whoOf(l as AuditLog)}</span>
             </button>
             {open === l.id && (
               <div className="px-4 pb-4 space-y-2">

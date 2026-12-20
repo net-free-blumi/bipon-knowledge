@@ -15,7 +15,7 @@ import { APP_NAME } from '../lib/config'
 
 export default function TopBar() {
   const { editMode, setEditMode, presence, pending, myUpdates, saveState, connected, pendingSync, prefs, setPrefs, dark } = useStore()
-  const { actor, isAdmin, logout } = useAuth()
+  const { actor, isAdmin, isViewer, logout } = useAuth()
   const nav = useNavigate()
   const loc = useLocation()
   const [searchOpen, setSearchOpen] = useState(false)
@@ -51,10 +51,12 @@ export default function TopBar() {
             <kbd className="hidden lg:inline mr-auto text-xs opacity-60 border rounded px-1">Ctrl K</kbd>
           </button>
 
+          {!isViewer && (
           <div className="flex rounded-xl bg-black/5 dark:bg-white/10 p-0.5 shrink-0" role="group" aria-label="מצב תצוגה">
             <button onClick={() => setEditMode(false)} className={`flex items-center gap-1 px-2 sm:px-3 h-9 rounded-lg text-sm ${!editMode ? 'bg-[var(--card)] shadow font-semibold' : 'opacity-70'}`} title="מצב צפייה"><Eye size={17} /><span className="hidden lg:inline">צפייה</span></button>
             <button onClick={() => setEditMode(true)} className={`flex items-center gap-1 px-2 sm:px-3 h-9 rounded-lg text-sm ${editMode ? 'bg-[var(--primary)] text-white shadow font-semibold' : 'opacity-70'}`} title="מצב עריכה"><PenLine size={17} /><span className="hidden lg:inline">עריכה</span></button>
           </div>
+          )}
 
           <div className="flex items-center justify-center shrink-0 min-w-7" title={!connected ? 'אין חיבור – שינויים יישמרו כשהחיבור יחזור' : saveState === 'error' ? 'שגיאת שמירה' : (saveState === 'saving' || pendingSync) ? 'השינוי נשמר במכשיר ונשלח לענן…' : 'הכל שמור בענן'}>
             {!connected ? <CloudOff size={18} className="text-red-500" />

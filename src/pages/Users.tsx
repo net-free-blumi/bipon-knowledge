@@ -4,7 +4,7 @@ import { collection, onSnapshot } from 'firebase/firestore'
 import { db } from '../lib/firebase'
 import { useStore } from '../state/store'
 import { useAuth } from '../state/auth'
-import { importAll, removeUser, setUserStatus, upsertUser } from '../lib/data'
+import { importAll, removeUser, setUserName, setUserRole, setUserStatus, upsertUser } from '../lib/data'
 import { forceReleaseLock } from '../lib/realtime'
 import type { AppUser } from '../lib/types'
 import { Avatar, Empty } from '../components/ui'
@@ -14,12 +14,13 @@ import { formatTime, timeAgo } from '../lib/util'
 import { isAdminEmail } from '../lib/config'
 
 export default function Users() {
-  const { isAdmin, actor } = useAuth()
+  const { isMainAdmin: isAdmin, actor, nameOf } = useAuth()
   const { presence, locks, nodes, tags, toast, change } = useStore()
   const importRef = useRef<HTMLInputElement>(null)
   const [users, setUsers] = useState<AppUser[]>([])
   const [email, setEmail] = useState('')
   const [name, setName] = useState('')
+  const [role, setRole] = useState<AppUser['role']>('editor')
   const fileRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
@@ -32,7 +33,12 @@ export default function Users() {
   const add = async () => {
     const e = email.trim().toLowerCase()
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e)) return toast('כתובת מייל לא תקינה', 'err')
-    await upsertUser(e, name.trim()).then(() => { toast('העובד נוסף ✓'); setEmail(''); setName('') }).catch(() => toast('ההוספה נכשלה', 'err'))
+    try {
+      await upsertUser(e, name.trim())
+      if (name.trim()) await setUserName(e, name.trim())
+      if (role !== 'editor') await setUserRole(e, role)
+      toast('המשתמש נוסף ✓'); setEmail(''); setName(''); setRole('editor')
+    } catch { toast('ההוספה נכשלה', 'err') }
   }
 
   const onlineByEmail = new Map(Object.values(presence).map((p) => [p.email, p]))
@@ -75,10 +81,11 @@ export default function Users() {
         <h2 className="font-semibold mb-3">הוספת עובד מורשה</h2>
         <div className="flex flex-col sm:flex-row gap-2">
           <input className="input" dir="ltr" type="email" placeholder="worker@gmail.com" value={email} onChange={(e) => setEmail(e.target.value)} />
-          <input className="input" placeholder="שם (לא חובה)" value={name} onChange={(e) => setName(e.target.value)} />
+          <input className="input" placeholder="שם שיוצג באתר, למשל: מוישי בלום" value={name} onChange={(e) => setName(e.target.value)} />
+          <select className="input sm:!w-auto" value={role} onChange={(e) => setRole(e.target.value as AppUser['role'])}>{ROLE_OPTIONS}</select>
           <button className="btn btn-primary shrink-0" onClick={add}>הוספה</button>
         </div>
-        <p className="text-xs opacity-60 mt-2">העובד יוכל להיכנס עם חשבון Google של הכתובת הזו. כל שינוי שלו יגיע אליך לאישור.</p>
+        <p className="text-xs opacity-60 mt-2">המשתמש נכנס עם חשבון Google של הכתובת הזו. <b>מנהל</b>: עורך ישירות, מאשר שינויים ורואה את האזור הנעול. <b>עורך</b>: כל שינוי שלו מגיע לאישור. <b>צופה</b>: רק צפייה והעתקה.</p>
       </section>
 
       <section className="panel shadow-sm divide-y divide-black/5 dark:divide-white/5">
@@ -89,12 +96,17 @@ export default function Users() {
             <div key={u.email} className="flex flex-wrap items-center gap-3 px-4 py-3">
               <Avatar src={u.photo} name={u.name || u.email} size={38} ring={p?.online ? '#22c55e' : undefined} />
               <div className="flex-1 min-w-0">
-                <div className="font-medium truncate">{u.name || '—'} {isMain && '👑'} {u.status === 'blocked' && <span className="text-red-600 text-xs">(חסום)</span>}</div>
+                <div className="font-medium truncate flex items-center gap-1.5">
+                  <NameEdit value={nameOf(u.email) !== u.email ? nameOf(u.email) : u.name} onSave={(n) => setUserName(u.email, n).then(() => toast('השם נשמר ✓')).catch(() => toast('שמירת השם נכשלה', 'err'))} />
+                  {isMain && '👑'} {u.status === 'blocked' && <span className="text-red-600 text-xs">(חסום)</span>}
+                </div>
                 <div className="text-xs opacity-60 truncate" dir="ltr">{u.email}</div>
                 <div className="text-xs opacity-60">{p?.online ? '🟢 מחובר עכשיו' : u.lastSeen ? `נראה ${timeAgo(u.lastSeen)}` : 'עוד לא נכנס'} · נוסף {formatTime(u.addedAt)}</div>
               </div>
               {!isMain && (
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2">
+                  <select className="input !w-auto !min-h-9" value={u.role || 'editor'} title="הרשאות"
+                    onChange={(e) => void setUserRole(u.email, e.target.value as AppUser['role']).then(() => toast('ההרשאה עודכנה ✓')).catch(() => toast('העדכון נכשל – ייתכן שצריך לעדכן את חוקי Firestore', 'err'))}>{ROLE_OPTIONS}</select>
                   {u.status === 'active'
                     ? <button className="btn btn-soft" onClick={() => void setUserStatus(u.email, 'blocked').then(() => toast('נחסם'))}>חסימה</button>
                     : <button className="btn btn-soft" onClick={() => void setUserStatus(u.email, 'active').then(() => toast('החסימה שוחררה'))}>שחרור חסימה</button>}
@@ -131,5 +143,26 @@ export default function Users() {
         <button className="btn btn-soft" onClick={() => fileRef.current?.click()}>שחזור מקובץ גיבוי…</button>
       </section>
     </div>
+  )
+}
+
+const ROLE_OPTIONS = (
+  <>
+    <option value="admin">👑 מנהל</option>
+    <option value="editor">✏️ עורך (באישור)</option>
+    <option value="viewer">👁 צופה בלבד</option>
+  </>
+)
+
+function NameEdit({ value, onSave }: { value: string; onSave: (v: string) => void }) {
+  const [v, setV] = useState(value || '')
+  useEffect(() => setV(value || ''), [value])
+  const dirty = v.trim() !== (value || '')
+  return (
+    <span className="inline-flex items-center gap-1 min-w-0">
+      <input className="input !min-h-8 !py-1 !w-44 font-medium" placeholder="שם לתצוגה" value={v} onChange={(e) => setV(e.target.value)}
+        onKeyDown={(e) => { if (e.key === 'Enter' && dirty && v.trim()) onSave(v.trim()) }} />
+      {dirty && v.trim() && <button className="btn btn-primary !min-h-8 !py-1" onClick={() => onSave(v.trim())}>שמירה</button>}
+    </span>
   )
 }

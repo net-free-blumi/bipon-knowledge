@@ -23,6 +23,14 @@ export interface CodeItem {
 
 export type ClickAction = 'copy' | 'open' | 'none'
 
+export interface ExtraRow {
+  id: string
+  label?: string
+  value: string
+  /** true = עם כפתור העתקה, false = רק תצוגה */
+  copy: boolean
+}
+
 export interface Block {
   id: string
   type: BlockType
@@ -38,6 +46,8 @@ export interface Block {
   password?: string
   /** כותרת קטנה לפריט (לא חובה) */
   title?: string
+  /** שורות נוספות מתחת לתוכן – כל שורה: תווית, ערך, והאם יש כפתור העתקה */
+  rows?: ExtraRow[]
   /** שורות לבלוק מסוג רשימת קודים */
   items?: CodeItem[]
   /** עיצוב עצמאי לבלוק (אופציונלי) */
@@ -176,7 +186,8 @@ export interface AppUser {
   name: string
   photo: string
   status: 'active' | 'blocked'
-  role: 'admin' | 'editor'
+  /** admin = עורך ישירות ורואה אזור נעול; editor = שינויים באישור; viewer = צפייה בלבד */
+  role: 'admin' | 'editor' | 'viewer'
   addedAt: number
   lastSeen?: number
   uid?: string

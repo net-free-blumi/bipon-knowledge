@@ -23,12 +23,12 @@ function encFields(o: V): Record<string, V> {
   for (const [k, val] of Object.entries(o)) if (val !== undefined) f[k] = enc(val)
   return f
 }
-const q = (k: string) => (/^[A-Za-z_][A-Za-z0-9_]*$/.test(k) ? k : '`' + k.replace(/[`\\]/g, '\\$&') + '`')
+export const q = (k: string) => (/^[A-Za-z_][A-Za-z0-9_]*$/.test(k) ? k : '`' + k.replace(/[`\\]/g, '\\$&') + '`')
 
 export type RestWrite =
   | { kind: 'set'; path: string; data: V }
   | { kind: 'update'; path: string; data: V } // שדות עליונים בלבד; המסמך חייב להתקיים
-  | { kind: 'merge'; path: string; data: V } // כמו update אבל יוצר אם לא קיים
+  | { kind: 'merge'; path: string; data: V; mask?: string[] } // כמו update אבל יוצר אם לא קיים; mask = נתיבי שדות מדויקים (לשדות מקוננים)
   | { kind: 'delete'; path: string }
   | { kind: 'arrayUnion'; path: string; field: string; values: unknown[] }
 
@@ -45,7 +45,7 @@ export async function restCommit(writes: RestWrite[]): Promise<void> {
       switch (w.kind) {
         case 'set': return { update: { name: name(w.path), fields: encFields(w.data) } }
         case 'update': return { update: { name: name(w.path), fields: encFields(w.data) }, updateMask: { fieldPaths: Object.keys(w.data).map(q) }, currentDocument: { exists: true } }
-        case 'merge': return { update: { name: name(w.path), fields: encFields(w.data) }, updateMask: { fieldPaths: Object.keys(w.data).map(q) } }
+        case 'merge': return { update: { name: name(w.path), fields: encFields(w.data) }, updateMask: { fieldPaths: w.mask ?? Object.keys(w.data).map(q) } }
         case 'delete': return { delete: name(w.path) }
         case 'arrayUnion': return { transform: { document: name(w.path), fieldTransforms: [{ fieldPath: q(w.field), appendMissingElements: { values: w.values.map(enc) } }] } }
       }

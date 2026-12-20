@@ -62,7 +62,8 @@ export function buildDocs(map: NodeMap): SearchDoc[] {
         : ['code', 'copy', 'heading', 'select', 'link', 'image', 'video'].includes(bl.type)
           ? `${bl.content} ${bl.url ?? ''}`
           : htmlToText(bl.content)
-      const fullText = bl.title ? `${bl.title} ${text}` : text
+      const rowsText = (bl.rows ?? []).map((r) => `${r.label ?? ''} ${r.value}`).join(' ')
+      const fullText = [bl.title, text, rowsText].filter(Boolean).join(' ')
       docs.push({
         id: `${n.id}:${bl.id}`, nodeId: n.id, blockId: bl.id, kind: bl.type, title: n.title, text: fullText,
         tags: [...bl.tags, ...n.tags].join(' '), path: path.map((p) => p.title).join(' › '), rootId,

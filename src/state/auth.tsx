@@ -20,6 +20,10 @@ interface AuthCtx {
   appUser: AppUser | null
   actor: Actor | null
   isAdmin: boolean
+  isMainAdmin: boolean
+  isViewer: boolean
+  /** שם התצוגה של משתמש לפי המייל (מה שהמנהל קבע), אחרת המייל */
+  nameOf: (email?: string | null) => string
   signIn: () => Promise<void>
   logout: () => Promise<void>
   error: string
@@ -47,37 +51,47 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setStatus(fast || known ? 'allowed' : 'checking')
   }), [])
 
-  const isAdmin = !!user?.email && isAdminEmail(user.email) && user.emailVerified
+  const isMainAdmin = !!user?.email && isAdminEmail(user.email) && user.emailVerified
+  // מנהל נוסף שהוגדר במסך המשתמשים (נאכף גם בחוקי האבטחה)
+  const isAdmin = isMainAdmin || (appUser?.role === 'admin' && appUser.status === 'active')
+  const isViewer = !isAdmin && appUser?.role === 'viewer'
+  // שמות תצוגה שהמנהל קבע (settings/people) – מוצגים בכל מקום במקום המייל
+  const [people, setPeople] = useState<Record<string, string>>({})
+  useEffect(() => {
+    if (status !== 'allowed') return
+    return onSnapshot(doc(db, 'settings', 'people'), (s) => setPeople(((s.data()?.names) as Record<string, string>) ?? {}), () => undefined)
+  }, [status])
 
   useEffect(() => {
     if (!user?.email) return
     const email = emailKey(user.email)
     // המנהל הראשי – מוודאים שיש לו רשומה (נוצרת אוטומטית בכניסה הראשונה)
-    if (isAdmin) void upsertUser(email, user.displayName || 'מנהל').catch(() => undefined)
+    if (isMainAdmin) void upsertUser(email, user.displayName || 'מנהל').catch(() => undefined)
     return onSnapshot(
       doc(db, 'users', email),
       (s) => {
         const d = s.data() as AppUser | undefined
         setAppUser(d ?? null)
         // תשובה מהמטמון המקומי שאומרת "אין רשומה" – לא מסיקים ממנה כלום, מחכים לשרת
-        if (!d && !isAdmin && s.metadata.fromCache) return
-        if (isAdmin) setStatus('allowed')
+        if (!d && !isMainAdmin && s.metadata.fromCache) return
+        if (isMainAdmin) setStatus('allowed')
         else if (!d) { localStorage.removeItem(OK_KEY); setStatus('denied') }
         else if (d.status === 'blocked') { localStorage.removeItem(OK_KEY); setStatus('blocked') }
         else { localStorage.setItem(OK_KEY, email); setStatus('allowed') }
         // פעם אחת בלבד לכל כניסה! (בעבר זה רץ בכל שינוי במסמך – והעדכון עצמו גרם לשינוי נוסף → לולאה אינסופית שכילתה את מכסת הכתיבה)
         if (d && d.status === 'active' && touchedRef.current !== email) {
           touchedRef.current = email
-          void touchSelf(email, { name: user.displayName || '', photo: user.photoURL || '', uid: user.uid })
+          void touchSelf(email, { photo: user.photoURL || '', uid: user.uid })
         }
       },
-      () => { if (isAdmin) setStatus('allowed'); else { localStorage.removeItem(OK_KEY); setStatus('denied') } },
+      () => { if (isMainAdmin) setStatus('allowed'); else { localStorage.removeItem(OK_KEY); setStatus('denied') } },
     )
-  }, [user, isAdmin])
+  }, [user, isMainAdmin])
 
   const actor = useMemo<Actor | null>(() => user?.email
-    ? { uid: user.uid, email: emailKey(user.email), name: user.displayName || user.email, photo: user.photoURL || '', isAdmin }
-    : null, [user, isAdmin])
+    ? { uid: user.uid, email: emailKey(user.email), name: people[emailKey(user.email)] || user.displayName || user.email, photo: user.photoURL || '', isAdmin }
+    : null, [user, isAdmin, people])
+  const nameOf = useMemo(() => (email?: string | null) => (email ? people[emailKey(email)] || email : ''), [people])
 
   // אחרי חזרה מגוגל (התחברות בהפניה) – אם הייתה תקלה, מציגים אותה במקום להיתקע בשקט
   useEffect(() => {
@@ -124,7 +138,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   return (
-    <Ctx.Provider value={{ status, user, appUser, actor, isAdmin, signIn, logout, error }}>
+    <Ctx.Provider value={{ status, user, appUser, actor, isAdmin, isMainAdmin, isViewer, nameOf, signIn, logout, error }}>
       {children}
     </Ctx.Provider>
   )

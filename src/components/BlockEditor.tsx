@@ -1,8 +1,8 @@
 import { lazy, Suspense } from 'react'
-import { ChevronDown, ChevronUp, Copy, GripVertical, Trash2 } from 'lucide-react'
+import { ChevronDown, ChevronUp, ClipboardCopy, Copy, GripVertical, Trash2 } from 'lucide-react'
 import { useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
-import type { Block, BlockType, ClickAction, CodeItem } from '../lib/types'
+import type { Block, BlockType, ClickAction, CodeItem, ExtraRow } from '../lib/types'
 import { uid } from '../lib/util'
 import { BLOCK_ICONS, BLOCK_LABELS } from './BlockView'
 import { TagInput } from './TagInput'
@@ -16,8 +16,9 @@ export function defaultClick(type: BlockType): ClickAction {
   return type === 'code' || type === 'copy' ? 'copy' : type === 'link' ? 'open' : 'none'
 }
 
-export default function BlockEditor({ block, onChange, onDelete, onDuplicate, onMove, first, last, isPrivate }: {
+export default function BlockEditor({ block, onChange, onDelete, onDuplicate, onCopy, onMove, first, last, isPrivate }: {
   isPrivate?: boolean
+  onCopy: () => void
   block: Block
   onChange: (b: Block) => void
   onDelete: () => void
@@ -51,7 +52,8 @@ export default function BlockEditor({ block, onChange, onDelete, onDuplicate, on
         <div className="flex-1" />
         <button className="icon-btn !w-8 !h-8" disabled={first} onClick={() => onMove(-1)} aria-label="למעלה"><ChevronUp size={18} /></button>
         <button className="icon-btn !w-8 !h-8" disabled={last} onClick={() => onMove(1)} aria-label="למטה"><ChevronDown size={18} /></button>
-        <button className="icon-btn !w-8 !h-8" onClick={onDuplicate} aria-label="שכפול"><Copy size={16} /></button>
+        <button className="btn btn-soft !min-h-8 !py-1 !px-2 text-xs gap-1" onClick={onDuplicate} title="יוצר עותק ממש מתחת"><Copy size={14} />שכפול</button>
+        <button className="btn btn-soft !min-h-8 !py-1 !px-2 text-xs gap-1" onClick={onCopy} title="מעתיק את הפריט כדי להדביק אותו בכל כרטיסייה באתר"><ClipboardCopy size={14} />העתקה</button>
         <button className="icon-btn !w-8 !h-8 text-red-600" onClick={onDelete} aria-label="מחיקת בלוק"><Trash2 size={16} /></button>
       </div>
       <div className="p-3 space-y-3">
@@ -81,10 +83,11 @@ export default function BlockEditor({ block, onChange, onDelete, onDuplicate, on
               </div>
             )}
             <textarea className="input min-h-20" dir="auto" value={block.content}
-              placeholder={block.type === 'link' ? 'טקסט הקישור' : block.type === 'image' || block.type === 'video' ? 'כיתוב (לא חובה)' : 'הטקסט כאן…'}
+              placeholder={block.type === 'link' ? 'שם הקישור שיוצג, למשל: עדכון גרסה i9 (בסט גרופ)' : block.type === 'image' || block.type === 'video' ? 'כיתוב (לא חובה)' : 'הטקסט כאן…'}
               onChange={(e) => set({ content: e.target.value })} />
           </>
         )}
+        {block.type !== 'codes' && <RowsEditor rows={block.rows ?? []} onChange={(rows) => set({ rows: rows.length ? rows : undefined })} />}
         <details className="text-sm rounded-lg border border-black/10 dark:border-white/10 px-3 py-2">
           <summary className="cursor-pointer font-medium select-none">🎨 צבעים, עיצוב ותגיות</summary>
           <div className="grid sm:grid-cols-2 gap-3 mt-3">
@@ -138,6 +141,41 @@ function CodesEditor({ block, onChange }: { block: Block; onChange: (b: Block) =
       ))}
       <button type="button" className="btn btn-soft w-full border-2 border-dashed border-black/15 dark:border-white/15"
         onClick={() => setItems([...items, { id: uid(), title: '', code: '', note: '' }])}>+ הוספת קוד</button>
+    </div>
+  )
+}
+
+/** שורות נוספות בפריט: כל שורה מוצגת בנפרד מתחת לתוכן – רק לתצוגה או עם כפתור העתקה */
+function RowsEditor({ rows, onChange }: { rows: ExtraRow[]; onChange: (r: ExtraRow[]) => void }) {
+  const upd = (id: string, p: Partial<ExtraRow>) => onChange(rows.map((r) => (r.id === id ? { ...r, ...p } : r)))
+  const move = (idx: number, dir: -1 | 1) => {
+    const c = [...rows]
+    const [x] = c.splice(idx, 1)
+    c.splice(idx + dir, 0, x)
+    onChange(c)
+  }
+  return (
+    <div className="space-y-2">
+      {rows.length > 0 && <div className="text-sm font-medium opacity-80">שורות נוספות (יוצגו כל אחת בנפרד מתחת)</div>}
+      {rows.map((r, i) => (
+        <div key={r.id} className="rounded-lg border border-black/10 dark:border-white/10 p-2 space-y-2 bg-[var(--card)]">
+          <div className="flex flex-wrap items-center gap-2">
+            <input className="input !min-h-9 !py-1 flex-1 min-w-28" dir="auto" placeholder="תווית (לא חובה), למשל: קוד יבואן" value={r.label ?? ''} onChange={(e) => upd(r.id, { label: e.target.value || undefined })} />
+            <select className="input !w-auto !min-h-9 !py-1" value={r.copy ? 'copy' : 'show'} onChange={(e) => upd(r.id, { copy: e.target.value === 'copy' })} title="מה השורה עושה">
+              <option value="copy">📋 עם כפתור העתקה</option>
+              <option value="show">👁 רק תצוגה</option>
+            </select>
+            <div className="flex">
+              <button type="button" className="icon-btn !w-8 !h-8" disabled={i === 0} onClick={() => move(i, -1)} aria-label="למעלה"><ChevronUp size={16} /></button>
+              <button type="button" className="icon-btn !w-8 !h-8" disabled={i === rows.length - 1} onClick={() => move(i, 1)} aria-label="למטה"><ChevronDown size={16} /></button>
+              <button type="button" className="icon-btn !w-8 !h-8 text-red-600" onClick={() => onChange(rows.filter((x) => x.id !== r.id))} aria-label="מחיקת שורה"><Trash2 size={15} /></button>
+            </div>
+          </div>
+          <textarea className="input !min-h-10" rows={1} dir="auto" placeholder="התוכן של השורה, למשל: 8965" value={r.value} onChange={(e) => upd(r.id, { value: e.target.value })} />
+        </div>
+      ))}
+      <button type="button" className="btn btn-soft w-full border-2 border-dashed border-black/15 dark:border-white/15 text-sm"
+        onClick={() => onChange([...rows, { id: uid(), value: '', copy: true }])}>+ הוספת שורה</button>
     </div>
   )
 }

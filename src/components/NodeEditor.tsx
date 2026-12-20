@@ -17,6 +17,7 @@ import { uid, formatTime } from '../lib/util'
 import { Modal, EmojiPicker, ColorField, Range, Field, NodeIcon } from './ui'
 import { BG_MAX, ICON_MAX, firstImage, resizeImage } from '../lib/image'
 import { TagInput } from './TagInput'
+import { setBlockClip, useBlockClip } from '../lib/clip'
 import BlockEditor, { defaultClick } from './BlockEditor'
 import { BLOCK_ICONS, BLOCK_LABELS } from './BlockView'
 
@@ -65,6 +66,18 @@ export default function NodeEditor({ nodeId, parentId, onClose, initialTab = 'co
 
   const set = (p: Partial<KNode>) => setDraft((d) => ({ ...d, ...p }))
   const setStyle = (p: Partial<KNode['style']>) => setDraft((d) => ({ ...d, style: { ...d.style, ...p } }))
+  const blockClip = useBlockClip()
+  const freshCopy = (b: Block): Block => ({
+    ...structuredClone(b), id: uid(),
+    ...(b.items ? { items: b.items.map((x) => ({ ...x, id: uid() })) } : {}),
+    ...(b.rows ? { rows: b.rows.map((x) => ({ ...x, id: uid() })) } : {}),
+  })
+  const pasteBlock = () => {
+    if (!blockClip) return
+    if (blockClip.private && !draft.private) { toast('אי אפשר להדביק פריט מהאזור של המנהלים בכרטיסייה שכל העובדים רואים', 'err'); return }
+    setBlocks((bs) => [...bs, freshCopy(blockClip.block)])
+    toast('הפריט הודבק למטה ✓ (לא לשכוח ללחוץ שמירה)')
+  }
   const setBlocks = (fn: (b: Block[]) => Block[]) => setDraft((d) => ({ ...d, blocks: fn(d.blocks) }))
   const addBlock = (type: BlockType) => setBlocks((b) => [...b, {
     id: uid(), type, content: '', tags: [], onClick: defaultClick(type),
@@ -150,11 +163,20 @@ export default function NodeEditor({ nodeId, parentId, onClose, initialTab = 'co
                   <BlockEditor key={b.id} block={b} isPrivate={!!draft.private} first={i === 0} last={i === draft.blocks.length - 1}
                     onChange={(nb) => setBlocks((bs) => bs.map((x) => (x.id === b.id ? nb : x)))}
                     onDelete={() => setBlocks((bs) => bs.filter((x) => x.id !== b.id))}
-                    onDuplicate={() => setBlocks((bs) => { const c = [...bs]; c.splice(i + 1, 0, { ...structuredClone(b), id: uid() }); return c })}
+                    onDuplicate={() => setBlocks((bs) => { const c = [...bs]; c.splice(i + 1, 0, freshCopy(b)); return c })}
+                    onCopy={() => { setBlockClip({ block: structuredClone(b), private: !!draft.private, from: draft.title }); toast('הפריט הועתק ✓ אפשר להדביק אותו בעורך של כל כרטיסייה') }}
                     onMove={(dir) => setBlocks((bs) => arrayMove(bs, i, i + dir))} />
                 ))}
               </SortableContext>
             </DndContext>
+            {blockClip && (
+              <div className="flex items-center gap-2">
+                <button className="btn btn-primary flex-1 !justify-start text-sm" onClick={pasteBlock}>
+                  📋 הדבקת הפריט שהעתקת: {blockClip.block.title || blockClip.block.content.replace(/<[^>]+>/g, ' ').trim().slice(0, 30) || BLOCK_LABELS[blockClip.block.type]}{blockClip.from ? ` (מ"${blockClip.from}")` : ''}
+                </button>
+                <button className="icon-btn" onClick={() => setBlockClip(null)} aria-label="ביטול ההעתקה" title="ביטול ההעתקה">✕</button>
+              </div>
+            )}
             <div className="pt-2">
               <div className="text-sm opacity-70 mb-2 flex items-center gap-1"><Plus size={14} /> הוספת בלוק</div>
               <div className="flex flex-wrap gap-2">

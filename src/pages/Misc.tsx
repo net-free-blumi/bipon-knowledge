@@ -1,3 +1,4 @@
+import { useAuth } from '../state/auth'
 /** מסכים קטנים: מועדפים, סל מחזור, מחוברים */
 import { useMemo } from 'react'
 import { Link } from 'react-router-dom'
@@ -32,6 +33,7 @@ export function Favorites() {
 
 export function Trash() {
   const { nodes, change } = useStore()
+  const { nameOf } = useAuth()
   const deleted = useMemo(() => {
     // מציגים רק את "שורש" כל מחיקה (לא כל צאצא בנפרד)
     return [...nodes.values()].filter((n) => n.deleted && !(n.parentId && nodes.get(n.parentId)?.deleteBatch === n.deleteBatch && n.deleteBatch))
@@ -45,7 +47,7 @@ export function Trash() {
       {deleted.map((n) => (
         <div key={n.id} className="panel shadow-sm flex items-center gap-3 p-3 flex-wrap">
           <div className="flex-1 min-w-0"><div className="font-semibold">{n.icon} {n.title}</div>
-            <div className="text-xs opacity-60">נמחק {timeAgo(n.updatedAt)} ע״י {n.updatedBy}</div></div>
+            <div className="text-xs opacity-60">נמחק {timeAgo(n.updatedAt)} ע״י {nameOf(n.updatedBy)}</div></div>
           <button className="btn btn-soft" onClick={() => void change(restoreOps(nodes, n), `שחזור "${n.title}"`, 'restore')}><RotateCcw size={16} />שחזור</button>
         </div>
       ))}

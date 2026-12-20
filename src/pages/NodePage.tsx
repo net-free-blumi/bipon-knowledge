@@ -58,7 +58,7 @@ export default function NodePage() {
   const { nodes, ready, editMode, prefs, setPrefs, locks, pending, change, toast } = useStore()
   const clipId = useClip()
   const clipNode = clipId ? nodes.get(clipId) : undefined
-  const { isAdmin, actor } = useAuth()
+  const { isAdmin, actor, nameOf } = useAuth()
   const node = nodeId ? nodes.get(nodeId) : null
   const [editor, setEditor] = useState<{ id?: string; parentId?: string | null; tab?: 'content' | 'details' | 'design' } | null>(null)
   const [moving, setMoving] = useState<string | null>(null)
@@ -106,7 +106,7 @@ export default function NodePage() {
             <div className="flex-1 min-w-0">
               <h1 className="text-2xl sm:text-3xl font-bold break-words">{node.title}</h1>
               {node.tags.length > 0 && <div className="flex flex-wrap gap-1.5 mt-2">{node.tags.map((t) => <TagChip key={t} tag={t} onClick={() => nav(`/tags/${encodeURIComponent(t)}`)} />)}</div>}
-              <div className="text-xs opacity-50 mt-2">עודכן {timeAgo(node.updatedAt)} ע״י {node.updatedBy}</div>
+              <div className="text-xs opacity-50 mt-2">עודכן {timeAgo(node.updatedAt)} ע״י {nameOf(node.updatedBy)}</div>
             </div>
             <div className="flex flex-wrap gap-1">
               <button className={`icon-btn ${fav ? 'text-amber-500' : ''}`} title={fav ? 'הסרה ממועדפים' : 'הוספה למועדפים'}
@@ -128,9 +128,9 @@ export default function NodePage() {
           {pendingHere.length > 0 && <div className="mt-3 text-sm p-2 rounded-lg bg-sky-100 text-sky-900">⏳ יש {pendingHere.length} שינויים ממתינים לאישור המנהל בכרטיסייה הזו. <Link to="/review" className="underline">לצפייה</Link></div>}
           {node.blocks.length > 0 && (node.style.blockLayout === 'list'
             ? <div className="mt-5 space-y-3">{node.blocks.map((b) => <BlockView key={b.id} block={b} highlight={hl === b.id} />)}</div>
-            : <div className="mt-5 grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 280px), 1fr))' }}>
+            : <div className="mt-5 grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 240px), 1fr))' }}>
                 {node.blocks.map((b) => (
-                  <div key={b.id} className="min-w-0" style={b.type === 'heading' || b.type === 'codes' || b.type === 'table' || b.type === 'video' ? { gridColumn: '1 / -1' } : undefined}>
+                  <div key={b.id} className={`min-w-0 ${b.type === 'heading' ? '' : 'min-h-36'}`} style={b.type === 'heading' || b.type === 'codes' || b.type === 'table' || b.type === 'video' ? { gridColumn: '1 / -1' } : undefined}>
                     <BlockView block={b} highlight={hl === b.id} />
                   </div>
                 ))}
@@ -192,6 +192,7 @@ export default function NodePage() {
 function RecentUpdates() {
   const [logs, setLogs] = useState<AuditLog[]>([])
   const { nodes } = useStore()
+  const { nameOf } = useAuth()
   useEffect(() => onSnapshot(query(collection(db, 'auditLogs'), orderBy('at', 'desc'), limit(60)), (s) => {
     // מקבצים פעולות שנעשו יחד (למשל שכפול/העברה של עץ שלם) לשורה אחת
     const seen = new Set<string>()
@@ -216,7 +217,7 @@ function RecentUpdates() {
             <div className="flex items-center gap-2 px-4 py-2.5 text-sm">
               <span className="opacity-60 shrink-0 w-20">{timeAgo(l.at)}</span>
               <span className="truncate flex-1">{(l as AuditLog & { summary?: string }).summary || l.itemTitle}</span>
-              <span className="opacity-60 text-xs shrink-0 hidden sm:inline">{l.proposedBy || l.actorName}</span>
+              <span className="opacity-60 text-xs shrink-0 hidden sm:inline">{l.proposedByEmail ? nameOf(l.proposedByEmail) : l.proposedBy || nameOf(l.actorEmail) || l.actorName}</span>
             </div>
           )
           return exists ? <Link key={l.id} to={`/n/${l.itemId}`} className="block hover:bg-black/5 dark:hover:bg-white/5">{inner}</Link> : <div key={l.id}>{inner}</div>

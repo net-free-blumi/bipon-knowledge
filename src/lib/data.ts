@@ -5,7 +5,7 @@
  * חוקי האבטחה ב-Firestore אוכפים זאת גם בצד השרת: רק המנהל רשאי לכתוב לתוכן החי.
  */
 import { collection, doc, getDoc, getDocs, query, where, limit } from 'firebase/firestore'
-import { newId, restCommit, type RestWrite } from './rest'
+import { newId, q, restCommit, type RestWrite } from './rest'
 import { ref, set, remove } from 'firebase/database'
 import { db, rtdb } from './firebase'
 import { isNodeCol, type AppUser, type ChangeOp, type KNode, type Proposal, type ThemeSettings, type UserPrefs, type Collection } from './types'
@@ -196,7 +196,7 @@ export async function upsertUser(email: string, name: string) {
   const id = emailKey(email)
   const existing = await getDoc(doc(db, 'users', id))
   const base: AppUser = existing.exists()
-    ? { ...(existing.data() as AppUser), name: name || (existing.data() as AppUser).name, status: 'active' }
+    ? { ...(existing.data() as AppUser), name: (existing.data() as AppUser).name || name, status: 'active' }
     : { email: id, name, photo: '', status: 'active', role: isAdminEmail(id) ? 'admin' : 'editor', addedAt: Date.now() }
   await restCommit([{ kind: 'set', path: `users/${id}`, data: clean(base) as unknown as Record<string, unknown> }])
   await set(ref(rtdb, `allowed/${rtdbEmailKey(id)}`), true)
@@ -214,7 +214,7 @@ export async function removeUser(email: string) {
 }
 
 /** עדכון פרטי פרופיל של המשתמש עצמו (שם/תמונה/זמן אחרון) */
-export async function touchSelf(email: string, data: { name: string; photo: string; uid: string }) {
+export async function touchSelf(email: string, data: { photo: string; uid: string }) {
   try {
     await restCommit([{ kind: 'update', path: `users/${emailKey(email)}`, data: { ...data, lastSeen: Date.now() } }])
   } catch {
@@ -277,4 +277,16 @@ export async function importAll(data: Record<string, unknown>, actor: Actor, cur
   }
   await commitOps(ops, actor, { summary: 'שחזור מגיבוי' })
   return ops.length
+}
+
+/** שם תצוגה ותפקיד למשתמש (מנהל ראשי בלבד). השם נשמר גם ב-settings/people כדי שכל העובדים יראו אותו */
+export async function setUserName(email: string, name: string) {
+  const id = emailKey(email)
+  await restCommit([
+    { kind: 'update', path: `users/${id}`, data: { name } },
+    { kind: 'merge', path: 'settings/people', data: { names: { [id]: name } }, mask: [`names.${q(id)}`] },
+  ])
+}
+export async function setUserRole(email: string, role: AppUser['role']) {
+  await restCommit([{ kind: 'update', path: `users/${emailKey(email)}`, data: { role } }])
 }

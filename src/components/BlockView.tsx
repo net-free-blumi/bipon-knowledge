@@ -65,15 +65,28 @@ export default function BlockView({ block, highlight }: { block: Block; highligh
     case 'heading':
       inner = <h2 dir={st.dir || 'auto'} className="text-xl sm:text-2xl font-bold break-words">{b.content}</h2>
       break
-    case 'link':
-      inner = isSafeUrl(b.url) ? (
-        <a href={b.url} target="_blank" rel="noopener noreferrer" onClick={(e) => b.onClick === 'copy' && e.preventDefault()}
-          className={`inline-flex items-center gap-2 underline break-all ${st.color ? '' : 'text-primary'}`} style={st.color ? { color: st.color } : undefined}>
-          <ExternalLink size={16} />{b.content || b.url}
-        </a>
-      ) : <span className="opacity-60">{b.url ? 'קישור לא תקין' : b.content}</span>
-      if (b.username || b.password) inner = <>{inner}<LoginRows username={b.username} password={b.password} /></>
+    case 'link': {
+      const ok = isSafeUrl(b.url)
+      const label = (b.content || '').trim()
+      inner = (
+        <>
+          {ok ? (
+            <a href={b.url} target="_blank" rel="noopener noreferrer" onClick={(e) => { e.stopPropagation(); if (b.onClick === 'copy') e.preventDefault() }}
+              className={`inline-flex items-start gap-2 font-semibold underline underline-offset-4 break-words whitespace-pre-wrap ${st.color ? '' : 'text-primary'}`} style={st.color ? { color: st.color } : undefined}
+              dir="auto">
+              <ExternalLink size={17} className="shrink-0 mt-1" /><span className="min-w-0">{label || hostOf(b.url!)}</span>
+            </a>
+          ) : <span className="opacity-60 whitespace-pre-wrap">{b.url ? 'קישור לא תקין' : label}</span>}
+          {ok && (
+            <div className="mt-2 space-y-1.5">
+              <InfoRow label="קישור" value={b.url!} shown={hostOf(b.url!)} copyLabel="הקישור" ltr />
+            </div>
+          )}
+          {(b.username || b.password) && <LoginRows username={b.username} password={b.password} />}
+        </>
+      )
       break
+    }
     case 'image':
       inner = isSafeUrl(b.url) ? (
         <figure>
@@ -131,6 +144,13 @@ export default function BlockView({ block, highlight }: { block: Block; highligh
       )}
       {b.title && <div className="font-bold mb-1.5 break-words" dir="auto">{b.title}</div>}
       {inner}
+      {b.rows?.some((r) => r.value.trim()) && (
+        <div className="mt-2 space-y-1.5">
+          {b.rows.filter((r) => r.value.trim()).map((r) => (
+            <InfoRow key={r.id} label={r.label} value={r.value} shown={r.value} copyLabel={r.copy ? (r.label || 'הטקסט') : undefined} />
+          ))}
+        </div>
+      )}
       {b.tags.length > 0 && (
         <div className="flex flex-wrap gap-1 mt-2" onClick={(e) => e.stopPropagation()}>
           {b.tags.map((t) => <TagChip key={t} tag={t} onClick={() => nav(`/tags/${encodeURIComponent(t)}`)} />)}
@@ -176,24 +196,34 @@ function CodesView({ block, highlight }: { block: Block; highlight?: boolean }) 
   )
 }
 
-/** שם משתמש וסיסמה לאתר – כל אחד מועתק בלחיצה; הסיסמה מוסתרת עד שלוחצים על העין */
-function LoginRows({ username, password }: { username?: string; password?: string }) {
+function hostOf(url: string) {
+  try { const u = new URL(url); return decodeURI(u.hostname.replace(/^www\./, '') + (u.pathname.length > 1 ? u.pathname : '')) } catch { return url }
+}
+
+/** שורה נפרדת מתחת לתוכן: תווית + ערך, ואם רוצים – כפתור העתקה */
+function InfoRow({ label, value, shown, copyLabel, ltr, extra }: { label?: string; value: string; shown: string; copyLabel?: string; ltr?: boolean; extra?: React.ReactNode }) {
   const { toast } = useStore()
-  const [show, setShow] = useState(false)
-  const copy = async (v: string, what: string) => { const ok = await copyText(v); toast(ok ? `${what} הועתק ✓` : 'ההעתקה נכשלה', ok ? 'ok' : 'err') }
-  const row = (label: string, value: string, shown: string, extra?: React.ReactNode) => (
+  const copy = async () => { const ok = await copyText(value); toast(ok ? `${copyLabel} הועתק ✓` : 'ההעתקה נכשלה', ok ? 'ok' : 'err') }
+  return (
     <div className="flex items-center gap-2 rounded-lg bg-black/5 dark:bg-white/5 px-2.5 py-1.5" onClick={(e) => e.stopPropagation()}>
-      <span className="text-xs opacity-70 shrink-0 w-16">{label}</span>
-      <span dir="ltr" className="font-mono text-sm flex-1 min-w-0 truncate text-left">{shown}</span>
+      {label && <span className="text-xs opacity-70 shrink-0 max-w-[40%] truncate">{label}</span>}
+      <span dir={ltr ? 'ltr' : 'auto'} className={`text-sm flex-1 min-w-0 ${ltr ? 'font-mono truncate text-left' : 'whitespace-pre-wrap break-words'}`}>{shown}</span>
       {extra}
-      <button type="button" className="shrink-0 flex items-center gap-1 text-xs opacity-70 hover:opacity-100" onClick={() => void copy(value, label)}><Copy size={13} />העתקה</button>
+      {copyLabel && (
+        <button type="button" className="shrink-0 flex items-center gap-1 text-xs opacity-70 hover:opacity-100 rounded-md bg-black/10 dark:bg-white/10 px-1.5 py-0.5" onClick={() => void copy()}><Copy size={13} />העתקה</button>
+      )}
     </div>
   )
+}
+
+/** שם משתמש וסיסמה לאתר – כל אחד מועתק בלחיצה; הסיסמה מוסתרת עד שלוחצים על העין */
+function LoginRows({ username, password }: { username?: string; password?: string }) {
+  const [show, setShow] = useState(false)
   return (
-    <div className="mt-2 space-y-1.5">
-      {username && row('משתמש', username, username)}
-      {password && row('סיסמה', password, show ? password : '••••••••',
-        <button type="button" className="shrink-0 opacity-70 hover:opacity-100" onClick={() => setShow((v) => !v)} aria-label={show ? 'הסתרה' : 'הצגה'}>{show ? <EyeOff size={15} /> : <Eye size={15} />}</button>)}
+    <div className="mt-1.5 space-y-1.5">
+      {username && <InfoRow label="משתמש" value={username} shown={username} copyLabel="שם המשתמש" ltr />}
+      {password && <InfoRow label="סיסמה" value={password} shown={show ? password : '••••••••'} copyLabel="הסיסמה" ltr
+        extra={<button type="button" className="shrink-0 opacity-70 hover:opacity-100" onClick={() => setShow((v) => !v)} aria-label={show ? 'הסתרה' : 'הצגה'}>{show ? <EyeOff size={15} /> : <Eye size={15} />}</button>} />}
     </div>
   )
 }
