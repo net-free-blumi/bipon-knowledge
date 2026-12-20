@@ -74,7 +74,8 @@ export default function BlockView({ block, highlight, onItemAction }: { block: B
       // אם אין שם לקישור, או שהשם הוא בעצמו כתובת ארוכה – מציגים רק את שם האתר (למשל drive.google.com)
       const raw = lines[0].trim()
       const label = !raw || /^(https?:\/\/|www\.)/i.test(raw) ? (b.url ? siteOf(b.url) : raw) : raw
-      const notes = lines.slice(1).join('\n').trim()
+      // שורה שהיא בדיוק הכתובת של הקישור – כבר מוצגת בשורת "קישור", לא מציגים פעמיים
+      const notes = lines.slice(1).filter((l) => l.trim() !== (b.url || '').trim()).join('\n').trim()
       inner = (
         <>
           {ok ? (
