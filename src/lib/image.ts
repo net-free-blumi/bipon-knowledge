@@ -25,4 +25,5 @@ export async function resizeImage(file: File, maxSide: number, maxBytes: number)
 }
 export const ICON_MAX = { side: 160, bytes: 25_000 }
 export const BG_MAX = { side: 900, bytes: 150_000 }
+export const SITE_BG_MAX = { side: 1600, bytes: 300_000 }
 export const firstImage = (dt: DataTransfer | null) => [...(dt?.files ?? [])].find((f) => f.type.startsWith('image/'))

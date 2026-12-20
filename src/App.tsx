@@ -33,6 +33,8 @@ function ThemeApplier() {
     r.style.setProperty('--gap', `${theme.gap}px`)
     r.style.setProperty('--font', `'${theme.fontFamily}'`)
     r.style.setProperty('--base', `${theme.baseFontSize}px`)
+    if (theme.bgImage) r.style.setProperty('--bg-image', `url("${theme.bgImage}")`)
+    else r.style.removeProperty('--bg-image')
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme.primary)
   }, [theme, dark])
   return null

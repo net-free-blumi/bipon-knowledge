@@ -9,6 +9,8 @@ import { useAuth } from '../state/auth'
 import { ColorField, Range, Field } from '../components/ui'
 import type { ThemeSettings } from '../lib/types'
 import { defaultTheme } from '../lib/data'
+import { ImagePick } from '../components/NodeEditor'
+import { SITE_BG_MAX } from '../lib/image'
 
 export default function Design() {
   const { theme, change, prefs, setPrefs } = useStore()
@@ -46,6 +48,7 @@ export default function Design() {
           <ColorField label="צבע ראשי" value={t.primary} onChange={(primary) => set({ primary: primary || defaultTheme.primary })} />
           <ColorField label="רקע האתר (בהיר)" value={t.background} onChange={(background) => set({ background: background || defaultTheme.background })} />
           <ColorField label="רקע כרטיסייה (בהיר)" value={t.cardBg} onChange={(cardBg) => set({ cardBg: cardBg || defaultTheme.cardBg })} />
+          <ImagePick label="תמונת רקע לכל האתר (לא חובה)" value={t.bgImage} max={SITE_BG_MAX} preview={t.bgImage ? <img src={t.bgImage} alt="" className="h-16 w-28 object-cover rounded-lg" /> : null} onChange={(bgImage) => set({ bgImage })} />
           <ColorField label="רקע האתר (כהה)" value={t.backgroundDark} onChange={(backgroundDark) => set({ backgroundDark: backgroundDark || defaultTheme.backgroundDark })} />
           <ColorField label="רקע כרטיסייה (כהה)" value={t.cardBgDark} onChange={(cardBgDark) => set({ cardBgDark: cardBgDark || defaultTheme.cardBgDark })} />
           <Field label="פונט">

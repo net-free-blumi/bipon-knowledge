@@ -17,6 +17,8 @@ import { uid, formatTime } from '../lib/util'
 import { Modal, EmojiPicker, ColorField, Range, Field, NodeIcon } from './ui'
 import { BG_MAX, ICON_MAX, firstImage, resizeImage } from '../lib/image'
 import { TagInput } from './TagInput'
+import { askConfirm } from './Dialogs'
+import { useNavigate } from 'react-router-dom'
 import { setBlockClip, useBlockClip } from '../lib/clip'
 import BlockEditor, { defaultClick } from './BlockEditor'
 import { BLOCK_ICONS, BLOCK_LABELS } from './BlockView'
@@ -28,6 +30,7 @@ export default function NodeEditor({ nodeId, parentId, onClose, initialTab = 'co
 }) {
   const { nodes, tags, change, pending, toast } = useStore()
   const { actor, isAdmin } = useAuth()
+  const nav = useNavigate()
   const original = nodeId ? nodes.get(nodeId) : undefined
   const isNew = !original
   const [draft, setDraft] = useState<KNode>(() =>
@@ -190,6 +193,9 @@ export default function NodeEditor({ nodeId, parentId, onClose, initialTab = 'co
 
         {tab === 'design' && (
           <div className="grid sm:grid-cols-2 gap-5">
+            <a href="/design" className="sm:col-span-2 rounded-xl bg-[var(--primary)]/10 px-3 py-2 text-sm font-medium" onClick={(e) => { e.preventDefault(); onClose(); nav('/design') }}>
+              🎨 כאן מעצבים רק את הכרטיסייה הזו. לעיצוב של כל האתר (רקע כללי, צבעים, גודל כרטיסיות) ← לחצו כאן
+            </a>
             <ColorField label="צבע רקע" value={draft.style.bg} onChange={(bg) => setStyle({ bg })} />
             <ImagePick label="תמונת רקע" value={draft.style.bgImage} max={BG_MAX} preview={draft.style.bgImage ? <img src={draft.style.bgImage} alt="" className="h-16 w-28 object-cover rounded-lg" /> : null} onChange={(bgImage) => setStyle({ bgImage })} />
             <ColorField label="צבע טקסט" value={draft.style.color} onChange={(color) => setStyle({ color })} />
@@ -266,7 +272,7 @@ function BulkColors({ blocks, onApply }: { blocks: Block[]; onApply: (fn: (b: Bl
 }
 
 /** בחירת תמונה: לחיצה (גם בטלפון) או גרירה של קובץ. התמונה מוקטנת ונשמרת בתוך הכרטיסייה */
-function ImagePick({ label, value, max, preview, onChange }: { label: string; value?: string; max: { side: number; bytes: number }; preview: React.ReactNode; onChange: (v: string | undefined) => void }) {
+export function ImagePick({ label, value, max, preview, onChange }: { label: string; value?: string; max: { side: number; bytes: number }; preview: React.ReactNode; onChange: (v: string | undefined) => void }) {
   const ref = useRef<HTMLInputElement>(null)
   const [over, setOver] = useState(false)
   const [err, setErr] = useState('')
@@ -289,5 +295,55 @@ function ImagePick({ label, value, max, preview, onChange }: { label: string; va
       </div>
       {err && <div className="text-xs text-red-600 mt-1">{err}</div>}
     </div>
+  )
+}
+
+/** עריכה של פריט אחד בלבד מתוך כרטיסייה (בלי לפתוח את כל העורך) */
+export function SingleBlockEditor({ node, blockId, onClose }: { node: KNode; blockId: string; onClose: () => void }) {
+  const { tags, change, toast } = useStore()
+  const { isAdmin } = useAuth()
+  const orig = node.blocks.find((b) => b.id === blockId)
+  const [block, setBlock] = useState<Block | undefined>(() => (orig ? structuredClone(orig) : undefined))
+  const [saving, setSaving] = useState(false)
+  const sensors = useSensors(useSensor(PointerSensor))
+  if (!orig || !block) return null
+  const idx = node.blocks.findIndex((b) => b.id === blockId)
+  const commit = async (blocks: Block[], summary: string) => {
+    setSaving(true)
+    const draft = { ...node, blocks }
+    const r = await change([...newTagOps(allTagsOf(draft), tags), updateNodeOp(node, draft)], summary, 'edit')
+    setSaving(false)
+    if (r !== 'error') onClose()
+  }
+  const save = () => {
+    if (JSON.stringify(block) === JSON.stringify(orig)) { onClose(); return }
+    void commit(node.blocks.map((b) => (b.id === blockId ? block : b)), `עריכת פריט ב"${node.title}"`)
+  }
+  const copyLike = (b: Block): Block => ({
+    ...structuredClone(b), id: uid(),
+    ...(b.items ? { items: b.items.map((x) => ({ ...x, id: uid() })) } : {}),
+    ...(b.rows ? { rows: b.rows.map((x) => ({ ...x, id: uid() })) } : {}),
+  })
+  return (
+    <Modal open onClose={onClose} title={<span>✏️ עריכת פריט – {node.title}</span>}
+      footer={<>
+        {!isAdmin && <span className="text-xs opacity-70 self-center ml-auto">השינוי יישלח לאישור המנהל</span>}
+        <button className="btn btn-soft" onClick={onClose}>ביטול</button>
+        <button className="btn btn-primary" disabled={saving} onClick={save}>{saving ? 'שומר…' : isAdmin ? 'שמירה' : 'שליחה לאישור'}</button>
+      </>}>
+      <DndContext sensors={sensors}>
+        <SortableContext items={[block.id]} strategy={verticalListSortingStrategy}>
+          <BlockEditor block={block} isPrivate={!!node.private} first={idx === 0} last={idx === node.blocks.length - 1}
+            onChange={setBlock}
+            onDelete={() => {
+              void askConfirm('למחוק את הפריט הזה?', { okText: 'כן, למחוק', danger: true })
+                .then((ok) => { if (ok) void commit(node.blocks.filter((b) => b.id !== blockId), `מחיקת פריט מ"${node.title}"`) })
+            }}
+            onDuplicate={() => { const c = [...node.blocks]; c.splice(idx + 1, 0, copyLike(block)); void commit(c.map((b) => (b.id === blockId ? block : b)), `שכפול פריט ב"${node.title}"`) }}
+            onCopy={() => { setBlockClip({ block: structuredClone(block), private: !!node.private, from: node.title }); toast('הפריט הועתק ✓ אפשר להדביק אותו בעורך של כל כרטיסייה') }}
+            onMove={(dir) => { void commit(arrayMove(node.blocks.map((b) => (b.id === blockId ? block : b)), idx, idx + dir), `הזזת פריט ב"${node.title}"`) }} />
+        </SortableContext>
+      </DndContext>
+    </Modal>
   )
 }

@@ -9,7 +9,7 @@ import { childrenOf, isVisible, pathTo } from '../lib/tree'
 import { db } from '../lib/firebase'
 import CardGrid from '../components/CardGrid'
 import BlockView from '../components/BlockView'
-import NodeEditor from '../components/NodeEditor'
+import NodeEditor, { SingleBlockEditor } from '../components/NodeEditor'
 import MoveDialog from '../components/MoveDialog'
 import Comments from '../components/Comments'
 import ContentUpdates from '../components/ContentUpdates'
@@ -63,6 +63,12 @@ export default function NodePage() {
   const node = nodeId ? nodes.get(nodeId) : null
   const [editor, setEditor] = useState<{ id?: string; parentId?: string | null; tab?: 'content' | 'details' | 'design' } | null>(null)
   const [moving, setMoving] = useState<string | null>(null)
+  const [blockEdit, setBlockEdit] = useState<string | null>(null)
+  /** כפתור עריכה קטן על כל ריבוע במצב עריכה */
+  const tileEdit = (id: string) => editMode && (
+    <button type="button" onClick={(e) => { e.stopPropagation(); setBlockEdit(id) }} title="עריכת הפריט הזה"
+      className="absolute -top-3 right-3 z-10 btn btn-primary !min-h-7 !py-0.5 !px-2.5 text-xs gap-1 shadow"><Pencil size={14} />עריכה</button>
+  )
   const [seeding, setSeeding] = useState(false)
 
   useEffect(() => { if (actor) setPresenceWhere(actor.uid, location.pathname) }, [actor, nodeId])
@@ -115,7 +121,7 @@ export default function NodePage() {
                 <Star size={20} className={fav ? 'fill-current' : ''} />
               </button>
               {editMode && <>
-                <button className="btn btn-primary" onClick={() => setEditor({ id: node.id, tab: 'content' })} disabled={!!lockedByOther}><Pencil size={17} />עריכה</button>
+                <button className="btn btn-primary" onClick={() => setEditor({ id: node.id, tab: 'content' })} disabled={!!lockedByOther}><Pencil size={17} />עריכת כל הכרטיסייה</button>
                 <button className="btn btn-soft" title="יוצר עותק מדויק ממש מתחת, ופותח אותו לעריכה" onClick={async () => {
                   const ops = duplicateOps(nodes, node.id, actor!.email)
                   const r = await change(ops, `שכפול "${node.title}"`, 'duplicate')
@@ -128,14 +134,18 @@ export default function NodePage() {
           {lockedByOther && <div className="mt-3 text-sm p-2 rounded-lg bg-amber-100 text-amber-900 flex items-center gap-2"><Lock size={16} />{lock!.name} עורך את הכרטיסייה הזו עכשיו</div>}
           {pendingHere.length > 0 && <div className="mt-3 text-sm p-2 rounded-lg bg-sky-100 text-sky-900">⏳ יש {pendingHere.length} שינויים ממתינים לאישור המנהל בכרטיסייה הזו. <Link to="/review" className="underline">לצפייה</Link></div>}
           {node.blocks.length > 0 && (node.style.blockLayout === 'list'
-            ? <div className="mt-5 space-y-3">{node.blocks.map((b) => <BlockView key={b.id} block={b} highlight={hl === b.id} />)}</div>
-            : <div className="mt-5 grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 240px), 1fr))' }}>
+            ? <div className={`mt-5 ${editMode ? "space-y-6 pt-2" : "space-y-3"}`}>{node.blocks.map((b) => <div key={b.id} className="relative">{tileEdit(b.id)}<BlockView block={b} highlight={hl === b.id} /></div>)}</div>
+            : <div className={`mt-5 grid ${editMode ? "gap-x-3 gap-y-6 pt-2" : "gap-3"}`} style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 300px), 1fr))' }}>
                 {node.blocks.map((b) => (
-                  <div key={b.id} className={`min-w-0 ${b.type === 'heading' ? '' : 'min-h-36'}`} style={b.type === 'heading' || b.type === 'codes' || b.type === 'table' || b.type === 'video' ? { gridColumn: '1 / -1' } : undefined}>
+                  <div key={b.id} className={`relative min-w-0 ${b.type === 'heading' ? '' : 'min-h-44'}`} style={b.type === 'heading' || b.type === 'codes' || b.type === 'table' || b.type === 'video' ? { gridColumn: '1 / -1' } : undefined}>
+                    {tileEdit(b.id)}
                     <BlockView block={b} highlight={hl === b.id} />
                   </div>
                 ))}
               </div>)}
+          {node.blocks.length > 0 && editMode && (
+            <button className="mt-3 w-full border-2 border-dashed border-black/15 dark:border-white/15 rounded-xl py-3 opacity-70 hover:opacity-100" onClick={() => setEditor({ id: node.id, tab: 'content' })}>+ הוספת פריט</button>
+          )}
           {node.blocks.length === 0 && editMode && (
             <button className="mt-4 w-full border-2 border-dashed border-black/15 dark:border-white/15 rounded-xl py-6 opacity-70 hover:opacity-100" onClick={() => setEditor({ id: node.id, tab: 'content' })}>+ הוספת תוכן לכרטיסייה</button>
           )}
@@ -184,6 +194,7 @@ export default function NodePage() {
       {!nodeId && <RecentUpdates />}
       {node && !node.private && <Comments nodeId={node.id} />}
 
+      {blockEdit && node && <SingleBlockEditor node={node} blockId={blockEdit} onClose={() => setBlockEdit(null)} />}
       {editor && <NodeEditor nodeId={editor.id} parentId={editor.parentId} initialTab={editor.tab} onClose={() => setEditor(null)} />}
       {moving && <MoveDialog nodeId={moving} onClose={() => setMoving(null)} />}
     </div>

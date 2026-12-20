@@ -124,6 +124,8 @@ export interface ThemeSettings {
   colsDesktop: number
   colsWide: number
   cardMinHeight: number
+  /** תמונת רקע לכל האתר (לא חובה) */
+  bgImage?: string
   /** מילים נרדפות לחיפוש חכם: כל שורה היא קבוצה */
   synonyms: string[][]
 }

@@ -44,7 +44,8 @@ export default function BlockView({ block, highlight }: { block: Block; highligh
     if (b.onClick === 'copy') void doCopy()
     else if (b.onClick === 'open' && isSafeUrl(b.url)) window.open(b.url, '_blank', 'noopener')
   }
-  const clickable = b.onClick === 'copy' || (b.onClick === 'open' && isSafeUrl(b.url))
+  // בקישור – רק הקישור עצמו פותח את האתר, לא כל הריבוע
+  const clickable = b.onClick === 'copy' || (b.onClick === 'open' && isSafeUrl(b.url) && b.type !== 'link')
   const wrapStyle = { background: st.bg || undefined, color: st.color || undefined, textAlign: st.align }
 
   if (b.type === 'codes') return <CodesView block={b} highlight={highlight} />
@@ -67,7 +68,9 @@ export default function BlockView({ block, highlight }: { block: Block; highligh
       break
     case 'link': {
       const ok = isSafeUrl(b.url)
-      const label = (b.content || '').trim()
+      const lines = (b.content || '').trim().split('\n')
+      const label = lines[0].trim()
+      const notes = lines.slice(1).join('\n').trim()
       inner = (
         <>
           {ok ? (
@@ -77,6 +80,7 @@ export default function BlockView({ block, highlight }: { block: Block; highligh
               <ExternalLink size={17} className="shrink-0 mt-1" /><span className="min-w-0">{label || hostOf(b.url!)}</span>
             </a>
           ) : <span className="opacity-60 whitespace-pre-wrap">{b.url ? 'קישור לא תקין' : label}</span>}
+          {notes && <div dir="auto" className="mt-1.5 text-sm opacity-80 whitespace-pre-wrap break-words">{notes}</div>}
           {ok && (
             <div className="mt-2 space-y-1.5">
               <InfoRow label="קישור" value={b.url!} shown={hostOf(b.url!)} copyLabel="הקישור" ltr />
@@ -128,7 +132,7 @@ export default function BlockView({ block, highlight }: { block: Block; highligh
             : 'bg-black/[.02] dark:bg-white/[.03] border border-black/5 dark:border-white/5'
 
   return (
-    <div id={`b-${b.id}`} className={`group relative h-full rounded-xl p-3 sm:p-4 ${box} ${clickable ? 'cursor-pointer active:scale-[.99] transition' : ''} ${b.onClick === 'copy' || (TEXTY.includes(b.type) && plain(b).trim()) ? 'pt-8 sm:pt-8' : ''} ${highlight ? 'hl-flash' : ''}`}
+    <div id={`b-${b.id}`} className={`group relative h-full rounded-xl p-4 sm:p-5 ${box} ${clickable ? 'cursor-pointer active:scale-[.99] transition' : ''} ${b.onClick === 'copy' || (TEXTY.includes(b.type) && plain(b).trim()) ? 'pt-8 sm:pt-8' : ''} ${highlight ? 'hl-flash' : ''}`}
       style={wrapStyle} onClick={clickable ? onClick : undefined} role={clickable ? 'button' : undefined} tabIndex={clickable ? 0 : undefined}
       onKeyDown={(e) => clickable && (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), onClick())}>
       {b.onClick === 'copy' && (
@@ -221,7 +225,7 @@ function LoginRows({ username, password }: { username?: string; password?: strin
   const [show, setShow] = useState(false)
   return (
     <div className="mt-1.5 space-y-1.5">
-      {username && <InfoRow label="משתמש" value={username} shown={username} copyLabel="שם המשתמש" ltr />}
+      {username && <InfoRow label="שם משתמש" value={username} shown={username} copyLabel="שם המשתמש" ltr />}
       {password && <InfoRow label="סיסמה" value={password} shown={show ? password : '••••••••'} copyLabel="הסיסמה" ltr
         extra={<button type="button" className="shrink-0 opacity-70 hover:opacity-100" onClick={() => setShow((v) => !v)} aria-label={show ? 'הסתרה' : 'הצגה'}>{show ? <EyeOff size={15} /> : <Eye size={15} />}</button>} />}
     </div>

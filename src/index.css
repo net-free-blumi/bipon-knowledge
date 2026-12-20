@@ -22,6 +22,9 @@ body {
   overflow-x: hidden;
 }
 * { box-sizing: border-box; }
+/* סמן יד על כל מה שאפשר ללחוץ עליו */
+button:not(:disabled), [role="button"], [role="link"], a[href], select, summary, label:has(> input[type="checkbox"]), input[type="color"], input[type="file"] { cursor: pointer; }
+body { background-image: var(--bg-image, none); background-size: cover; background-position: center; background-attachment: fixed; }
 
 @layer components {
 .btn { display:inline-flex; align-items:center; gap:.4rem; justify-content:center; border-radius:.75rem; padding:.5rem .9rem; font-weight:500; min-height:40px; transition: background .15s, opacity .15s; cursor:pointer; user-select:none; }

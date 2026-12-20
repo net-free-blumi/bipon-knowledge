@@ -65,6 +65,7 @@ export default function TopBar() {
                   : <Check size={18} className="text-emerald-500 opacity-70" />}
           </div>
 
+          {!isViewer && <Link to="/design" className="icon-btn" title="עיצוב האתר (רקע, צבעים, גודל כרטיסיות)"><Palette size={20} /></Link>}
           <Link to="/favorites" className="icon-btn hidden md:inline-flex" title="מועדפים"><Star size={20} /></Link>
           <Link to="/history" className="icon-btn hidden md:inline-flex" title="היסטוריית שינויים"><History size={20} /></Link>
 
