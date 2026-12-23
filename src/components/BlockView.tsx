@@ -186,7 +186,7 @@ function OpenBlock({ block, highlight, onItemAction, onPatch }: { block: Block; 
       : b.type === 'info' ? 'bg-sky-50 dark:bg-sky-500/10 border border-sky-200 dark:border-sky-400/30'
         : b.type === 'code' ? 'bg-slate-900 text-emerald-300 border border-slate-700'
           : b.type === 'copy' ? 'bg-indigo-50 dark:bg-indigo-500/10 border border-indigo-200 dark:border-indigo-400/30'
-            : 'bg-black/[.02] dark:bg-white/[.03] border border-black/5 dark:border-white/5'
+            : 'bg-black/[.02] dark:bg-white/[.03] border border-black/20 dark:border-white/25'
 
   return (
     <Surface.Provider value={surface}>
@@ -233,7 +233,7 @@ function CodesView({ block, highlight, onItemAction, onPatch }: { block: Block; 
   }
   return (
     <Surface.Provider value={surface}>
-    <div id={`b-${block.id}`} data-own-color={own} className={`min-w-0 overflow-hidden [overflow-wrap:anywhere] rounded-xl p-3 sm:p-4 bg-black/[.02] dark:bg-white/[.03] border border-black/5 dark:border-white/10 ${highlight ? 'hl-flash' : ''}`}
+    <div id={`b-${block.id}`} data-own-color={own} className={`min-w-0 overflow-hidden [overflow-wrap:anywhere] rounded-xl p-3 sm:p-4 bg-black/[.02] dark:bg-white/[.03] border border-black/20 dark:border-white/25 ${highlight ? 'hl-flash' : ''}`}
       style={wrapStyle}>
       {E ? <InlineText value={block.content} placeholder="+ כותרת לרשימה" className="font-bold text-lg mb-3" onSave={(content) => onPatch!({ content })} />
         : block.content && <div className="font-bold text-lg mb-3 break-words" dir="auto">{block.content}</div>}
@@ -422,7 +422,7 @@ function PhonesView({ block, highlight, onItemAction, onPatch }: { block: Block;
   const upd = (id: string, p: Partial<CodeItem>) => onPatch!({ items: items.map((x) => (x.id === id ? { ...x, ...p } : x)) })
   const copy = async (num: string) => { const ok = await copyText(num.trim()); toast(ok ? `המספר ${num.trim()} הועתק ✓` : 'ההעתקה נכשלה', ok ? 'ok' : 'err') }
   return (
-    <div id={`b-${block.id}`} data-own-color={own} className={`h-full min-w-0 overflow-hidden rounded-xl p-4 sm:p-5 bg-black/[.02] dark:bg-white/[.03] border border-black/5 dark:border-white/5 ${highlight ? 'hl-flash' : ''}`}
+    <div id={`b-${block.id}`} data-own-color={own} className={`h-full min-w-0 overflow-hidden rounded-xl p-4 sm:p-5 bg-black/[.02] dark:bg-white/[.03] border border-black/20 dark:border-white/25 ${highlight ? 'hl-flash' : ''}`}
       style={wrapStyle}>
       {E ? <InlineText value={block.content} placeholder="+ כותרת (לא חובה)" className="font-bold mb-2" onSave={(content) => onPatch!({ content })} />
         : block.content && <div className="font-bold mb-2 break-words" dir="auto">{block.content}</div>}

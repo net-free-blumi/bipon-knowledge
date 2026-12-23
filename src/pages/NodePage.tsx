@@ -16,6 +16,7 @@ import { useStore } from '../state/store'
 import { useAuth } from '../state/auth'
 import { childrenOf, isVisible, pathTo } from '../lib/tree'
 import CardGrid from '../components/CardGrid'
+import { usePackedGrid } from '../components/hooks'
 import BlockView from '../components/BlockView'
 import NodeEditor, { SingleBlockEditor, SingleCodeEditor } from '../components/NodeEditor'
 import MoveDialog from '../components/MoveDialog'
@@ -241,6 +242,7 @@ export default function NodePage() {
   const kids = useMemo(() => childrenOf(nodes, nodeId), [nodes, nodeId])
   const pinned = useMemo(() => (nodeId ? [] : [...nodes.values()].filter((n) => n.pinned && isVisible(nodes, n))), [nodes, nodeId])
   const lock = nodeId ? locks[nodeId] : undefined
+  const tilesRef = usePackedGrid<HTMLDivElement>(node?.style.blockLayout !== 'list', editMode ? 20 : 12)
   const lockedByOther = lock && lock.uid !== actor?.uid && lock.expiresAt > Date.now()
   const pendingHere = pending.filter((p) => p.ops.some((o) => o.id === nodeId || (o.after as { parentId?: string } | null)?.parentId === nodeId))
 
@@ -312,7 +314,7 @@ export default function NodePage() {
             <DndContext sensors={sensors} collisionDetection={closestCenter}
               onDragEnd={(e: DragEndEvent) => { if (e.over && e.active.id !== e.over.id) void blocksChange((bs) => arrayMove(bs, bs.findIndex((x) => x.id === e.active.id), bs.findIndex((x) => x.id === e.over!.id)), `סידור פריטים ב"${node.title}"`) }}>
               <SortableContext items={node.blocks.map((b) => b.id)} strategy={node.style.blockLayout === 'list' ? verticalListSortingStrategy : rectSortingStrategy}>
-                <div className={node.style.blockLayout === 'list' ? `mt-5 ${editMode ? 'space-y-5' : 'space-y-3'}` : `mt-5 grid ${editMode ? 'gap-x-3 gap-y-5' : 'gap-3'}`}
+                <div ref={tilesRef} className={node.style.blockLayout === 'list' ? `mt-5 ${editMode ? 'space-y-5' : 'space-y-3'}` : 'mt-5 grid pack-grid gap-x-3'}
                   style={node.style.blockLayout === 'list' ? undefined : { gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 300px), 1fr))' }}>
                   {node.blocks.map((b) => (
                     <SortableTile key={b.id} id={b.id} disabled={!editMode}

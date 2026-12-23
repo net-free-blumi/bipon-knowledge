@@ -84,6 +84,10 @@ button:not(:disabled), [role="button"], [role="link"], a[href], select, summary,
 [data-own-color] :is(.opacity-75, .opacity-80) { opacity: 1; }
 [data-own-color] .tint { color: inherit; }
 
+/* גריד צמוד (usePackedGrid): גובה כל ריבוע לפי התוכן שלו, בלי להימתח לגובה השכן */
+.pack-grid { align-items: start; row-gap: 0 !important; grid-auto-rows: 4px !important; }
+.pack-grid > * { grid-row-end: span var(--rows, 1); }
+
 /* תוכן עשיר */
 .rich { overflow-wrap:anywhere; line-height:1.65; }
 .rich p { margin:.25rem 0; }

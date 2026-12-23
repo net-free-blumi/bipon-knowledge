@@ -5,7 +5,7 @@
  *  – גרירה לפס "העבר אל" שמופיע למעלה בזמן גרירה → העברה לרמה עליונה יותר
  *  – ידית שינוי גודל בפינת הכרטיסייה (מצב עריכה)
  */
-import { useMemo, useRef, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import {
   DndContext, DragOverlay, PointerSensor, TouchSensor, useDraggable, useDroppable, useSensor, useSensors, pointerWithin,
@@ -24,7 +24,7 @@ import { InlineText } from './Inline'
 import { AlignButtons } from './Img'
 import { childrenOf, pathTo } from '../lib/tree'
 import { duplicateOps, moveOps, reorderOps, softDeleteOps, updateNodeOp } from '../lib/ops'
-import { useCols, useWidth } from './hooks'
+import { useCols, usePackedGrid, useWidth } from './hooks'
 import { legible, textOn } from '../lib/contrast'
 import { useCardColor } from './surface'
 import { revealElement } from '../lib/util'
@@ -54,7 +54,9 @@ export default function CardGrid({ parentId, onEdit, onMove, columns }: {
   const cols = useCols(columns)
   const [activeId, setActiveId] = useState<string | null>(null)
   const [target, setTarget] = useState<{ id: string; zone: Zone } | null>(null)
-  const gridRef = useRef<HTMLDivElement>(null)
+  // כרטיסייה שמציגה את התוכן שלה יכולה להיות ארוכה מאוד; השכנות שלה לא צריכות להימתח איתה
+  const packed = items.some((n) => n.style.showContent && n.blocks.length > 0)
+  const gridRef = usePackedGrid<HTMLDivElement>(packed, theme.gap)
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 8 } }),
     useSensor(TouchSensor, { activationConstraint: { delay: 220, tolerance: 8 } }),
@@ -126,9 +128,9 @@ export default function CardGrid({ parentId, onEdit, onMove, columns }: {
           <span className="text-xs opacity-75 self-center">או שחררו במרכז כרטיסייה כדי להכניס אותה לתוכה</span>
         </div>
       )}
-      <div ref={gridRef} className="grid" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, gap: theme.gap, gridAutoRows: `minmax(${theme.cardMinHeight}px, auto)`, gridAutoFlow: 'dense' }}>
+      <div ref={gridRef} className={`grid ${packed ? 'pack-grid' : ''}`} style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, gap: theme.gap, gridAutoRows: `minmax(${theme.cardMinHeight}px, auto)`, gridAutoFlow: 'dense' }}>
         {items.map((n) => (
-          <Card key={n.id} node={n} cols={cols} gridRef={gridRef} editMode={editMode} dragging={activeId === n.id}
+          <Card key={n.id} node={n} cols={cols} packed={packed} gridRef={gridRef} editMode={editMode} dragging={activeId === n.id}
             target={target?.id === n.id ? target.zone : null} onEdit={onEdit} onMove={onMove} onResize={resize} />
         ))}
       </div>
@@ -193,8 +195,8 @@ function CardFace({ node, overlay, onRename }: { node: KNode; overlay?: boolean;
   )
 }
 
-function Card({ node, cols, gridRef, editMode, dragging, target, onEdit, onMove, onResize }: {
-  node: KNode; cols: number; gridRef: React.RefObject<HTMLDivElement | null>; editMode: boolean; dragging: boolean; target: Zone | null
+function Card({ node, cols, packed, gridRef, editMode, dragging, target, onEdit, onMove, onResize }: {
+  node: KNode; cols: number; packed: boolean; gridRef: React.RefObject<HTMLDivElement | null>; editMode: boolean; dragging: boolean; target: Zone | null
   onEdit: (id: string, tab?: 'content' | 'details' | 'design') => void; onMove: (id: string) => void
   onResize: (n: KNode, c: number, r: number) => void
 }) {
@@ -265,8 +267,8 @@ function Card({ node, cols, gridRef, editMode, dragging, target, onEdit, onMove,
 
   return (
     <div id={`c-${node.id}`} ref={(el) => { drop.setNodeRef(el); drag.setNodeRef(el) }}
-      className={`relative group min-w-0 transition-[outline] ${dragging ? 'opacity-30' : ''} ${target === 'into' ? 'outline-4 outline-dashed outline-[var(--primary)] outline-offset-2 rounded-[var(--radius)]' : ''}`}
-      style={{ gridColumn: `span ${colSpan}`, gridRow: `span ${rowSpan}` }}
+      className={`relative group min-w-0 ${packed ? 'flex' : ''} transition-[outline] ${dragging ? 'opacity-30' : ''} ${target === 'into' ? 'outline-4 outline-dashed outline-[var(--primary)] outline-offset-2 rounded-[var(--radius)]' : ''}`}
+      style={{ gridColumn: `span ${colSpan}`, ...(packed ? { minHeight: rowSpan * theme.cardMinHeight + (rowSpan - 1) * theme.gap } : { gridRow: `span ${rowSpan}` }) }}
       onDragOver={(e) => { if (editMode && e.dataTransfer.types.includes('Files')) { e.preventDefault(); setImgDrop(true) } }}
       onDragLeave={() => setImgDrop(false)}
       onDrop={async (e) => {
@@ -285,7 +287,7 @@ function Card({ node, cols, gridRef, editMode, dragging, target, onEdit, onMove,
       {imgDrop && <div className="absolute inset-0 z-20 rounded-[var(--radius)] border-4 border-dashed border-[var(--primary)] bg-[var(--primary)]/20 flex flex-col items-center justify-center text-sm font-bold text-white pointer-events-none" style={{ textShadow: '0 1px 3px #000' }}><span>⬆ למעלה = אייקון</span><span>באמצע/למטה = רקע</span></div>}
       {target === 'before' && <div className="absolute -right-2 top-0 bottom-0 w-1 rounded bg-[var(--primary)] z-10" />}
       {target === 'after' && <div className="absolute -left-2 top-0 bottom-0 w-1 rounded bg-[var(--primary)] z-10" />}
-      <div role="link" tabIndex={0} className={`block w-full h-full text-start rounded-[var(--radius)] cursor-pointer ${node.style.showContent ? '' : 'hover:-translate-y-0.5'} transition-transform focus-visible:outline-2 focus-visible:outline-[var(--primary)]`}
+      <div role="link" tabIndex={0} className={`block w-full min-w-0 ${packed ? '' : 'h-full'} text-start rounded-[var(--radius)] cursor-pointer ${node.style.showContent ? '' : 'hover:-translate-y-0.5'} transition-transform focus-visible:outline-2 focus-visible:outline-[var(--primary)]`}
         onClick={() => nav(`/n/${node.id}`)} onKeyDown={(e) => { if (e.key === 'Enter' && e.target === e.currentTarget) nav(`/n/${node.id}`) }}>
         <CardFace node={node} onRename={editMode && isAdmin ? (t) => void change([updateNodeOp(node, { ...node, title: t })], `שינוי שם ל"${t}"`, 'edit') : undefined} />
       </div>
