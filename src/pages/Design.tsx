@@ -12,6 +12,7 @@ import { defaultTheme } from '../lib/data'
 import { ImagePick } from '../components/NodeEditor'
 import { SITE_BG_MAX } from '../lib/image'
 import { applyTheme, themeToDoc } from '../lib/applyTheme'
+import { minCardOpacity, readableCard } from '../lib/contrast'
 
 export default function Design() {
   const { theme, change, prefs, setPrefs, dark } = useStore()
@@ -24,6 +25,8 @@ export default function Design() {
   useEffect(() => { applyTheme(t, dark) }, [t, dark])
   useEffect(() => () => applyTheme(theme, dark), [theme, dark])
   useEffect(() => { if (location.hash === '#bg') document.getElementById('bg')?.scrollIntoView({ behavior: 'smooth' }) }, [])
+  // מתחת לאטימות הזו הטקסט כבר לא נקרא על כל תמונה
+  const minOpacity = minCardOpacity(readableCard(dark ? t.cardBgDark : t.cardBg), t.bgDim)
   const dirty = JSON.stringify(t) !== JSON.stringify(theme)
 
   const save = async () => {
@@ -34,10 +37,10 @@ export default function Design() {
 
   return (
     <div className="space-y-6 max-w-4xl">
-      <h1 className="text-2xl font-bold">עיצוב ותצוגה</h1>
+      <h1 className="on-page text-2xl font-bold">עיצוב ותצוגה</h1>
 
       <section className="panel p-4 shadow-sm space-y-4">
-        <h2 className="font-semibold">👤 ההעדפות שלי <span className="text-xs font-normal opacity-60">(משפיע רק עליך)</span></h2>
+        <h2 className="font-semibold">👤 ההעדפות שלי <span className="text-xs font-normal opacity-75">(משפיע רק עליך)</span></h2>
         <div className="grid sm:grid-cols-2 gap-4">
           <Field label="מצב תצוגה">
             <select className="input" value={prefs.dark === null ? 'auto' : prefs.dark ? 'dark' : 'light'} onChange={(e) => setPrefs({ dark: e.target.value === 'auto' ? null : e.target.value === 'dark' })}>
@@ -49,13 +52,13 @@ export default function Design() {
       </section>
 
       <section className="panel p-4 shadow-sm space-y-4" id="bg">
-        <h2 className="font-semibold">🖼️ תמונת רקע לאתר <span className="text-xs font-normal opacity-60">(השינויים נראים מיד · נשמרים בלחיצה על "{isAdmin ? 'שמירה לכולם' : 'שליחה לאישור'}")</span></h2>
+        <h2 className="font-semibold">🖼️ תמונת רקע לאתר <span className="text-xs font-normal opacity-75">(השינויים נראים מיד · נשמרים בלחיצה על "{isAdmin ? 'שמירה לכולם' : 'שליחה לאישור'}")</span></h2>
         <ImagePick label="בחירת תמונה (אפשר גם לגרור לכאן)" value={t.bgImage} max={SITE_BG_MAX} preview={t.bgImage ? <img src={t.bgImage} alt="" className="h-20 w-36 object-cover rounded-lg" /> : null} onChange={(bgImage) => set({ bgImage })} />
         {t.bgImage && (
           <div className="grid sm:grid-cols-2 gap-5">
             <Range label="הכהיית התמונה (כדי שהטקסט ייקרא טוב)" value={t.bgDim ?? 0} min={0} max={90} unit="%" onChange={(bgDim) => set({ bgDim })} />
             <Range label="טשטוש התמונה" value={t.bgBlur ?? 0} min={0} max={20} unit="px" onChange={(bgBlur) => set({ bgBlur })} />
-            <Range label="אטימות הכרטיסיות מעל התמונה" value={t.cardOpacity ?? 100} min={40} max={100} unit="%" onChange={(cardOpacity) => set({ cardOpacity })} />
+            <Range label="אטימות הכרטיסיות מעל התמונה" value={Math.max(t.cardOpacity ?? 100, minOpacity)} min={minOpacity} max={100} unit="%" onChange={(cardOpacity) => set({ cardOpacity })} />
             <Field label="איך התמונה ממלאת את המסך">
               <select className="input" value={t.bgFit ?? 'cover'} onChange={(e) => set({ bgFit: e.target.value as ThemeSettings['bgFit'] })}>
                 <option value="cover">ממלאת את כל המסך (מומלץ)</option><option value="contain">כל התמונה נראית</option><option value="stretch">מתיחה לגודל המסך</option><option value="repeat">חזרה כמו טפט</option>
@@ -68,7 +71,7 @@ export default function Design() {
             </Field>
             <div className="flex items-end gap-2">
               <button className="btn btn-soft" onClick={() => set({ bgDim: 0, bgBlur: 0, cardOpacity: 100, bgFit: 'cover', bgPos: 'center' })}>איפוס הגדרות התמונה</button>
-              <button className="btn btn-soft text-red-600" onClick={() => set({ bgImage: undefined })}>הסרת התמונה</button>
+              <button className="btn btn-soft text-danger" onClick={() => set({ bgImage: undefined })}>הסרת התמונה</button>
             </div>
           </div>
         )}
@@ -79,7 +82,7 @@ export default function Design() {
       </section>
 
       <section className="panel p-4 shadow-sm space-y-5">
-        <h2 className="font-semibold">🎨 עיצוב כללי <span className="text-xs font-normal opacity-60">(משפיע על כל העובדים{!isAdmin && ' · יישלח לאישור המנהל'})</span></h2>
+        <h2 className="font-semibold">🎨 עיצוב כללי <span className="text-xs font-normal opacity-75">(משפיע על כל העובדים{!isAdmin && ' · יישלח לאישור המנהל'})</span></h2>
         <div className="grid sm:grid-cols-2 gap-5">
           <ColorField label="צבע ראשי" value={t.primary} onChange={(primary) => set({ primary: primary || defaultTheme.primary })} />
           <ColorField label="רקע האתר (בהיר)" value={t.background} onChange={(background) => set({ background: background || defaultTheme.background })} />

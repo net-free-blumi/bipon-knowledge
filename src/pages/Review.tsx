@@ -69,39 +69,39 @@ export default function Review() {
     <div className="space-y-5">
       {isAdmin && <AdminOnlyBanner text="אישור הצעות מוצג רק למנהלים. עובדים רואים כאן רק את ההצעות שלהם." />}
       <div className="flex items-center justify-between gap-2 flex-wrap">
-        <h1 className="text-2xl font-bold">{isAdmin ? 'אישור הצעות שינוי' : 'ההצעות שלי'}</h1>
+        <h1 className="on-page text-2xl font-bold">{isAdmin ? 'אישור הצעות שינוי' : 'ההצעות שלי'}</h1>
         {isAdmin && pending.length > 1 && <button className="btn btn-primary" onClick={approveAll}><Check size={18} />אישור הכל</button>}
       </div>
-      {!isAdmin && <p className="text-sm opacity-70">כל שינוי שאתם עושים נשלח למנהל לאישור, ומופיע אצל כולם ברגע שהוא מאושר.</p>}
+      {!isAdmin && <p className="on-page text-sm">כל שינוי שאתם עושים נשלח למנהל לאישור, ומופיע אצל כולם ברגע שהוא מאושר.</p>}
 
       <section className="space-y-3">
-        <h2 className="font-semibold opacity-80">ממתינות ({pending.length})</h2>
+        <h2 className="on-page font-semibold">ממתינות ({pending.length})</h2>
         {pending.length === 0 && <Empty icon="🎉" text="אין הצעות ממתינות" />}
         {pending.map((p) => (
           <article key={p.id} className="panel p-4 shadow-sm space-y-3">
             <header className="flex items-center gap-2 flex-wrap">
               <Avatar src={p.authorPhoto} name={p.authorName} size={34} />
               <div className="flex-1 min-w-0"><div className="font-semibold">{p.summary}</div>
-                <div className="text-xs opacity-60">{p.authorName} · {formatTime(p.createdAt)} · {p.ops.length} שינויים</div></div>
+                <div className="text-xs opacity-75">{p.authorName} · {formatTime(p.createdAt)} · {p.ops.length} שינויים</div></div>
               {isAdmin ? <>
                 <button className="btn btn-primary" disabled={busy === p.id} onClick={() => approve(p)}><Check size={18} />אישור</button>
                 <button className="btn btn-soft" disabled={busy === p.id} onClick={() => reject(p)}><X size={18} />דחייה</button>
               </> : <button className="btn btn-soft" onClick={() => void cancelProposal(p)}>ביטול ההצעה</button>}
             </header>
             <div className="space-y-2">{p.ops.slice(0, 30).map((op, i) => <OpDiff key={i} op={op} />)}
-              {p.ops.length > 30 && <div className="text-sm opacity-60">ועוד {p.ops.length - 30} שינויים…</div>}</div>
+              {p.ops.length > 30 && <div className="text-sm opacity-75">ועוד {p.ops.length - 30} שינויים…</div>}</div>
           </article>
         ))}
       </section>
 
       <section className="space-y-2">
-        <h2 className="font-semibold opacity-80">טופלו לאחרונה</h2>
+        <h2 className="on-page font-semibold">טופלו לאחרונה</h2>
         {done.map((p) => (
           <div key={p.id} className="panel px-4 py-3 shadow-sm flex items-center gap-2 text-sm flex-wrap">
             <span className="shrink-0">{STATUS[p.status]}</span>
             <span className="flex-1 min-w-0 truncate">{p.summary}</span>
-            <span className="opacity-60 text-xs">{p.authorName} · {formatTime(p.reviewedAt ?? p.createdAt)}</span>
-            {p.reviewerNote && <div className="w-full text-xs opacity-70">הערת המנהל: {p.reviewerNote}</div>}
+            <span className="opacity-75 text-xs">{p.authorName} · {formatTime(p.reviewedAt ?? p.createdAt)}</span>
+            {p.reviewerNote && <div className="w-full text-xs opacity-80">הערת המנהל: {p.reviewerNote}</div>}
           </div>
         ))}
       </section>

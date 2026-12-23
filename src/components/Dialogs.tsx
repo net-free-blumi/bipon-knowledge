@@ -71,8 +71,8 @@ function DialogBox({ r }: { r: Req }) {
   return (
     <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/45 backdrop-blur-[2px]" onMouseDown={() => done(r.id, cancelVal)}>
       <div role="alertdialog" aria-modal="true" onMouseDown={(e) => e.stopPropagation()}
-        className="panel dark:text-slate-100 w-full max-w-sm shadow-2xl p-5 text-center pop-in">
-        <div className={`mx-auto mb-3 w-12 h-12 rounded-full flex items-center justify-center ${r.danger ? 'bg-red-100 text-red-600 dark:bg-red-500/15' : 'bg-[var(--primary)]/10 text-[var(--primary)]'}`}>
+        className="panel w-full max-w-sm shadow-2xl p-5 text-center pop-in">
+        <div className={`mx-auto mb-3 w-12 h-12 rounded-full flex items-center justify-center ${r.danger ? 'bg-red-100 text-red-700 dark:bg-red-500/15 dark:text-red-300' : 'bg-[var(--primary)]/10 text-primary'}`}>
           <Icon size={24} />
         </div>
         <div className="font-bold text-lg leading-snug break-words">{r.title}</div>

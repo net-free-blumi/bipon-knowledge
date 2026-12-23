@@ -46,20 +46,20 @@ export default function Diag() {
 
   return (
     <div className="space-y-4 max-w-3xl">
-      <h1 className="text-2xl font-bold">🔌 בדיקת חיבור</h1>
-      <p className="text-sm opacity-70">הבדיקה מנסה להגיע לכל שירות בנפרד. אם משהו נכשל – צלמו את המסך הזה ושלחו.</p>
+      <h1 className="on-page text-2xl font-bold">🔌 בדיקת חיבור</h1>
+      <p className="on-page text-sm">הבדיקה מנסה להגיע לכל שירות בנפרד. אם משהו נכשל – צלמו את המסך הזה ושלחו.</p>
       <div className="panel shadow-sm divide-y divide-black/5 dark:divide-white/10">
         {rows.map((r) => (
           <div key={r.name} className="px-4 py-3 flex gap-3 items-start">
             <span className="text-xl">{r.ok === null ? '⏳' : r.ok ? '✅' : '❌'}</span>
             <div className="flex-1 min-w-0">
-              <div className="font-medium">{r.name} {r.ms !== undefined && <span className="text-xs opacity-60">({r.ms}ms)</span>}</div>
-              {r.detail && <div className="text-xs opacity-70 break-all" dir="auto">{r.detail}</div>}
+              <div className="font-medium">{r.name} {r.ms !== undefined && <span className="text-xs opacity-75">({r.ms}ms)</span>}</div>
+              {r.detail && <div className="text-xs opacity-80 break-all" dir="auto">{r.detail}</div>}
             </div>
           </div>
         ))}
       </div>
-      <div className="text-xs opacity-60" dir="ltr">project: {firebaseConfig.projectId} · db: {firebaseConfig.databaseURL} · {navigator.userAgent}</div>
+      <div className="on-page text-xs" dir="ltr">project: {firebaseConfig.projectId} · db: {firebaseConfig.databaseURL} · {navigator.userAgent}</div>
       <button className="btn btn-primary" disabled={running} onClick={run}>{running ? 'בודק…' : 'בדיקה חוזרת'}</button>
     </div>
   )

@@ -106,13 +106,13 @@ export default function NodeEditor({ nodeId, parentId, onClose, initialTab = 'co
     <Modal open onClose={onClose} wide
       title={<span className="flex items-center gap-2">{draft.icon} {isNew ? 'כרטיסייה חדשה' : `עריכת ${original!.title}`}</span>}
       footer={<>
-        {!isAdmin && !readOnly && <span className="text-xs opacity-70 self-center ml-auto">השינוי יישלח לאישור המנהל</span>}
+        {!isAdmin && !readOnly && <span className="text-xs opacity-80 self-center ml-auto">השינוי יישלח לאישור המנהל</span>}
         <button className="btn btn-soft" onClick={onClose}>ביטול</button>
         <button className="btn btn-primary" disabled={readOnly || saving} onClick={save}>
           {saving ? 'שומר…' : isAdmin ? 'שמירה' : 'שליחה לאישור'}
         </button>
       </>}>
-      {lockState === 'pending' && <div className="mb-3 text-sm opacity-70">בודק נעילה…</div>}
+      {lockState === 'pending' && <div className="mb-3 text-sm opacity-80">בודק נעילה…</div>}
       {lockState === 'denied' && (
         <div className="mb-3 p-3 rounded-xl bg-amber-100 text-amber-900 flex items-center gap-2">
           <Lock size={18} /> {holder} עורך את הכרטיסייה הזו כרגע. אפשר לצפות, ואפשר לערוך אחרי שישחרר.
@@ -125,7 +125,7 @@ export default function NodeEditor({ nodeId, parentId, onClose, initialTab = 'co
       )}
       <div className="flex gap-1 mb-4 p-1 rounded-xl bg-black/5 dark:bg-white/5 w-fit">
         {(['content', 'details', 'design'] as Tab[]).map((t) => (
-          <button key={t} onClick={() => setTab(t)} className={`px-4 py-1.5 rounded-lg text-sm font-medium ${tab === t ? 'bg-[var(--card)] shadow' : 'opacity-70'}`}>
+          <button key={t} onClick={() => setTab(t)} className={`px-4 py-1.5 rounded-lg text-sm font-medium ${tab === t ? 'on-card shadow' : 'opacity-80'}`}>
             {t === 'content' ? 'תוכן' : t === 'details' ? 'פרטים ותגיות' : 'עיצוב'}
           </button>
         ))}
@@ -152,7 +152,7 @@ export default function NodeEditor({ nodeId, parentId, onClose, initialTab = 'co
         {tab === 'content' && (
           <div className="space-y-3">
             {draft.blocks.length > 1 && <BulkColors blocks={draft.blocks} onApply={(fn) => setBlocks((bs) => bs.map(fn))} />}
-            {draft.blocks.length === 0 && <div className="text-center opacity-60 py-6">עדיין אין תוכן. הוסיפו בלוק למטה 👇</div>}
+            {draft.blocks.length === 0 && <div className="text-center opacity-75 py-6">עדיין אין תוכן. הוסיפו בלוק למטה 👇</div>}
             <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
               <SortableContext items={draft.blocks.map((b) => b.id)} strategy={verticalListSortingStrategy}>
                 {draft.blocks.map((b, i) => (
@@ -174,7 +174,7 @@ export default function NodeEditor({ nodeId, parentId, onClose, initialTab = 'co
               </div>
             )}
             <div className="pt-2">
-              <div className="text-sm opacity-70 mb-2 flex items-center gap-1"><Plus size={14} /> הוספת בלוק</div>
+              <div className="text-sm opacity-80 mb-2 flex items-center gap-1"><Plus size={14} /> הוספת בלוק</div>
               <div className="flex flex-wrap gap-2">
                 {(Object.keys(BLOCK_LABELS) as BlockType[]).map((t) => (
                   <button key={t} className="btn btn-soft !min-h-9 !py-1 text-sm" onClick={() => addBlock(t)}>{BLOCK_ICONS[t]} {BLOCK_LABELS[t]}</button>
@@ -206,7 +206,7 @@ export default function NodeEditor({ nodeId, parentId, onClose, initialTab = 'co
             </label>
             <label className="flex items-center gap-2 rounded-xl border border-black/10 dark:border-white/10 p-3 cursor-pointer">
               <input type="checkbox" className="w-5 h-5" checked={!!draft.style.showContent} onChange={(e) => setStyle({ showContent: e.target.checked })} />
-              <span><b>להציג את התוכן על הכרטיס</b><br /><span className="text-sm opacity-70">הפרטים יופיעו ישר בדף, בלי להיכנס לכרטיסייה</span></span>
+              <span><b>להציג את התוכן על הכרטיס</b><br /><span className="text-sm opacity-80">הפרטים יופיעו ישר בדף, בלי להיכנס לכרטיסייה</span></span>
             </label>
             <Range label="רוחב (עמודות)" value={draft.style.colSpan || 1} min={1} max={6} onChange={(colSpan) => setStyle({ colSpan })} />
             <Range label="גובה (שורות)" value={draft.style.rowSpan || 1} min={1} max={4} onChange={(rowSpan) => setStyle({ rowSpan })} />
@@ -258,7 +258,7 @@ function BulkColors({ blocks, onApply }: { blocks: Block[]; onApply: (fn: (b: Bl
         </label>
         <ColorField label="רקע" value={bg} onChange={(v) => { setBg(v); apply({ bg: v }) }} />
         <ColorField label="צבע טקסט" value={color} onChange={(v) => { setColor(v); apply({ color: v }) }} />
-        <div className="text-xs opacity-60">משתנה מיד ב-{count} פריטים. לסיום לוחצים "שמירה".</div>
+        <div className="text-xs opacity-75">משתנה מיד ב-{count} פריטים. לסיום לוחצים "שמירה".</div>
       </div>
     </details>
   )
@@ -283,10 +283,10 @@ export function ImagePick({ label, value, max, preview, onChange }: { label: str
         {value && preview}
         <input ref={ref} type="file" accept="image/*" hidden onChange={(e) => { void take(e.target.files?.[0]); e.target.value = '' }} />
         <button type="button" className="btn btn-soft" onClick={() => ref.current?.click()}>🖼️ {value ? 'החלפה' : 'בחירת תמונה'}</button>
-        {value && <button type="button" className="btn btn-soft text-red-600" onClick={() => onChange(undefined)}>הסרה</button>}
-        <span className="text-xs opacity-60 hidden sm:inline">או לגרור לכאן תמונה</span>
+        {value && <button type="button" className="btn btn-soft text-danger" onClick={() => onChange(undefined)}>הסרה</button>}
+        <span className="text-xs opacity-75 hidden sm:inline">או לגרור לכאן תמונה</span>
       </div>
-      {err && <div className="text-xs text-red-600 mt-1">{err}</div>}
+      {err && <div className="text-xs text-danger mt-1">{err}</div>}
     </div>
   )
 }
@@ -315,7 +315,7 @@ export function SingleBlockEditor({ node, blockId, onClose }: { node: KNode; blo
   return (
     <Modal open onClose={onClose} title={<span>✏️ עריכת פריט – {node.title}</span>}
       footer={<>
-        {!isAdmin && <span className="text-xs opacity-70 self-center ml-auto">השינוי יישלח לאישור המנהל</span>}
+        {!isAdmin && <span className="text-xs opacity-80 self-center ml-auto">השינוי יישלח לאישור המנהל</span>}
         <button className="btn btn-soft" onClick={onClose}>ביטול</button>
         <button className="btn btn-primary" disabled={saving} onClick={save}>{saving ? 'שומר…' : isAdmin ? 'שמירה' : 'שליחה לאישור'}</button>
       </>}>
@@ -364,7 +364,7 @@ export function SingleCodeEditor({ node, blockId, itemId, onClose }: { node: KNo
           void askConfirm('למחוק את הקוד הזה?', { okText: 'כן, למחוק', danger: true })
             .then((ok) => { if (ok) void commit(items.filter((x) => x.id !== it.id), `מחיקת קוד מ"${node.title}"`) })
         }}>מחיקה</button>}
-        {!isAdmin && <span className="text-xs opacity-70 self-center">השינוי יישלח לאישור המנהל</span>}
+        {!isAdmin && <span className="text-xs opacity-80 self-center">השינוי יישלח לאישור המנהל</span>}
         <button className="btn btn-soft" onClick={onClose}>ביטול</button>
         <button className="btn btn-primary" disabled={saving} onClick={save}>{saving ? 'שומר…' : isAdmin ? 'שמירה' : 'שליחה לאישור'}</button>
       </>}>

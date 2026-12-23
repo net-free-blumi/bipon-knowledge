@@ -19,7 +19,7 @@ function Row({ label, before, after }: { label: string; before: string; after: s
   if (before === after) return null
   return (
     <div className="grid grid-cols-[90px_1fr] gap-2 text-sm py-1">
-      <div className="opacity-60">{label}</div>
+      <div className="opacity-75">{label}</div>
       <div className="min-w-0 space-y-1">
         {before && <div className="rounded-md bg-red-50 dark:bg-red-500/10 text-red-800 dark:text-red-300 px-2 py-0.5 line-through decoration-red-400/60 break-words whitespace-pre-line" dir="auto">{before}</div>}
         {after && <div className="rounded-md bg-emerald-50 dark:bg-emerald-500/10 text-emerald-800 dark:text-emerald-300 px-2 py-0.5 break-words whitespace-pre-line" dir="auto">{after}</div>}
@@ -56,7 +56,7 @@ export function OpDiff({ op }: { op: ChangeOp }) {
     rows.push(<Row key="t" label="שם" before={b.title ?? ''} after={a.title ?? ''} />)
     rows.push(<Row key="i" label="אייקון" before={b.icon ?? ''} after={a.icon ?? ''} />)
     if (op.action !== 'create') rows.push(<Row key="p" label="מיקום" before={'parentId' in b ? parentName(b.parentId) : ''} after={'parentId' in a ? parentName(a.parentId) : ''} />)
-    if (op.action !== 'create' && a.order !== b.order && a.parentId === b.parentId) rows.push(<div key="o" className="text-sm opacity-70">↕️ שינוי סדר</div>)
+    if (op.action !== 'create' && a.order !== b.order && a.parentId === b.parentId) rows.push(<div key="o" className="text-sm opacity-80">↕️ שינוי סדר</div>)
     rows.push(<Row key="tg" label="תגיות" before={(b.tags ?? []).join(', ')} after={(a.tags ?? []).join(', ')} />)
     rows.push(<Row key="pn" label="נעיצה" before={b.pinned ? 'נעוץ' : op.action === 'create' ? '' : 'לא נעוץ'} after={a.pinned ? 'נעוץ' : op.action === 'create' ? '' : 'לא נעוץ'} />)
     rows.push(<Row key="st" label="עיצוב" before={b.style ? JSON.stringify(b.style) : ''} after={a.style ? JSON.stringify(a.style) : ''} />)
@@ -69,13 +69,13 @@ export function OpDiff({ op }: { op: ChangeOp }) {
       else if (JSON.stringify(ob) !== JSON.stringify(nb)) {
         const txtChanged = blockText(ob) !== blockText(nb)
         rows.push(txtChanged ? <Row key={id} label={lbl} before={blockText(ob)} after={blockText(nb)} />
-          : <div key={id} className="text-sm opacity-70">{lbl}: שינוי הגדרות/עיצוב</div>)
+          : <div key={id} className="text-sm opacity-80">{lbl}: שינוי הגדרות/עיצוב</div>)
       }
     }
     for (const [id, ob] of bb) if (!ab.has(id)) rows.push(<Row key={id} label={`נמחק: ${BLOCK_LABELS[ob.type]}`} before={blockText(ob)} after="" />)
     const bo = (b.blocks ?? []).map((x) => x.id).filter((x) => ab.has(x)).join()
     const ao = (a.blocks ?? []).map((x) => x.id).filter((x) => bb.has(x)).join()
-    if (op.action !== 'create' && bo !== ao) rows.push(<div key="bo" className="text-sm opacity-70">↕️ שינוי סדר בלוקים</div>)
+    if (op.action !== 'create' && bo !== ao) rows.push(<div key="bo" className="text-sm opacity-80">↕️ שינוי סדר בלוקים</div>)
   } else {
     const keys = new Set([...Object.keys(a), ...Object.keys(b)])
     for (const k of keys) rows.push(<Row key={k} label={k} before={b[k] === undefined ? '' : JSON.stringify(b[k])} after={a[k] === undefined ? '' : JSON.stringify(a[k])} />)

@@ -67,7 +67,7 @@ export default function History() {
 
   return (
     <div className="space-y-4">
-      <h1 className="text-2xl font-bold">היסטוריית שינויים</h1>
+      <h1 className="on-page text-2xl font-bold">היסטוריית שינויים</h1>
       <div className="panel p-3 shadow-sm grid grid-cols-2 md:grid-cols-6 gap-2 text-sm">
         <input className="input" placeholder="חיפוש…" value={f.text} onChange={(e) => setF({ ...f, text: e.target.value })} />
         <select className="input" value={f.user} onChange={(e) => setF({ ...f, user: e.target.value })}><option value="">כל העובדים</option>{users.map((u) => <option key={u}>{u}</option>)}</select>
@@ -80,14 +80,14 @@ export default function History() {
         {filtered.map((l) => (
           <div key={l.id}>
             <button className="w-full text-right px-4 py-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm hover:bg-black/5 dark:hover:bg-white/5" onClick={() => setOpen(open === l.id ? null : l.id)}>
-              <span className="opacity-60 w-32 shrink-0">{formatTime(l.at)}</span>
+              <span className="opacity-75 w-32 shrink-0">{formatTime(l.at)}</span>
               <span className="font-medium shrink-0">{ACTIONS[l.action] ?? l.action}</span>
               <span className="flex-1 min-w-0 truncate">{(l as AuditLog & { summary?: string }).summary || l.itemTitle}</span>
-              <span className="opacity-70 text-xs">{l.proposedBy ? `${whoOf(l as AuditLog)} (אושר ע״י ${nameOf(l.actorEmail) || l.actorName})` : whoOf(l as AuditLog)}</span>
+              <span className="opacity-80 text-xs">{l.proposedBy ? `${whoOf(l as AuditLog)} (אושר ע״י ${nameOf(l.actorEmail) || l.actorName})` : whoOf(l as AuditLog)}</span>
             </button>
             {open === l.id && (
               <div className="px-4 pb-4 space-y-2">
-                <div className="text-xs opacity-60" dir="ltr">{l.proposedByEmail || l.actorEmail} · id: {l.itemId}</div>
+                <div className="text-xs opacity-75" dir="ltr">{l.proposedByEmail || l.actorEmail} · id: {l.itemId}</div>
                 <OpDiff op={{ col: l.col, id: l.itemId, action: l.action as never, before: l.before, after: l.after }} />
                 <div className="flex gap-2">
                   {l.col === 'nodes' && nodes.get(l.itemId) && !nodes.get(l.itemId)!.deleted && <Link className="btn btn-soft" to={`/n/${l.itemId}`}>מעבר לכרטיסייה</Link>}
@@ -97,7 +97,7 @@ export default function History() {
             )}
           </div>
         ))}
-        {!filtered.length && !loading && <div className="p-8 text-center opacity-60">אין רשומות</div>}
+        {!filtered.length && !loading && <div className="p-8 text-center opacity-75">אין רשומות</div>}
       </div>
       {more && <button className="btn btn-soft w-full" disabled={loading} onClick={() => load()}>{loading ? 'טוען…' : 'טעינת עוד'}</button>}
     </div>

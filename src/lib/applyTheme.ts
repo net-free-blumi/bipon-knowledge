@@ -1,13 +1,32 @@
 import type { ThemeSettings } from './types'
+import { cardBackdrop, legible, minCardOpacity, onButton, onColor, readableCard } from './contrast'
+
+/** הצבעים שמוצגים בפועל, אחרי בדיקת קריאות */
+export function themeColors(theme: ThemeSettings, dark: boolean) {
+  const card = readableCard(dark ? theme.cardBgDark : theme.cardBg)
+  const dim = theme.bgDim ?? 0
+  const opacity = theme.bgImage ? Math.max(theme.cardOpacity ?? 100, minCardOpacity(card, dim)) : 100
+  return { bg: dark ? theme.backgroundDark : theme.background, card, opacity, backdrop: cardBackdrop(card, opacity, dim) }
+}
 
 /** מחיל עיצוב כללי כמשתני CSS על הדף (משמש גם לתצוגה מקדימה בעמוד העיצוב) */
 export function applyTheme(theme: ThemeSettings, dark: boolean) {
   const r = document.documentElement
   const p = (k: string, v: string) => r.style.setProperty(k, v)
-  r.classList.toggle('dark', dark)
+  const { bg, card, opacity, backdrop } = themeColors(theme, dark)
+  // הגוונים הכהים נקבעים לפי הכרטיסייה בפועל: אפשר לבחור כרטיסייה בהירה גם במצב כהה, ולהפך
+  const darkCard = onColor(card) === '#ffffff'
+  r.classList.toggle('dark', darkCard)
+  r.style.colorScheme = darkCard ? 'dark' : 'light'
+  p('--page-fg', onColor(bg))
+  p('--card-fg', onColor(card))
+  p('--on-primary', onButton(theme.primary))
+  p('--primary-on-card', legible(theme.primary, backdrop))
+  p('--danger', legible(darkCard ? '#fca5a5' : '#b91c1c', backdrop))
+  p('--primary-text', legible(theme.primary, bg))
   p('--primary', theme.primary)
-  p('--bg', dark ? theme.backgroundDark : theme.background)
-  p('--card', dark ? theme.cardBgDark : theme.cardBg)
+  p('--bg', bg)
+  p('--card', card)
   p('--radius', `${theme.radius}px`)
   p('--gap', `${theme.gap}px`)
   p('--font', `'${theme.fontFamily}'`)
@@ -22,7 +41,7 @@ export function applyTheme(theme: ThemeSettings, dark: boolean) {
   p('--bg-pos', theme.bgPos ?? 'center')
   p('--bg-dim', String((theme.bgDim ?? 0) / 100))
   p('--bg-blur', `${theme.bgBlur ?? 0}px`)
-  p('--card-op', `${img ? theme.cardOpacity ?? 100 : 100}%`)
+  p('--card-op', `${opacity}%`)
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme.primary)
 }
 

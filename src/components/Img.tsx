@@ -4,6 +4,8 @@ import { AlignCenter, AlignLeft, AlignRight, ImagePlus, X } from 'lucide-react'
 import type { Align } from '../lib/types'
 import { imageRefsIn, isImageRef, loadImage, addImage, peekImage } from '../lib/images'
 import { sanitize } from '../lib/util'
+import { legibleHtml } from '../lib/contrast'
+import { useSurface } from './surface'
 import { useStore } from '../state/store'
 
 const BLANK = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw=='
@@ -26,7 +28,7 @@ export function LightboxHost() {
   return (
     <div role="dialog" aria-modal="true" aria-label="תמונה מוגדלת" className="fixed inset-0 z-[110] bg-black/90 overflow-auto flex p-3" onClick={() => zoom(null)}>
       <img src={src} alt="" className="m-auto max-w-full" />
-      <button type="button" className="icon-btn fixed top-3 left-3 bg-white/20 text-white" aria-label="סגירה"><X size={22} /></button>
+      <button type="button" className="icon-btn fixed top-3 left-3 bg-black/70 text-white ring-1 ring-white/50" aria-label="סגירה"><X size={22} /></button>
     </div>
   )
 }
@@ -57,7 +59,7 @@ export function Img({ url, alt = '', className = '', style, zoomable }: { url: s
   const isRef = isImageRef(url)
   const missing = useImages(isRef ? [url] : [])
   const src = isRef ? peekImage(url) : url
-  if (missing.has(url)) return <span className="text-sm opacity-60">🖼️ התמונה לא נטענה. נסו לרענן את הדף</span>
+  if (missing.has(url)) return <span className="text-sm opacity-75">🖼️ התמונה לא נטענה. נסו לרענן את הדף</span>
   if (!src) return <span className="inline-block w-full max-w-60 h-36 rounded-lg animate-pulse bg-black/10 dark:bg-white/10" aria-label="טוען תמונה" />
   return <img src={src} alt={alt} loading="lazy" decoding="async" className={`${zoomable ? 'cursor-zoom-in' : ''} ${className}`} style={style}
     onClick={zoomable ? (e) => { e.stopPropagation(); zoom(src) } : undefined} />
@@ -65,7 +67,8 @@ export function Img({ url, alt = '', className = '', style, zoomable }: { url: s
 
 /** טקסט עשיר לתצוגה, כולל תמונות שהועלו */
 export function RichHtml({ html, className = '', dir, zoomable, empty }: { html: string; className?: string; dir?: string; zoomable?: boolean; empty?: string }) {
-  const clean = useMemo(() => sanitize(html), [html])
+  const surface = useSurface()
+  const clean = useMemo(() => legibleHtml(sanitize(html), surface), [html, surface])
   const refs = useMemo(() => imageRefsIn(clean), [clean])
   useImages(refs)
   let shown = clean || empty || ''
@@ -145,7 +148,7 @@ export function ImageAdd({ onAdd, label = 'הוספת תמונה', hint = 'או 
       <button type="button" disabled={busy} {...handlers} onClick={(e) => { e.stopPropagation(); input.current?.click() }}
         className={`w-full flex flex-wrap items-center justify-center gap-x-2 rounded-xl border-2 border-dashed px-3 py-3 text-sm font-medium transition ${over ? 'border-[var(--primary)] bg-[var(--primary)]/15' : 'border-black/20 dark:border-white/20 hover:border-[var(--primary)]'} ${className}`}>
         <ImagePlus size={18} />{busy ? 'מעלה…' : over ? 'לשחרר כאן' : label}
-        {!busy && !over && <span className="hidden sm:inline font-normal opacity-60">{hint}</span>}
+        {!busy && !over && <span className="hidden sm:inline font-normal opacity-75">{hint}</span>}
       </button>
     </>
   )
@@ -159,10 +162,10 @@ const ALIGNS = [['right', AlignRight, 'לימין'], ['center', AlignCenter, 'ל
 export function AlignButtons({ value, onChange, label, light }: { value?: Align; onChange: (a: Align | undefined) => void; label?: string; light?: boolean }) {
   return (
     <span role="group" aria-label={`יישור ${label ?? ''}`} className="inline-flex items-center gap-0.5 shrink-0" onClick={(e) => e.stopPropagation()}>
-      {label && <span className="text-xs opacity-70 ml-1">{label}</span>}
+      {label && <span className="text-xs opacity-80 ml-1">{label}</span>}
       {ALIGNS.map(([a, Icon, t]) => (
         <button key={a} type="button" title={`יישור ${t}`} aria-label={`יישור ${label ? label + ' ' : ''}${t}`} aria-pressed={value === a} onClick={() => onChange(value === a ? undefined : a)}
-          className={`h-9 w-9 rounded-md flex items-center justify-center ${light ? (value === a ? 'bg-white/30' : 'hover:bg-white/20') : value === a ? 'bg-[var(--primary)] text-white' : 'hover:bg-black/10 dark:hover:bg-white/10'}`}><Icon size={17} /></button>
+          className={`h-9 w-9 rounded-md flex items-center justify-center ${light ? (value === a ? 'bg-[var(--on-primary)] text-[var(--primary)]' : 'hover:bg-white/20') : value === a ? 'bg-[var(--primary)] text-[var(--on-primary)]' : 'hover:bg-black/10 dark:hover:bg-white/10'}`}><Icon size={17} /></button>
       ))}
     </span>
   )

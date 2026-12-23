@@ -29,6 +29,8 @@ import { timeAgo, uid } from '../lib/util'
 import { copyToOps, duplicateOps, updateNodeOp } from '../lib/ops'
 import { setBlockClip, setClip, useBlockClip, useClip } from '../lib/clip'
 import { askConfirm, showAlert } from '../components/Dialogs'
+import { useBackdrop } from '../components/surface'
+import { textOn } from '../lib/contrast'
 
 /** פס מודגש שמסמן תוכן/מסך שרק מנהלים רואים */
 export function AdminOnlyBanner({ text }: { text: string }) {
@@ -43,13 +45,13 @@ export function Breadcrumbs({ id }: { id: string | null }) {
   const { nodes } = useStore()
   const path = id ? pathTo(nodes, id) : []
   return (
-    <nav className="flex items-center gap-1 text-sm overflow-x-auto scrollbar-thin whitespace-nowrap py-1" aria-label="נתיב ניווט">
-      <Link to="/" className="opacity-70 hover:opacity-100 px-1">🏠 בית</Link>
+    <nav className="on-page flex items-center gap-1 text-sm overflow-x-auto scrollbar-thin whitespace-nowrap py-1" aria-label="נתיב ניווט">
+      <Link to="/" className="opacity-80 hover:opacity-100 px-1">🏠 בית</Link>
       {path.map((p, i) => (
         <span key={p.id} className="flex items-center gap-1">
-          <ChevronLeft size={14} className="opacity-40" />
+          <ChevronLeft size={14} className="opacity-75" />
           {i === path.length - 1 ? <span className="font-semibold px-1">{p.icon} {p.title}</span>
-            : <Link to={`/n/${p.id}`} className="opacity-70 hover:opacity-100 px-1">{p.icon} {p.title}</Link>}
+            : <Link to={`/n/${p.id}`} className="opacity-80 hover:opacity-100 px-1">{p.icon} {p.title}</Link>}
         </span>
       ))}
     </nav>
@@ -131,13 +133,13 @@ export default function NodePage() {
     const move = (dir: -1 | 1) => void blocksChange((bs) => { const j = bs.findIndex((x) => x.id === id); return arrayMove(bs, j, Math.max(0, Math.min(bs.length - 1, j + dir))) }, `הזזת פריט ב"${node.title}"`)
     return (
       <>
-        <div className="absolute top-0 right-2 max-w-[calc(100%-1rem)] z-10 flex items-center gap-0.5 rounded-xl bg-[var(--primary)] text-white shadow-lg px-1 overflow-x-auto no-scrollbar" onClick={(e) => e.stopPropagation()}>
+        <div className="absolute top-0 right-2 max-w-[calc(100%-1rem)] z-10 flex items-center gap-0.5 rounded-xl bg-[var(--primary)] text-[var(--on-primary)] shadow-lg px-1 overflow-x-auto no-scrollbar" onClick={(e) => e.stopPropagation()}>
           {handle && <button type="button" className={`${btn} cursor-grab touch-none`} title="גררו כדי להזיז למקום אחר" {...handle}><GripVertical size={17} />גרירה</button>}
           {live && <button type="button" className={btn} title="צבע, רקע, מסגרת" onClick={() => setStyling(styling === id ? null : id)}><Palette size={17} />עיצוב</button>}
           <button type="button" className={btn} onClick={() => setBlockEdit(id)} title={live ? 'סוג הפריט, תגיות ועוד הגדרות' : 'עריכת הפריט הזה'}>{live ? <><Settings2 size={17} />הגדרות</> : <><Pencil size={17} />עריכה</>}</button>
           <span className="border-x border-white/25 px-1"><AlignButtons light value={b.style?.align} onChange={(a) => void patchBlock(id)((x) => alignBlock(x, a))} /></span>
           {!['link', 'image', 'video', 'codes', 'phones', 'guide'].includes(b.type) && (
-            <button type="button" className={`${btn} ${hasCopyBtn(b) ? 'bg-white/25' : ''}`} title={hasCopyBtn(b) ? 'יש כפתור "העתקה" בפריט – לחצו כדי להסתיר' : 'הוספת כפתור "העתקה" לפריט'}
+            <button type="button" className={`${btn} ${hasCopyBtn(b) ? 'bg-[var(--on-primary)] text-[var(--primary)]' : ''}`} title={hasCopyBtn(b) ? 'יש כפתור "העתקה" בפריט – לחצו כדי להסתיר' : 'הוספת כפתור "העתקה" לפריט'}
               onClick={() => void patchBlock(id)({ showCopy: !hasCopyBtn(b) })}><ClipboardCopy size={17} />{hasCopyBtn(b) ? 'כפתור העתקה ✓' : 'כפתור העתקה'}</button>
           )}
           <button type="button" className={btn} title="שכפול – עותק ממש אחריו" onClick={() => void blocksChange((bs) => { const c = [...bs]; c.splice(bs.findIndex((x) => x.id === id) + 1, 0, copyBlock(b)); return c }, `שכפול פריט ב"${node.title}"`)}><Copy size={17} />שכפול</button>
@@ -240,10 +242,10 @@ export default function NodePage() {
                 ? <h1 className="text-2xl sm:text-3xl font-bold"><InlineText value={node.title} placeholder="שם הכרטיסייה" onSave={(t) => { if (t.trim()) void mutateNode((n) => ({ ...n, title: t.trim() }), `שינוי שם ל"${t.trim()}"`) }} /></h1>
                 : <h1 className="text-2xl sm:text-3xl font-bold break-words">{node.title}</h1>}
               {node.tags.length > 0 && <div className="flex flex-wrap gap-1.5 mt-2" style={{ justifyContent: node.style.align === 'center' ? 'center' : node.style.align === 'left' ? 'flex-end' : undefined }}>{node.tags.map((t) => <TagChip key={t} tag={t} onClick={() => nav(`/tags/${encodeURIComponent(t)}`)} />)}</div>}
-              <div className="text-xs opacity-50 mt-2">עודכן {timeAgo(node.updatedAt)} ע״י {nameOf(node.updatedBy)}</div>
+              <div className="text-xs opacity-75 mt-2">עודכן {timeAgo(node.updatedAt)} ע״י {nameOf(node.updatedBy)}</div>
             </div>
             <div className="flex flex-wrap gap-1">
-              <button className={`icon-btn ${fav ? 'text-amber-500' : ''}`} title={fav ? 'הסרה ממועדפים' : 'הוספה למועדפים'}
+              <button className={`icon-btn ${fav ? 'text-amber-600 dark:text-amber-400' : ''}`} title={fav ? 'הסרה ממועדפים' : 'הוספה למועדפים'}
                 onClick={() => setPrefs({ favorites: fav ? prefs.favorites.filter((f) => f !== node.id) : [...prefs.favorites, node.id] })}>
                 <Star size={20} className={fav ? 'fill-current' : ''} />
               </button>
@@ -293,7 +295,7 @@ export default function NodePage() {
           {node.blocks.length > 0 && editMode && (live ? (
             addOpen ? (
               <div className="mt-3 rounded-xl border-2 border-dashed border-black/15 dark:border-white/15 p-3">
-                <div className="text-sm opacity-70 mb-2">איזה פריט להוסיף?</div>
+                <div className="text-sm opacity-80 mb-2">איזה פריט להוסיף?</div>
                 <div className="flex flex-wrap gap-2">
                   {(Object.keys(BLOCK_LABELS) as BlockType[]).map((t) => (
                     <button key={t} className="btn btn-soft !min-h-10 text-sm" onClick={() => {
@@ -304,12 +306,12 @@ export default function NodePage() {
                   <button className="btn btn-soft !min-h-10 text-sm" onClick={() => setAddOpen(false)}>✕</button>
                 </div>
               </div>
-            ) : <button className="mt-3 w-full border-2 border-dashed border-black/15 dark:border-white/15 rounded-xl py-3 opacity-70 hover:opacity-100" onClick={() => setAddOpen(true)}>+ הוספת פריט</button>
+            ) : <button className="mt-3 w-full border-2 border-dashed border-black/15 dark:border-white/15 rounded-xl py-3 opacity-80 hover:opacity-100" onClick={() => setAddOpen(true)}>+ הוספת פריט</button>
           ) : (
-            <button className="mt-3 w-full border-2 border-dashed border-black/15 dark:border-white/15 rounded-xl py-3 opacity-70 hover:opacity-100" onClick={() => setEditor({ id: node.id, tab: 'content' })}>+ הוספת פריט</button>
+            <button className="mt-3 w-full border-2 border-dashed border-black/15 dark:border-white/15 rounded-xl py-3 opacity-80 hover:opacity-100" onClick={() => setEditor({ id: node.id, tab: 'content' })}>+ הוספת פריט</button>
           ))}
           {node.blocks.length === 0 && editMode && live && !addOpen && (
-            <button className="mt-4 w-full border-2 border-dashed border-black/15 dark:border-white/15 rounded-xl py-6 opacity-70 hover:opacity-100" onClick={() => setAddOpen(true)}>+ הוספת תוכן לכרטיסייה</button>
+            <button className="mt-4 w-full border-2 border-dashed border-black/15 dark:border-white/15 rounded-xl py-6 opacity-80 hover:opacity-100" onClick={() => setAddOpen(true)}>+ הוספת תוכן לכרטיסייה</button>
           )}
           {node.blocks.length === 0 && editMode && live && addOpen && (
             <div className="mt-3 flex flex-wrap gap-2">
@@ -319,14 +321,14 @@ export default function NodePage() {
             </div>
           )}
           {node.blocks.length === 0 && editMode && !live && (
-            <button className="mt-4 w-full border-2 border-dashed border-black/15 dark:border-white/15 rounded-xl py-6 opacity-70 hover:opacity-100" onClick={() => setEditor({ id: node.id, tab: 'content' })}>+ הוספת תוכן לכרטיסייה</button>
+            <button className="mt-4 w-full border-2 border-dashed border-black/15 dark:border-white/15 rounded-xl py-6 opacity-80 hover:opacity-100" onClick={() => setEditor({ id: node.id, tab: 'content' })}>+ הוספת תוכן לכרטיסייה</button>
           )}
         </section>
       )}
 
       {!nodeId && pinned.length > 0 && (
         <section>
-          <h2 className="font-semibold mb-2 opacity-80">📌 נעוצים</h2>
+          <h2 className="on-page font-semibold mb-2">📌 נעוצים</h2>
           <div className="flex gap-2 overflow-x-auto scrollbar-thin pb-1">
             {pinned.map((p) => (
               <Link key={p.id} to={`/n/${p.id}`} className="panel shrink-0 px-4 py-2.5 shadow-sm flex items-center gap-2 hover:ring-2 ring-[var(--primary)]/40">
@@ -338,10 +340,10 @@ export default function NodePage() {
       )}
 
       <section>
-        {(kids.length > 0 || editMode) && node && <h2 className="font-semibold mb-2 opacity-80">תתי-כרטיסיות</h2>}
+        {(kids.length > 0 || editMode) && node && <h2 className="on-page font-semibold mb-2">תתי-כרטיסיות</h2>}
         {kids.length > 0 && <CardGrid parentId={nodeId} columns={childCols} onEdit={(i, tab) => setEditor({ id: i, tab })} onMove={setMoving} />}
         {editMode && (
-          <button className="mt-3 w-full sm:w-auto btn btn-soft border-2 border-dashed border-black/15 dark:border-white/15" onClick={() => setEditor({ parentId: nodeId })}>
+          <button className="mt-3 w-full sm:w-auto btn btn-soft on-page border-2 border-dashed border-black/15 dark:border-white/15" onClick={() => setEditor({ parentId: nodeId })}>
             <Plus size={18} />{nodeId ? 'הוספת תת-כרטיסייה' : 'הוספת קטגוריה ראשית'}
           </button>
         )}
@@ -362,7 +364,7 @@ export default function NodePage() {
             ) : (
               <button className="btn btn-primary !min-h-11" onClick={() => void pasteBlock()}>📋 הדבקת הפריט "{blockLabel}" לכרטיסייה הזו</button>
             )}
-            <span className="text-xs opacity-70 hidden sm:inline">אפשר גם Ctrl+V</span>
+            <span className="text-xs opacity-80 hidden sm:inline">אפשר גם Ctrl+V</span>
             <button className="btn btn-soft !bg-white/10 !min-h-11" onClick={() => { setClip(null); setBlockClip(null) }} title="ביטול ההעתקה">✕ ביטול</button>
           </div>
         </div>
@@ -389,11 +391,14 @@ function SortableTile({ id, disabled, className, style, onImages, children }: { 
 /** עיצוב ריבוע: רקע, צבע טקסט, מסגרת, עובי ועיגול פינות – נשמר בלחיצה על "שמירה" */
 function TileStyle({ block, onSave, onClose, className, title }: { block?: Block; onSave: (st: NonNullable<Block['style']>) => void; onClose: () => void; className?: string; title?: string }) {
   const [st, setSt] = useState<NonNullable<Block['style']>>({ ...(block?.style || {}) })
+  const card = useBackdrop()
+  const shown = textOn(st.color, st.bg, block?.type === 'code' && !st.bg ? '#0f172a' : card)
   const set = (p: Partial<NonNullable<Block['style']>>) => setSt((x) => ({ ...x, ...p }))
   return (
     <div className={`${className ?? 'absolute top-14 right-2'} z-30 w-[min(340px,calc(100vw-2rem))] panel shadow-2xl ring-1 ring-black/10 dark:ring-white/10 p-4 space-y-3`} onClick={(e) => e.stopPropagation()}>
       {title && <div className="font-semibold">{title}</div>}
-      <div className="rounded-lg p-3 text-sm font-medium" style={{ background: st.bg || undefined, color: st.color || undefined, border: st.border ? `${st.borderWidth ?? 2}px solid ${st.border}` : '1px dashed rgb(128 128 128 / .4)', borderRadius: st.radius ?? 12 }}>תצוגה מקדימה</div>
+      <div className="rounded-lg p-3 text-sm font-medium" style={{ background: st.bg || undefined, color: shown, border: st.border ? `${st.borderWidth ?? 2}px solid ${st.border}` : '1px dashed rgb(128 128 128 / .4)', borderRadius: st.radius ?? 12 }}>תצוגה מקדימה</div>
+      {st.color && shown !== st.color && <div className="text-xs" role="status">הצבע שבחרתם לא נקרא טוב על הרקע הזה, לכן הוא יוצג בגוון קריא יותר.</div>}
       <AlignButtons label="יישור" value={st.align} onChange={(align) => set({ align })} />
       <ColorField label="רקע" value={st.bg} onChange={(bg) => set({ bg: bg || undefined })} />
       <ColorField label="צבע טקסט" value={st.color} onChange={(color) => set({ color: color || undefined })} />

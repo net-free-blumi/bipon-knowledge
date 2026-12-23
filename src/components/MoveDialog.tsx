@@ -41,7 +41,7 @@ export default function MoveDialog({ nodeId, onClose }: { nodeId: string; onClos
       <div className="space-y-1">
         <button className="w-full text-right px-3 py-2 rounded-lg hover:bg-black/5 dark:hover:bg-white/10 font-medium" onClick={() => move(null)}>🏠 דף הבית (רמה עליונה)</button>
         {rows.map(({ n, depth }) => (
-          <button key={n.id} className={`w-full text-right px-3 py-2 rounded-lg hover:bg-black/5 dark:hover:bg-white/10 ${n.id === node.parentId ? 'opacity-50' : ''}`}
+          <button key={n.id} className={`w-full text-right px-3 py-2 rounded-lg hover:bg-black/5 dark:hover:bg-white/10 ${n.id === node.parentId ? 'opacity-75' : ''}`}
             style={{ paddingInlineStart: 12 + depth * 20 }} onClick={() => move(n.id)}>
             {n.icon} {n.title}
           </button>

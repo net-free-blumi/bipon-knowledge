@@ -49,7 +49,7 @@ export default function ContentUpdates() {
           <span className="text-2xl">📦</span>
           <div className="flex-1 min-w-[12rem]">
             <div className="font-semibold">יש תוכן חדש להוספה <span className="text-xs bg-amber-400 text-amber-950 rounded px-1.5 py-0.5 ms-1 whitespace-nowrap inline-block">🔒 רק מנהלים רואים</span></div>
-            <div className="text-sm opacity-70">{p.title}. שום דבר קיים לא יימחק, ומה שכבר קיים לא ייכנס פעמיים.</div>
+            <div className="text-sm opacity-80">{p.title}. שום דבר קיים לא יימחק, ומה שכבר קיים לא ייכנס פעמיים.</div>
           </div>
           <button className="btn btn-primary" disabled={busy} onClick={() => void apply(p)}>{busy ? 'מוסיף…' : 'הוספה לאתר'}</button>
           <button className="btn btn-soft" disabled={busy} onClick={() => void askConfirm('לדלג על העדכון הזה?', { okText: 'כן, לדלג' }).then((ok) => { if (ok) void mark(p) })}>דילוג</button>

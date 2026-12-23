@@ -5,6 +5,7 @@ import { copyStep, newStep } from '../lib/blocks'
 import { uid } from '../lib/util'
 import { AlignButtons, ImageAdd, Img, RichHtml, useImageDrop, useUpload } from './Img'
 import { InlineRich, InlineText } from './Inline'
+import { Surface } from './surface'
 import { askConfirm } from './Dialogs'
 
 export type BlockPatch = Partial<Block> | ((b: Block) => Partial<Block>)
@@ -44,7 +45,7 @@ export default function Guide({ block, onPatch, eager }: { block: Block; onPatch
             },
           }} />
       ))}
-      {!onPatch && shown.length === 0 && <span className="opacity-60">המדריך עדיין ריק</span>}
+      {!onPatch && shown.length === 0 && <span className="opacity-75">המדריך עדיין ריק</span>}
       {onPatch && (
         <div className="grid sm:grid-cols-2 gap-2">
           <button type="button" className="btn btn-primary" onClick={() => setSteps((all) => [...all, newStep()])}>+ שלב חדש</button>
@@ -99,15 +100,16 @@ function Step({ step: s, n, blockAlign, dir, edit, eager }: { step: GuideStep; n
                 <IconBtn title="הסרת התמונה" danger on={() => edit.patch((x) => ({ images: x.images.filter((y) => y.id !== im.id) }))}><Trash2 size={15} /></IconBtn>
               </div>
             </>
-          ) : im.caption && <figcaption dir="auto" className="text-sm opacity-70 mt-1">{im.caption}</figcaption>}
+          ) : im.caption && <figcaption dir="auto" className="text-sm opacity-80 mt-1">{im.caption}</figcaption>}
         </figure>
       ))}
     </div>
   )
 
   return (
+    <Surface.Provider value={undefined}>
     <section {...handlers} onClick={edit ? (e) => e.stopPropagation() : undefined}
-      className={`rounded-xl border bg-[var(--card)] p-3 sm:p-4 ${over ? 'border-[var(--primary)] ring-2 ring-[var(--primary)]' : 'border-black/10 dark:border-white/10'}`}>
+      className={`rounded-xl border on-card p-3 sm:p-4 ${over ? 'border-[var(--primary)] ring-2 ring-[var(--primary)]' : 'border-black/10 dark:border-white/10'}`}>
       {edit && (
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 mb-3 pb-2 border-b border-black/10 dark:border-white/10">
           <AlignButtons label="טקסט" value={s.align ?? blockAlign} onChange={(align) => edit.patch({ align })} />
@@ -132,7 +134,7 @@ function Step({ step: s, n, blockAlign, dir, edit, eager }: { step: GuideStep; n
       <div style={{ textAlign: s.align ?? blockAlign }}>
         {(n !== null || s.title || edit) && (
           <div className="flex items-center gap-2.5 mb-2">
-            {n !== null && <span className="shrink-0 w-8 h-8 rounded-full bg-[var(--primary)] text-white font-bold flex items-center justify-center">{n}</span>}
+            {n !== null && <span className="shrink-0 w-8 h-8 rounded-full bg-[var(--primary)] text-[var(--on-primary)] font-bold flex items-center justify-center">{n}</span>}
             <div className="flex-1 min-w-0 text-lg font-bold">
               {edit ? <InlineText value={s.title} placeholder="כותרת השלב" onSave={(title) => edit.patch({ title })} /> : <h3 dir="auto" className="break-words">{s.title}</h3>}
             </div>
@@ -142,6 +144,7 @@ function Step({ step: s, n, blockAlign, dir, edit, eager }: { step: GuideStep; n
       </div>
       {edit && <div className="mt-3"><ImageAdd label={busy ? 'מעלה…' : 'הוספת תמונה לשלב'} onAdd={addRefs} /></div>}
     </section>
+    </Surface.Provider>
   )
 }
 
@@ -155,5 +158,5 @@ function shift(images: GuideImage[], id: string, d: -1 | 1): GuideImage[] {
 
 function IconBtn({ title, on, disabled, danger, children }: { title: string; on: () => void; disabled?: boolean; danger?: boolean; children: React.ReactNode }) {
   return <button type="button" title={title} aria-label={title} disabled={disabled} onClick={on}
-    className={`h-9 w-9 rounded-md flex items-center justify-center disabled:opacity-30 ${danger ? 'text-red-600 hover:bg-red-500 hover:text-white' : 'hover:bg-black/10 dark:hover:bg-white/10'}`}>{children}</button>
+    className={`h-9 w-9 rounded-md flex items-center justify-center disabled:opacity-30 ${danger ? 'text-danger hover:bg-red-600 hover:text-white' : 'hover:bg-black/10 dark:hover:bg-white/10'}`}>{children}</button>
 }

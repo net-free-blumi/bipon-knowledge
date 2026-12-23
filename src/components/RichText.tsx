@@ -2,9 +2,11 @@
  * עורך טקסט עשיר מבוסס Tiptap (ProseMirror) – יציב, תומך RTL/LTR, טבלאות, צבעים, קישורים ותמונות.
  */
 import { useRef, type ReactNode } from 'react'
-import { useEditor, EditorContent, type Editor } from '@tiptap/react'
+import { Extension, useEditor, EditorContent, type Editor } from '@tiptap/react'
 import type { EditorView } from '@tiptap/pm/view'
 import { DOMSerializer } from '@tiptap/pm/model'
+import { Plugin } from '@tiptap/pm/state'
+import { Decoration, DecorationSet } from '@tiptap/pm/view'
 import StarterKit from '@tiptap/starter-kit'
 import { TextStyle, Color, FontSize, FontFamily, BackgroundColor } from '@tiptap/extension-text-style'
 import TextAlign from '@tiptap/extension-text-align'
@@ -19,6 +21,8 @@ import { isImageRef, loadImage, peekImage } from '../lib/images'
 import { imagesIn, useUpload } from './Img'
 import type { Align } from '../lib/types'
 import { askText } from './Dialogs'
+import { legible, onColor } from '../lib/contrast'
+import { useBackdrop } from './surface'
 
 const FONTS = ['', 'Rubik', 'Heebo', 'Assistant', 'Arial', 'monospace']
 const SIZES = ['', '12px', '14px', '16px', '18px', '22px', '28px', '36px']
@@ -59,12 +63,36 @@ const GuideImage = Image.extend({
     }
   },
 })
+/** בזמן כתיבה: צבע שלא נקרא על הרקע מוצג בגוון קריא. התוכן שנשמר לא משתנה */
+const LegibleColors = Extension.create<{ card: string }>({
+  name: 'legibleColors',
+  addOptions: () => ({ card: '#ffffff' }),
+  addProseMirrorPlugins() {
+    const { card } = this.options
+    return [new Plugin({
+      props: {
+        decorations: ({ doc }) => {
+          const list: Decoration[] = []
+          doc.descendants((n, pos) => {
+            const a = n.isText ? n.marks.find((m) => m.type.name === 'textStyle')?.attrs : undefined
+            if (!a?.color && !a?.backgroundColor) return
+            const bg = a.backgroundColor || card
+            const color = a.color ? legible(a.color, bg) : onColor(bg)
+            if (color !== a.color) list.push(Decoration.inline(pos, pos + n.nodeSize, { style: `color: ${color}` }))
+          })
+          return DecorationSet.create(doc, list)
+        },
+      },
+    })]
+  },
+})
+
 const IMG_WIDTHS = [['30%', 'קטנה'], ['50%', 'בינונית'], ['75%', 'גדולה'], ['100%', 'כל הרוחב']]
 
 function Btn({ on, active, title, children }: { on: () => void; active?: boolean; title: string; children: ReactNode }) {
   return (
     <button type="button" title={title} aria-label={title} onMouseDown={(e) => e.preventDefault()} onClick={on}
-      className={`h-8 min-w-8 px-1.5 rounded-md flex items-center justify-center text-sm ${active ? 'bg-[var(--primary)] text-white' : 'hover:bg-black/10 dark:hover:bg-white/10'}`}>
+      className={`h-8 min-w-8 px-1.5 rounded-md flex items-center justify-center text-sm ${active ? 'bg-[var(--primary)] text-[var(--on-primary)]' : 'hover:bg-black/10 dark:hover:bg-white/10'}`}>
       {children}
     </button>
   )
@@ -89,7 +117,7 @@ function Toolbar({ editor, onFiles }: { editor: Editor; onFiles: (files: File[])
     if (url) c().setImage({ src: url }).run()
   }
   return (
-    <div className="flex flex-wrap gap-0.5 p-1 border-b border-black/10 dark:border-white/10 sticky top-0 bg-[var(--card)] z-10">
+    <div className="flex flex-wrap gap-0.5 p-1 border-b border-black/10 dark:border-white/10 sticky top-0 on-card z-10">
       <Btn title="מודגש" on={() => c().toggleBold().run()} active={editor.isActive('bold')}><Bold size={16} /></Btn>
       <Btn title="נטוי" on={() => c().toggleItalic().run()} active={editor.isActive('italic')}><Italic size={16} /></Btn>
       <Btn title="קו תחתון" on={() => c().toggleUnderline().run()} active={editor.isActive('underline')}><UIcon size={16} /></Btn>
@@ -105,13 +133,13 @@ function Toolbar({ editor, onFiles }: { editor: Editor; onFiles: (files: File[])
         {FONTS.map((s) => <option key={s} value={s}>{s || 'פונט'}</option>)}
       </select>
       <div className="flex items-center gap-0.5 px-1" title="צבע טקסט">
-        <span className="text-xs opacity-60">A</span>
+        <span className="text-xs opacity-75">A</span>
         {COLORS.slice(0, 7).map((col) => (
           <button key={col} type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => c().setColor(col).run()} className="w-5 h-5 rounded-full border border-black/20" style={{ background: col }} aria-label={`צבע ${col}`} />
         ))}
       </div>
       <div className="flex items-center gap-0.5 px-1" title="צבע רקע">
-        <span className="text-xs opacity-60">▇</span>
+        <span className="text-xs opacity-75">▇</span>
         {['#fef08a', '#bbf7d0', '#bfdbfe', '#fecaca', '#e9d5ff'].map((col) => (
           <button key={col} type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => c().setBackgroundColor(col).run()} className="w-5 h-5 rounded border border-black/20" style={{ background: col }} aria-label={`רקע ${col}`} />
         ))}
@@ -147,6 +175,7 @@ function Toolbar({ editor, onFiles }: { editor: Editor; onFiles: (files: File[])
 
 export default function RichText({ value, onChange, placeholder }: { value: string; onChange: (html: string) => void; placeholder?: string }) {
   const { busy, upload } = useUpload()
+  const card = useBackdrop()
   const insert = (view: EditorView, files: File[], at?: number) => void upload(files).then((refs) => {
     if (view.isDestroyed) return
     const { schema } = view.state
@@ -167,6 +196,7 @@ export default function RichText({ value, onChange, placeholder }: { value: stri
       TextStyle, Color, FontSize, FontFamily, BackgroundColor,
       TextAlign.configure({ types: ['heading', 'paragraph'] }),
       GuideImage,
+      LegibleColors.configure({ card }),
       TableKit.configure({ table: { resizable: false } }),
     ],
     content: sanitize(value || ''),
@@ -194,9 +224,9 @@ export default function RichText({ value, onChange, placeholder }: { value: stri
   })
   if (!editor) return null
   return (
-    <div className="rounded-xl border border-black/15 dark:border-white/15 overflow-hidden">
+    <div className="on-card rounded-xl border border-black/15 dark:border-white/15 overflow-hidden">
       <Toolbar editor={editor} onFiles={(files) => insert(editor.view, files)} />
-      {busy && <div className="px-3 py-1 text-sm opacity-70">מעלה תמונה…</div>}
+      {busy && <div className="px-3 py-1 text-sm opacity-80">מעלה תמונה…</div>}
       <EditorContent editor={editor} />
     </div>
   )

@@ -97,11 +97,3 @@ export const normTag = (t: string) => t.replace(/^#/, '').trim().toLowerCase()
 export function clean<T>(obj: T): T {
   return JSON.parse(JSON.stringify(obj)) as T
 }
-
-export function readableTextColor(bg?: string): string | undefined {
-  if (!bg || !/^#[0-9a-f]{6}$/i.test(bg)) return undefined
-  const r = parseInt(bg.slice(1, 3), 16)
-  const g = parseInt(bg.slice(3, 5), 16)
-  const b = parseInt(bg.slice(5, 7), 16)
-  return r * 0.299 + g * 0.587 + b * 0.114 > 150 ? '#111827' : '#ffffff'
-}

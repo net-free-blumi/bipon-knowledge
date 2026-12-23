@@ -57,7 +57,7 @@ export function InlineRich({ value, onSave, className = '', dir, eager, placehol
       <div className={`inline-edit cursor-text rounded-md min-h-6 ${className}`} title="לחצו כדי לערוך" role="button" tabIndex={0}
         onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); setInitial(value); setOpen(true) } }}
         onClick={(e) => { e.stopPropagation(); setInitial(value); setOpen(true) }}>
-        <RichHtml html={value} dir={dir} empty={`<p style="opacity:.5">${placeholder}</p>`} />
+        <RichHtml html={value} dir={dir} empty={`<p style="opacity:.75">${placeholder}</p>`} />
       </div>
     )
   }

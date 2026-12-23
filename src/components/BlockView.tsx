@@ -10,6 +10,8 @@ import { isImageRef } from '../lib/images'
 import { ImageAdd, Img, RichHtml } from './Img'
 import Guide, { type BlockPatch } from './Guide'
 import { InlineRich, InlineText } from './Inline'
+import { Surface, useBackdrop } from './surface'
+import { ROOMY, legible, textOn } from '../lib/contrast'
 import { uid } from '../lib/util'
 
 export const BLOCK_LABELS: Record<Block['type'], string> = {
@@ -40,6 +42,20 @@ function plain(b: Block) {
 }
 
 
+/** צבעי הפריט אחרי בדיקת קריאות, והרקע שעליו יושב התוכן שלו */
+function useBlockStyle(b: Block) {
+  const { theme } = useStore()
+  const card = useBackdrop()
+  const st = b.style || {}
+  const base = b.type === 'code' ? '#0f172a' : card
+  const wrapStyle: React.CSSProperties & Record<`--${string}`, string> = {
+    background: st.bg || undefined, color: textOn(st.color, st.bg, base), textAlign: st.align,
+    ...(st.bg ? { '--primary-text': legible(theme.primary, st.bg) } : {}),
+    ...(st.border ? { border: `${st.borderWidth ?? 2}px solid ${st.border}` } : {}), ...(st.radius != null ? { borderRadius: st.radius } : {}),
+  }
+  return { wrapStyle, surface: st.bg || base, itemColor: st.color ? legible(st.color, card, ROOMY) : undefined, own: st.bg || st.color ? '' : undefined }
+}
+
 export type ItemAction = (kind: 'edit' | 'add' | 'dup' | 'del', itemId?: string) => void
 
 /** onPatch – עריכה חיה במקום (מנהל במצב עריכה): כל שינוי נשמר מיד */
@@ -59,8 +75,7 @@ export default function BlockView({ block, highlight, onItemAction, onPatch }: {
   // בקישור – רק הקישור עצמו פותח את האתר, לא כל הריבוע
   const E = !!onPatch
   const clickable = !E && (b.onClick === 'copy' || (b.onClick === 'open' && isSafeUrl(b.url) && b.type !== 'link' && !isImageRef(b.url)))
-  const wrapStyle: React.CSSProperties = { background: st.bg || undefined, color: st.color || undefined, textAlign: st.align,
-    ...(st.border ? { border: `${st.borderWidth ?? 2}px solid ${st.border}` } : {}), ...(st.radius != null ? { borderRadius: st.radius } : {}) }
+  const { wrapStyle, surface, own } = useBlockStyle(b)
 
   if (b.type === 'codes') return <CodesView block={b} highlight={highlight} onItemAction={onItemAction} onPatch={onPatch} />
   if (b.type === 'phones') return <PhonesView block={b} highlight={highlight} onItemAction={onItemAction} onPatch={onPatch} />
@@ -94,11 +109,11 @@ export default function BlockView({ block, highlight, onItemAction, onPatch }: {
         <>
           {ok ? (
             <a href={b.url} target="_blank" rel="noopener noreferrer" onClick={(e) => { e.stopPropagation(); if (b.onClick === 'copy') e.preventDefault() }}
-              className={`inline-flex max-w-full items-start gap-2 font-semibold underline underline-offset-4 break-words whitespace-pre-wrap ${st.color ? '' : 'text-primary'}`} style={st.color ? { color: st.color } : undefined}
+              className={`inline-flex max-w-full items-start gap-2 font-semibold underline underline-offset-4 break-words whitespace-pre-wrap ${st.color ? '' : 'text-primary'}`} style={st.color ? { color: 'inherit' } : undefined}
               dir="auto">
               <ExternalLink size={17} className="shrink-0 mt-1" /><span className="min-w-0 [overflow-wrap:anywhere]">{label}</span>
             </a>
-          ) : <span className="opacity-60 whitespace-pre-wrap">{b.url ? 'קישור לא תקין' : label}</span>}
+          ) : <span className="opacity-75 whitespace-pre-wrap">{b.url ? 'קישור לא תקין' : label}</span>}
           {notes && <div dir="auto" className="mt-1.5 text-sm opacity-80 whitespace-pre-wrap break-words">{notes}</div>}
           {ok && (
             <div className="mt-2 space-y-1.5">
@@ -114,9 +129,9 @@ export default function BlockView({ block, highlight, onItemAction, onPatch }: {
       inner = isSafeUrl(b.url) ? (
         <figure style={{ textAlign: st.align ?? 'center' }}>
           <Img url={b.url!} alt={b.content} zoomable={!clickable} className="inline-block max-w-full max-h-[70vh] rounded-lg" />
-          {b.content && <figcaption dir="auto" className="text-sm opacity-70 mt-1">{b.content}</figcaption>}
+          {b.content && <figcaption dir="auto" className="text-sm opacity-80 mt-1">{b.content}</figcaption>}
         </figure>
-      ) : <span className="opacity-60">אין תמונה</span>
+      ) : <span className="opacity-75">אין תמונה</span>
       break
     case 'video': {
       const yt = b.url ? youtubeEmbed(b.url) : null
@@ -124,18 +139,18 @@ export default function BlockView({ block, highlight, onItemAction, onPatch }: {
         <div className="aspect-video"><iframe src={yt} className="w-full h-full rounded-lg" loading="lazy" allowFullScreen title={b.content || 'video'} /></div>
       ) : isSafeUrl(b.url) ? (
         <video src={b.url} controls preload="metadata" className="w-full rounded-lg" />
-      ) : <span className="opacity-60">אין סרטון</span>
+      ) : <span className="opacity-75">אין סרטון</span>
       break
     }
     case 'note':
       inner = (
-        <div className="flex gap-2"><StickyNote size={18} className="shrink-0 mt-1 text-amber-500" />
+        <div className="flex gap-2"><StickyNote size={18} className="shrink-0 mt-1 tint text-amber-600 dark:text-amber-400" />
           <RichHtml className="flex-1 min-w-0" dir={st.dir} html={b.content} zoomable={!clickable} /></div>
       )
       break
     case 'info':
       inner = (
-        <div className="flex gap-2"><Info size={18} className="shrink-0 mt-1 text-sky-500" />
+        <div className="flex gap-2"><Info size={18} className="shrink-0 mt-1 tint text-sky-600 dark:text-sky-400" />
           <RichHtml className="flex-1 min-w-0" dir={st.dir} html={b.content} zoomable={!clickable} /></div>
       )
       break
@@ -154,7 +169,8 @@ export default function BlockView({ block, highlight, onItemAction, onPatch }: {
             : 'bg-black/[.02] dark:bg-white/[.03] border border-black/5 dark:border-white/5'
 
   return (
-    <div id={`b-${b.id}`} className={`group relative h-full min-w-0 overflow-hidden [overflow-wrap:anywhere] rounded-xl p-4 sm:p-5 ${box} ${clickable ? 'cursor-pointer active:scale-[.99] transition' : ''} ${highlight ? 'hl-flash' : ''}`}
+    <Surface.Provider value={surface}>
+    <div id={`b-${b.id}`} data-own-color={own} className={`group relative h-full min-w-0 overflow-hidden [overflow-wrap:anywhere] rounded-xl p-4 sm:p-5 ${box} ${clickable ? 'cursor-pointer active:scale-[.99] transition' : ''} ${highlight ? 'hl-flash' : ''}`}
       style={wrapStyle} onClick={clickable ? onClick : undefined} role={clickable ? 'button' : undefined} tabIndex={clickable ? 0 : undefined}
       onKeyDown={(e) => clickable && (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), onClick())}>
       {E ? <InlineText value={b.title || ''} placeholder="+ כותרת (לא חובה)" className="font-bold mb-1.5" onSave={(title) => onPatch!({ title: title.trim() || undefined })} />
@@ -179,6 +195,7 @@ export default function BlockView({ block, highlight, onItemAction, onPatch }: {
         </div>
       )}
     </div>
+    </Surface.Provider>
   )
 }
 
@@ -187,6 +204,7 @@ function CodesView({ block, highlight, onItemAction, onPatch }: { block: Block; 
   const { toast } = useStore()
   const nav = useNavigate()
   const items = block.items ?? []
+  const { wrapStyle, surface, itemColor, own } = useBlockStyle(block)
   const E = !!onPatch
   const upd = (id: string, p: Partial<CodeItem>) => onPatch!({ items: items.map((x) => (x.id === id ? { ...x, ...p } : x)) })
   const copy = async (code: string) => {
@@ -194,13 +212,14 @@ function CodesView({ block, highlight, onItemAction, onPatch }: { block: Block; 
     toast(ok ? 'הועתק בהצלחה ✓' : 'ההעתקה נכשלה', ok ? 'ok' : 'err')
   }
   return (
-    <div id={`b-${block.id}`} className={`min-w-0 overflow-hidden [overflow-wrap:anywhere] rounded-xl p-3 sm:p-4 bg-black/[.02] dark:bg-white/[.03] border border-black/5 dark:border-white/10 ${highlight ? 'hl-flash' : ''}`}
-      style={{ textAlign: block.style?.align, background: block.style?.bg || undefined, color: block.style?.color || undefined, ...(block.style?.border ? { border: `${block.style.borderWidth ?? 2}px solid ${block.style.border}` } : {}), ...(block.style?.radius != null ? { borderRadius: block.style.radius } : {}) }}>
+    <Surface.Provider value={surface}>
+    <div id={`b-${block.id}`} data-own-color={own} className={`min-w-0 overflow-hidden [overflow-wrap:anywhere] rounded-xl p-3 sm:p-4 bg-black/[.02] dark:bg-white/[.03] border border-black/5 dark:border-white/10 ${highlight ? 'hl-flash' : ''}`}
+      style={wrapStyle}>
       {E ? <InlineText value={block.content} placeholder="+ כותרת לרשימה" className="font-bold text-lg mb-3" onSave={(content) => onPatch!({ content })} />
         : block.content && <div className="font-bold text-lg mb-3 break-words" dir="auto">{block.content}</div>}
       <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 240px), 1fr))' }}>
         {items.map((it) => (
-          <div key={it.id} className="relative rounded-xl border border-black/10 dark:border-white/10 bg-[var(--card)] p-3 flex flex-col gap-2 min-w-0 min-h-28">
+          <div key={it.id} className="relative rounded-xl border border-black/10 dark:border-white/10 on-card p-3 flex flex-col gap-2 min-w-0 min-h-28" style={{ color: itemColor }}>
 
             {(it.title || onItemAction || E) && (
               <div className="flex items-start gap-2">
@@ -210,7 +229,7 @@ function CodesView({ block, highlight, onItemAction, onPatch }: { block: Block; 
                 <div className="mr-auto shrink-0 flex gap-0.5 rounded-lg bg-black/5 dark:bg-white/10 p-0.5 text-sm">
                   {!E && <button type="button" onClick={() => onItemAction('edit', it.id)} title="עריכת הקוד הזה" className="flex items-center gap-1 h-8 min-w-8 justify-center px-2 rounded-md hover:bg-black/10 dark:hover:bg-white/15"><Pencil size={15} />עריכה</button>}
                   <button type="button" onClick={() => onItemAction('dup', it.id)} title="שכפול הקוד" className="flex items-center h-8 min-w-8 justify-center px-2 rounded-md hover:bg-black/10 dark:hover:bg-white/15"><Copy size={15} /></button>
-                  <button type="button" onClick={() => onItemAction('del', it.id)} title="מחיקת הקוד" className="flex items-center h-8 min-w-8 justify-center px-2 rounded-md hover:bg-red-500 hover:text-white"><Trash2 size={15} /></button>
+                  <button type="button" onClick={() => onItemAction('del', it.id)} title="מחיקת הקוד" className="flex items-center h-8 min-w-8 justify-center px-2 rounded-md hover:bg-red-600 hover:text-white"><Trash2 size={15} /></button>
                 </div>
               )}
               </div>
@@ -226,13 +245,13 @@ function CodesView({ block, highlight, onItemAction, onPatch }: { block: Block; 
             {!E && it.code && (
               <button onClick={() => void copy(it.code)} className="mt-auto w-full min-w-0 group flex items-center gap-2 rounded-lg bg-slate-900 text-emerald-300 px-3 py-2.5 active:scale-[.98] transition" title="לחצו להעתקה">
                 <span dir="ltr" className="flex-1 min-w-0 font-mono text-base whitespace-nowrap overflow-x-auto no-scrollbar text-left" style={{ textAlign: block.style?.align }}>{it.code}</span>
-                <span className="shrink-0 flex items-center gap-1 rounded-md bg-white/10 h-8 px-2 text-xs text-slate-200 opacity-85 group-hover:opacity-100"><Copy size={14} />העתקה</span>
+                <span className="shrink-0 flex items-center gap-1 rounded-md bg-white/10 h-8 px-2 text-xs text-slate-200"><Copy size={14} />העתקה</span>
               </button>
             )}
           </div>
         ))}
         {onItemAction && (
-          <button type="button" onClick={() => E ? onPatch!({ items: [...items, { id: uid(), title: '', code: '', note: '' }] }) : onItemAction('add')} className="rounded-xl border-2 border-dashed border-black/15 dark:border-white/15 min-h-28 opacity-70 hover:opacity-100 font-medium">+ הוספת קוד</button>
+          <button type="button" onClick={() => E ? onPatch!({ items: [...items, { id: uid(), title: '', code: '', note: '' }] }) : onItemAction('add')} className="rounded-xl border-2 border-dashed border-black/15 dark:border-white/15 min-h-28 opacity-80 hover:opacity-100 font-medium">+ הוספת קוד</button>
         )}
       </div>
       {block.tags.length > 0 && (
@@ -241,6 +260,7 @@ function CodesView({ block, highlight, onItemAction, onPatch }: { block: Block; 
         </div>
       )}
     </div>
+    </Surface.Provider>
   )
 }
 
@@ -258,11 +278,11 @@ function InfoRow({ label, value, shown, copyLabel, ltr, extra }: { label?: strin
   const copy = async () => { const ok = await copyText(value); toast(ok ? `${copyLabel} הועתק ✓` : 'ההעתקה נכשלה', ok ? 'ok' : 'err') }
   return (
     <div className="flex items-center gap-2 rounded-lg bg-black/5 dark:bg-white/5 px-2.5 py-1.5" onClick={(e) => e.stopPropagation()}>
-      {label && <span className="text-xs opacity-70 shrink-0 max-w-[40%] truncate">{label}</span>}
+      {label && <span className="text-xs opacity-80 shrink-0 max-w-[40%] truncate">{label}</span>}
       <span dir={ltr ? 'ltr' : 'auto'} className={`text-sm flex-1 min-w-0 ${ltr ? 'font-mono truncate text-left' : 'whitespace-pre-wrap break-words'}`}>{shown}</span>
       {extra}
       {copyLabel && (
-        <button type="button" className="shrink-0 flex items-center gap-1 text-xs opacity-70 hover:opacity-100 rounded-md bg-black/10 dark:bg-white/10 px-1.5 py-0.5" onClick={() => void copy()}><Copy size={13} />העתקה</button>
+        <button type="button" className="shrink-0 flex items-center gap-1 text-xs rounded-md bg-black/10 hover:bg-black/15 dark:hover:bg-white/20 dark:bg-white/[.07] px-1.5 py-0.5" onClick={() => void copy()}><Copy size={13} />העתקה</button>
       )}
     </div>
   )
@@ -275,7 +295,7 @@ function LoginRows({ username, password, labels }: { username?: string; password
     <div className="mt-1.5 space-y-1.5">
       {username && <InfoRow label={labels?.username || 'שם משתמש'} value={username} shown={username} copyLabel={labels?.username || 'שם המשתמש'} ltr />}
       {password && <InfoRow label={labels?.password || 'סיסמה'} value={password} shown={show ? password : '••••••••'} copyLabel={labels?.password || 'הסיסמה'} ltr
-        extra={<button type="button" className="shrink-0 opacity-70 hover:opacity-100" onClick={() => setShow((v) => !v)} aria-label={show ? 'הסתרה' : 'הצגה'}>{show ? <EyeOff size={15} /> : <Eye size={15} />}</button>} />}
+        extra={<button type="button" className="shrink-0 opacity-80 hover:opacity-100" onClick={() => setShow((v) => !v)} aria-label={show ? 'הסתרה' : 'הצגה'}>{show ? <EyeOff size={15} /> : <Eye size={15} />}</button>} />}
     </div>
   )
 }
@@ -284,7 +304,7 @@ function LoginRows({ username, password, labels }: { username?: string; password
 function EditInner({ b, onPatch }: { b: Block; onPatch: (p: BlockPatch) => void }) {
   const st = b.style || {}
   const dir = st.dir || 'auto'
-  const lbl = (k: 'url' | 'username' | 'password', def: string, cls = 'text-xs opacity-70') => (
+  const lbl = (k: 'url' | 'username' | 'password', def: string, cls = 'text-xs opacity-80') => (
     <InlineText value={b.labels?.[k] || def} className={cls} onSave={(v) => { const t = v.trim(); onPatch({ labels: { ...b.labels, [k]: t && t !== def ? t : undefined } }) }} />
   )
   const urlField = (ph: string) => (
@@ -307,15 +327,15 @@ function EditInner({ b, onPatch }: { b: Block; onPatch: (p: BlockPatch) => void 
     case 'link':
       return (
         <>
-          <div className="flex items-start gap-2 font-semibold text-primary" style={st.color ? { color: st.color } : undefined}>
+          <div className="flex items-start gap-2 font-semibold text-primary" style={st.color ? { color: 'inherit' } : undefined}>
             <ExternalLink size={17} className="shrink-0 mt-1" />
             <InlineText value={b.content} multiline placeholder="שם הקישור (שורות נוספות יוצגו מתחת)" onSave={(content) => onPatch({ content })} />
           </div>
           {urlField('https://…')}
           <div className="grid grid-cols-2 gap-1.5 mt-1.5">
-            <div className="rounded-lg bg-black/5 dark:bg-white/5 px-2.5 py-1.5">{lbl('username', 'שם משתמש', 'text-[11px] opacity-60')}
+            <div className="rounded-lg bg-black/5 dark:bg-white/5 px-2.5 py-1.5">{lbl('username', 'שם משתמש', 'text-[11px] opacity-75')}
               <InlineText value={b.username || ''} ltr placeholder="—" className="font-mono text-sm" onSave={(v) => onPatch({ username: v.trim() || undefined })} /></div>
-            <div className="rounded-lg bg-black/5 dark:bg-white/5 px-2.5 py-1.5">{lbl('password', 'סיסמה', 'text-[11px] opacity-60')}
+            <div className="rounded-lg bg-black/5 dark:bg-white/5 px-2.5 py-1.5">{lbl('password', 'סיסמה', 'text-[11px] opacity-75')}
               <InlineText value={b.password || ''} ltr placeholder="—" className="font-mono text-sm" onSave={(v) => onPatch({ password: v.trim() || undefined })} /></div>
           </div>
         </>
@@ -334,7 +354,7 @@ function EditInner({ b, onPatch }: { b: Block; onPatch: (p: BlockPatch) => void 
     case 'video':
       return (
         <>
-          <div className="text-sm opacity-70">🎬 סרטון</div>
+          <div className="text-sm opacity-80">🎬 סרטון</div>
           {urlField('קישור YouTube או קובץ וידאו')}
           <InlineText value={b.content} placeholder="כיתוב (לא חובה)" className="text-sm mt-1.5" onSave={(content) => onPatch({ content })} />
         </>
@@ -342,7 +362,7 @@ function EditInner({ b, onPatch }: { b: Block; onPatch: (p: BlockPatch) => void 
     case 'note':
     case 'info':
       return (
-        <div className="flex gap-2">{b.type === 'note' ? <StickyNote size={18} className="shrink-0 mt-1 text-amber-500" /> : <Info size={18} className="shrink-0 mt-1 text-sky-500" />}
+        <div className="flex gap-2">{b.type === 'note' ? <StickyNote size={18} className="shrink-0 mt-1 tint text-amber-600 dark:text-amber-400" /> : <Info size={18} className="shrink-0 mt-1 tint text-sky-600 dark:text-sky-400" />}
           <InlineRich value={b.content} dir={dir} className="flex-1" onSave={(content) => onPatch({ content })} /></div>
       )
     default:
@@ -361,13 +381,13 @@ function RowsEdit({ b, onPatch }: { b: Block; onPatch: (p: BlockPatch) => void }
           <InlineText value={r.label || ''} placeholder="תווית" className="text-xs opacity-80 !w-24 shrink-0" onSave={(label) => set(rows.map((x) => (x.id === r.id ? { ...x, label: label.trim() || undefined } : x)))} />
           <InlineText value={r.value} multiline placeholder="תוכן השורה" className="text-sm flex-1 min-w-0" onSave={(value) => set(rows.map((x) => (x.id === r.id ? { ...x, value } : x)))} />
           <button type="button" title={r.copy ? 'יש כפתור העתקה – לחצו כדי שיהיה רק תצוגה' : 'רק תצוגה – לחצו כדי להוסיף כפתור העתקה'}
-            className={`shrink-0 h-7 w-7 flex items-center justify-center rounded-md ${r.copy ? 'bg-[var(--primary)] text-white' : 'bg-black/10 dark:bg-white/10 opacity-60'}`}
+            className={`shrink-0 h-7 w-7 flex items-center justify-center rounded-md ${r.copy ? 'bg-[var(--primary)] text-[var(--on-primary)]' : 'bg-black/10 dark:bg-white/10 opacity-60'}`}
             onClick={() => set(rows.map((x) => (x.id === r.id ? { ...x, copy: !x.copy } : x)))}><Copy size={13} /></button>
-          <button type="button" title="מחיקת השורה" className="shrink-0 h-7 w-7 flex items-center justify-center rounded-md hover:bg-red-500 hover:text-white opacity-70"
+          <button type="button" title="מחיקת השורה" className="shrink-0 h-7 w-7 flex items-center justify-center rounded-md hover:bg-red-600 hover:text-white opacity-80"
             onClick={() => set(rows.filter((x) => x.id !== r.id))}><Trash2 size={13} /></button>
         </div>
       ))}
-      <button type="button" className="w-full text-xs rounded-lg border border-dashed border-black/20 dark:border-white/20 py-1.5 opacity-60 hover:opacity-100"
+      <button type="button" className="w-full text-xs rounded-lg border border-dashed border-black/20 dark:border-white/20 py-1.5 opacity-75 hover:opacity-100"
         onClick={() => set([...rows, { id: uid(), value: '', copy: true }])}>+ הוספת שורה</button>
     </div>
   )
@@ -378,41 +398,41 @@ function PhonesView({ block, highlight, onItemAction, onPatch }: { block: Block;
   const { toast } = useStore()
   const items = block.items ?? []
   const E = !!onPatch
-  const st = block.style || {}
+  const { wrapStyle, own } = useBlockStyle(block)
   const upd = (id: string, p: Partial<CodeItem>) => onPatch!({ items: items.map((x) => (x.id === id ? { ...x, ...p } : x)) })
   const copy = async (num: string) => { const ok = await copyText(num.trim()); toast(ok ? `המספר ${num.trim()} הועתק ✓` : 'ההעתקה נכשלה', ok ? 'ok' : 'err') }
   return (
-    <div id={`b-${block.id}`} className={`h-full min-w-0 overflow-hidden rounded-xl p-4 sm:p-5 bg-black/[.02] dark:bg-white/[.03] border border-black/5 dark:border-white/5 ${highlight ? 'hl-flash' : ''}`}
-      style={{ textAlign: st.align, background: st.bg || undefined, color: st.color || undefined, ...(st.border ? { border: `${st.borderWidth ?? 2}px solid ${st.border}` } : {}), ...(st.radius != null ? { borderRadius: st.radius } : {}) }}>
+    <div id={`b-${block.id}`} data-own-color={own} className={`h-full min-w-0 overflow-hidden rounded-xl p-4 sm:p-5 bg-black/[.02] dark:bg-white/[.03] border border-black/5 dark:border-white/5 ${highlight ? 'hl-flash' : ''}`}
+      style={wrapStyle}>
       {E ? <InlineText value={block.content} placeholder="+ כותרת (לא חובה)" className="font-bold mb-2" onSave={(content) => onPatch!({ content })} />
         : block.content && <div className="font-bold mb-2 break-words" dir="auto">{block.content}</div>}
       <div className="space-y-2">
         {items.map((it) => E ? (
           <div key={it.id} className="flex items-center gap-2 rounded-lg bg-black/5 dark:bg-white/5 px-3 py-2">
-            <Phone size={17} className="shrink-0 text-emerald-500" />
+            <Phone size={17} className="shrink-0 tint text-emerald-800 dark:text-emerald-300" />
             <InlineText value={it.title} placeholder="שם" className="font-medium flex-1 min-w-0" onSave={(title) => upd(it.id, { title })} />
             <InlineText value={it.code} ltr placeholder="050-0000000" className="font-mono !w-36 shrink-0" onSave={(code) => upd(it.id, { code: code.trim() })} />
-            <button type="button" title="מחיקה" className="shrink-0 h-8 w-8 flex items-center justify-center rounded-md hover:bg-red-500 hover:text-white opacity-70"
+            <button type="button" title="מחיקה" className="shrink-0 h-8 w-8 flex items-center justify-center rounded-md hover:bg-red-600 hover:text-white opacity-80"
               onClick={() => onPatch!({ items: items.filter((x) => x.id !== it.id) })}><Trash2 size={15} /></button>
           </div>
         ) : (
           <div key={it.id} role="button" tabIndex={0} title="לחצו להעתקת המספר" onClick={() => void copy(it.code)}
             onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), void copy(it.code))}
             className="group flex items-center gap-2.5 rounded-lg bg-black/5 dark:bg-white/5 hover:bg-black/10 dark:hover:bg-white/10 px-3 py-2.5 active:scale-[.99] transition">
-            <span className="shrink-0 w-8 h-8 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center"><Phone size={16} /></span>
+            <span className="shrink-0 w-8 h-8 rounded-full bg-emerald-500/15 tint text-emerald-800 dark:text-emerald-300 flex items-center justify-center"><Phone size={16} /></span>
             <span className="flex-1 min-w-0 font-medium break-words" dir="auto">{it.title}</span>
             <span dir="ltr" className="shrink-0 font-mono text-base">{it.code}</span>
-            <span className="shrink-0 flex items-center gap-1 text-xs rounded-md bg-black/10 dark:bg-white/10 px-2 py-1 opacity-80 group-hover:opacity-100"><Copy size={13} />העתקה</span>
+            <span className="shrink-0 flex items-center gap-1 text-xs rounded-md bg-black/10 dark:bg-white/[.07] px-2 py-1"><Copy size={13} />העתקה</span>
             {onItemAction && (
               <span className="shrink-0 flex gap-0.5" onClick={(e) => e.stopPropagation()}>
                 <button type="button" title="עריכה" onClick={() => onItemAction('edit', it.id)} className="h-7 w-7 flex items-center justify-center rounded hover:bg-black/10 dark:hover:bg-white/15"><Pencil size={13} /></button>
-                <button type="button" title="מחיקה" onClick={() => onItemAction('del', it.id)} className="h-7 w-7 flex items-center justify-center rounded hover:bg-red-500 hover:text-white"><Trash2 size={13} /></button>
+                <button type="button" title="מחיקה" onClick={() => onItemAction('del', it.id)} className="h-7 w-7 flex items-center justify-center rounded hover:bg-red-600 hover:text-white"><Trash2 size={13} /></button>
               </span>
             )}
           </div>
         ))}
         {(E || onItemAction) && (
-          <button type="button" className="w-full text-sm rounded-lg border border-dashed border-black/20 dark:border-white/20 py-2 opacity-70 hover:opacity-100"
+          <button type="button" className="w-full text-sm rounded-lg border border-dashed border-black/20 dark:border-white/20 py-2 opacity-80 hover:opacity-100"
             onClick={() => E ? onPatch!({ items: [...items, { id: uid(), title: '', code: '', note: '' }] }) : onItemAction!('add')}>+ הוספת טלפון</button>
         )}
       </div>

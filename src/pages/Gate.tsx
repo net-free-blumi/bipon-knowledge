@@ -27,7 +27,7 @@ export function Login() {
       <button onClick={() => void signIn()} className="w-full flex items-center justify-center gap-3 border border-slate-300 rounded-xl py-3 font-medium hover:bg-slate-50">
         <GoogleIcon /> כניסה עם Google
       </button>
-      {error && <p className="text-red-600 text-sm">{error}</p>}
+      {error && <p className="text-danger text-sm">{error}</p>}
       <button onClick={() => void signIn('redirect')} className="text-sm text-slate-500 underline hover:text-slate-700">לא מצליחים להיכנס? כניסה בדרך אחרת</button>
     </Shell>
   )
@@ -60,7 +60,7 @@ export function Loading({ full = true }: { full?: boolean }) {
   return (
     <div className={`${full ? 'min-h-dvh' : 'py-16'} flex flex-col items-center justify-center gap-4 p-6 text-center`}>
       <div className="text-4xl animate-pulse">📱</div>
-      <div className="text-sm opacity-60">טוען…</div>
+      <div className="text-sm opacity-75">טוען…</div>
       {slow && (
         <div className="text-sm space-y-2 max-w-xs">
           <p className="opacity-80">החיבור לשרת איטי כרגע.</p>

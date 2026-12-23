@@ -50,9 +50,9 @@ export default function SearchPanel({ onClose }: { onClose: () => void }) {
 
   return (
     <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-[2px] flex justify-center items-start sm:pt-16" onMouseDown={onClose}>
-      <div className="panel dark:text-slate-100 w-full sm:max-w-2xl h-[100dvh] sm:h-auto sm:max-h-[80vh] flex flex-col shadow-2xl sm:rounded-[var(--radius)] rounded-none" onMouseDown={(e) => e.stopPropagation()}>
+      <div className="panel w-full sm:max-w-2xl h-[100dvh] sm:h-auto sm:max-h-[80vh] flex flex-col shadow-2xl sm:rounded-[var(--radius)] rounded-none" onMouseDown={(e) => e.stopPropagation()}>
         <div className="flex items-center gap-2 p-3 border-b border-black/10 dark:border-white/10">
-          <Search size={20} className="opacity-60 shrink-0" />
+          <Search size={20} className="opacity-75 shrink-0" />
           <input ref={inputRef} value={q} onChange={(e) => { setQ(e.target.value); setSel(0) }}
             onKeyDown={(e) => {
               if (e.key === 'ArrowDown') { e.preventDefault(); setSel((s) => Math.min(s + 1, hits.length - 1)) }
@@ -78,19 +78,19 @@ export default function SearchPanel({ onClose }: { onClose: () => void }) {
         <div className="overflow-y-auto flex-1">
           {!q && !tagF.length && !rootF && !kindF && (
             <div className="p-4">
-              <div className="text-sm opacity-70 mb-2">תגיות פופולריות</div>
+              <div className="text-sm opacity-80 mb-2">תגיות פופולריות</div>
               <div className="flex flex-wrap gap-1.5">
                 {popular.map(([t, c]) => <TagChip key={t} tag={t} count={c} onClick={() => setTagF([...tagF, t])} />)}
                 {!popular.length && [...tags.values()].slice(0, 12).map((t) => <TagChip key={t.id} tag={t.id} onClick={() => setTagF([t.id])} />)}
               </div>
-              <div className="text-xs opacity-60 mt-4">טיפ: Ctrl+K או / פותחים את החיפוש מכל מקום. החיפוש מבין גם מילים נרדפות (למשל "קוד בדיקת מכשיר" ימצא IMEI).</div>
+              <div className="text-xs opacity-75 mt-4">טיפ: Ctrl+K או / פותחים את החיפוש מכל מקום. החיפוש מבין גם מילים נרדפות (למשל "קוד בדיקת מכשיר" ימצא IMEI).</div>
             </div>
           )}
-          {(q || tagF.length > 0 || rootF || kindF) && hits.length === 0 && <div className="p-8 text-center opacity-60">לא נמצאו תוצאות</div>}
+          {(q || tagF.length > 0 || rootF || kindF) && hits.length === 0 && <div className="p-8 text-center opacity-75">לא נמצאו תוצאות</div>}
           {hits.map((h, i) => (
             <button key={h.id} onClick={() => open(h)} onMouseEnter={() => setSel(i)}
               className={`w-full text-right px-4 py-3 border-b border-black/5 dark:border-white/5 block ${i === sel ? 'bg-[var(--primary)]/10' : ''}`}>
-              <div className="flex items-center gap-2 text-xs opacity-60 mb-0.5">
+              <div className="flex items-center gap-2 text-xs opacity-75 mb-0.5">
                 <span>{h.kind === 'card' ? '📁' : BLOCK_ICONS[h.kind as BlockType]}</span>
                 <span className="truncate">{h.path || 'דף הבית'}</span>
               </div>
