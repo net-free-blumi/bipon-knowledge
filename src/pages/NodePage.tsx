@@ -71,7 +71,7 @@ function HomeHero() {
   const h = new Date().getHours()
   const hello = h >= 5 && h < 12 ? 'בוקר טוב' : h >= 12 && h < 18 ? 'צהריים טובים' : 'ערב טוב'
   return (
-    <section className="panel shadow-sm p-4 sm:px-6 space-y-4">
+    <section className="panel shadow-sm p-4 sm:px-6 flex flex-col gap-4">
       <div className="min-w-0">
         <h1 className="page-title break-words">{hello}{actor?.name ? `, ${actor.name.split(' ')[0]}` : ''}</h1>
         <p className="text-sm opacity-80 mt-1">{total.length ? `${total.length} כרטיסיות ו-${items} פריטי מידע במאגר` : 'כאן יופיע כל המידע של העסק'}</p>

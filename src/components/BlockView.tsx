@@ -442,7 +442,7 @@ function PhonesView({ block, highlight, onItemAction, onPatch }: { block: Block;
             <span className="shrink-0 w-8 h-8 rounded-full bg-emerald-500/15 tint text-emerald-800 dark:text-emerald-300 flex items-center justify-center"><Phone size={16} /></span>
             {/* כשאין מקום לשם ולמספר באותה שורה, המספר יורד שורה ולא דוחס את השם */}
             <span className={`flex-1 font-medium break-words ${it.title ? 'min-w-24' : 'min-w-0'}`} dir="auto">{it.title}</span>
-            <span className="ms-auto flex items-center gap-2.5">
+            <span className="ms-auto min-w-0 flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
               <span dir="ltr" className="font-mono text-base whitespace-nowrap">{it.code}</span>
               <span className="chip-btn"><Copy size={13} />העתקה</span>
             </span>
