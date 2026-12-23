@@ -69,7 +69,7 @@ function DialogBox({ r }: { r: Req }) {
   const Icon = r.danger ? AlertTriangle : r.kind === 'alert' ? Info : HelpCircle
   const ltr = r.initial?.startsWith('http')
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/45 backdrop-blur-[2px] fade-in" onMouseDown={() => done(r.id, cancelVal)}>
+    <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/50 fade-in" onMouseDown={() => done(r.id, cancelVal)}>
       <div role="alertdialog" aria-modal="true" onMouseDown={(e) => e.stopPropagation()}
         className="panel w-full max-w-sm shadow-2xl p-5 text-center pop-in">
         <div className={`mx-auto mb-3 w-12 h-12 rounded-full flex items-center justify-center ${r.danger ? 'bg-red-100 text-red-700 dark:bg-red-500/15 dark:text-red-300' : 'bg-[var(--primary)]/10 text-primary'}`}>

@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { collection, onSnapshot } from 'firebase/firestore'
 import { db } from '../lib/firebase'
-import { useStore } from '../state/store'
+import { useLive, useStore } from '../state/store'
 import { useAuth } from '../state/auth'
 import { importAll, removeUser, setUserName, setUserRole, setUserStatus, upsertUser } from '../lib/data'
 import { forceReleaseLock } from '../lib/realtime'
@@ -17,7 +17,8 @@ import { askConfirm } from '../components/Dialogs'
 
 export default function Users() {
   const { isMainAdmin: isAdmin, actor, nameOf } = useAuth()
-  const { presence, locks, nodes, tags, toast, change } = useStore()
+  const { presence } = useLive()
+  const { locks, nodes, tags, toast, change } = useStore()
   const importRef = useRef<HTMLInputElement>(null)
   const [users, setUsers] = useState<AppUser[]>([])
   const [email, setEmail] = useState('')

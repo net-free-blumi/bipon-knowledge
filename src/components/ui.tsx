@@ -1,7 +1,7 @@
 import { useEffect, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { X } from 'lucide-react'
-import { useStore } from '../state/store'
+import { useLive, useStore } from '../state/store'
 import { hashColor, normTag } from '../lib/util'
 import { legible, mix, onColor } from '../lib/contrast'
 import { useSurface } from './surface'
@@ -21,7 +21,7 @@ export function Modal({ open, onClose, title, children, wide, footer }: {
   if (!open) return null
   // ישירות תחת body, כדי ששום דבר בדף לא יופיע מעל החלון
   return createPortal(
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/40 backdrop-blur-[2px] fade-in" onMouseDown={onClose}>
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 fade-in" onMouseDown={onClose}>
       <div
         className={`dialog-in panel w-full ${wide ? 'sm:max-w-4xl' : 'sm:max-w-lg'} max-h-[92dvh] flex flex-col shadow-2xl rounded-b-none sm:rounded-b-[var(--radius)]`}
         onMouseDown={(e) => e.stopPropagation()}
@@ -40,7 +40,7 @@ export function Modal({ open, onClose, title, children, wide, footer }: {
 }
 
 export function Toasts() {
-  const { toasts } = useStore()
+  const { toasts } = useLive()
   return (
     <div className="fixed bottom-14 inset-x-0 z-[60] flex flex-col items-center gap-2 pointer-events-none safe-bottom">
       {toasts.map((t) => (

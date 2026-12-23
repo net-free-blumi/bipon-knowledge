@@ -3,7 +3,7 @@ import { useAuth } from '../state/auth'
 import { useMemo } from 'react'
 import { Link } from 'react-router-dom'
 import { RotateCcw, Star, Trash2, Users } from 'lucide-react'
-import { useStore } from '../state/store'
+import { useLive, useStore } from '../state/store'
 import { isVisible, pathTo } from '../lib/tree'
 import { restoreOps } from '../lib/ops'
 import { Avatar, Empty, PageTitle } from '../components/ui'
@@ -55,7 +55,7 @@ export function Trash() {
 }
 
 export function Online() {
-  const { presence } = useStore()
+  const { presence } = useLive()
   const list = Object.values(presence).sort((a, b) => Number(b.online) - Number(a.online) || b.lastActive - a.lastActive)
   return (
     <div className="space-y-4 max-w-5xl mx-auto">

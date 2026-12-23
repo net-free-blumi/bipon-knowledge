@@ -7,25 +7,43 @@ import type { Block } from '../lib/types'
 import { mix, onColor } from '../lib/contrast'
 import { telHref } from '../lib/phone'
 
-/* פס האור נע רק כשהריבוע על המסך, כדי לא לבזבז סוללה. המהירות קבועה: ריבוע גדול = סיבוב ארוך יותר */
+/* פס האור: שני כתמי צבע שנעים על היקף הריבוע. התנועה היא translate בלבד, ולכן כרטיס המסך מריץ אותה
+   גם כשהדף עסוק. נעים רק כשהריבוע על המסך. המהירות קבועה: ריבוע גדול = סיבוב ארוך יותר */
+const run = (el: Element, w: number, h: number) => {
+  const size = `${w}x${h}`
+  if (!w || !h || el.getAttribute('data-size') === size) return
+  el.setAttribute('data-size', size)
+  const half = w + h
+  const at = [[0, 0], [w, 0], [w, h], [0, h], [0, 0]].map(([x, y]) => `${x}px ${y}px`)
+  const duration = Math.min(24, Math.max(4, half * 2 / 260)) * 1000
+  ;[...el.children].forEach((dot, i) => {
+    const old = dot.getAnimations()[0]
+    const next = dot.animate({ translate: at, offset: [0, w / half / 2, 0.5, 0.5 + w / half / 2, 1] }, { duration, iterations: Infinity, delay: -i * duration / 2 })
+    if (old) old.cancel()
+    if (!el.hasAttribute('data-on')) next.pause()
+  })
+}
+let sizes: ResizeObserver | null = null
 let watcher: IntersectionObserver | null = null
 const watch = (el: Element) => {
+  sizes ??= new ResizeObserver((entries) => { for (const { target: t } of entries) if (t.hasAttribute('data-on')) run(t, t.clientWidth, t.clientHeight) })
   watcher ??= new IntersectionObserver((entries) => {
-    for (const { target, isIntersecting, boundingClientRect: r } of entries) {
-      const s = (target as HTMLElement).style
-      s.setProperty('--orbit-time', `${Math.min(24, Math.max(4, (r.width + r.height) * 2 / 260)).toFixed(1)}s`)
-      target.toggleAttribute('data-on', isIntersecting)
+    for (const { target: t, isIntersecting } of entries) {
+      t.toggleAttribute('data-on', isIntersecting)
+      if (isIntersecting) run(t, t.clientWidth, t.clientHeight)
+      for (const dot of t.children) for (const a of dot.getAnimations()) { if (isIntersecting) a.play(); else a.pause() }
     }
-  }, { rootMargin: '40px' })
+  })
   watcher.observe(el)
-  return () => watcher?.unobserve(el)
+  sizes.observe(el)
+  return () => { watcher?.unobserve(el); sizes?.unobserve(el) }
 }
 
 /** פס צבע שמסתובב סביב המסגרת של האלמנט שמכיל אותו (שצריך להיות relative) */
 export function Orbit({ color, radius, width = 2 }: { color: string; radius?: number | string; width?: number }) {
   const ref = useRef<HTMLSpanElement>(null)
   useEffect(() => (ref.current ? watch(ref.current) : undefined), [])
-  return <span ref={ref} aria-hidden className="orbit" style={{ '--orbit': color, '--orbit-width': `${width}px`, borderRadius: radius } as CSSProperties} />
+  return <span ref={ref} aria-hidden className="orbit" style={{ '--orbit': color, '--orbit-width': `${width}px`, borderRadius: radius } as CSSProperties}><i /><i /></span>
 }
 
 /** הילה שנושמת סביב הריבוע, וברק שעובר עליו פעם אחת כשהוא נכנס למסך */
@@ -202,7 +220,7 @@ const CREDIT_PHONE = '0515157166'
 /** קרדיט: פס קבוע בתחתית המסך, בכל דף */
 export function Credit() {
   return (
-    <footer className="credit fixed bottom-0 inset-x-0 z-30 bg-[var(--card)]/95 text-[var(--card-fg)] [--primary-text:var(--primary-on-card)] backdrop-blur safe-bottom">
+    <footer className="credit fixed bottom-0 inset-x-0 z-30 bg-[var(--card)] text-[var(--card-fg)] [--primary-text:var(--primary-on-card)] safe-bottom">
       <span aria-hidden className="flow-line absolute top-0 inset-x-0" />
       <div className="h-10 flex items-center justify-center gap-2 text-sm">
         <span>קרדיט: <b>מ בלום</b></span>
