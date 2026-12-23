@@ -5,6 +5,7 @@ import type { Align } from '../lib/types'
 import { imageRefsIn, isImageRef, loadImage, addImage, peekImage } from '../lib/images'
 import { sanitize } from '../lib/util'
 import { legibleHtml } from '../lib/contrast'
+import { linkPhones } from '../lib/phone'
 import { useSurface } from './surface'
 import { useStore } from '../state/store'
 
@@ -26,8 +27,8 @@ export function LightboxHost() {
   }, [src])
   if (!src) return null
   return (
-    <div role="dialog" aria-modal="true" aria-label="תמונה מוגדלת" className="fixed inset-0 z-[110] bg-black/90 overflow-auto flex p-3" onClick={() => zoom(null)}>
-      <img src={src} alt="" className="m-auto max-w-full" />
+    <div role="dialog" aria-modal="true" aria-label="תמונה מוגדלת" className="fixed inset-0 z-[110] bg-black/90 overflow-auto flex p-3 fade-in" onClick={() => zoom(null)}>
+      <img src={src} alt="" className="m-auto max-w-full pop-in" />
       <button type="button" className="icon-btn fixed top-3 left-3 bg-black/70 text-white ring-1 ring-white/50" aria-label="סגירה"><X size={22} /></button>
     </div>
   )
@@ -68,7 +69,7 @@ export function Img({ url, alt = '', className = '', style, zoomable }: { url: s
 /** טקסט עשיר לתצוגה, כולל תמונות שהועלו */
 export function RichHtml({ html, className = '', dir, zoomable, empty }: { html: string; className?: string; dir?: string; zoomable?: boolean; empty?: string }) {
   const surface = useSurface()
-  const clean = useMemo(() => legibleHtml(sanitize(html), surface), [html, surface])
+  const clean = useMemo(() => linkPhones(legibleHtml(sanitize(html), surface)), [html, surface])
   const refs = useMemo(() => imageRefsIn(clean), [clean])
   useImages(refs)
   let shown = clean || empty || ''

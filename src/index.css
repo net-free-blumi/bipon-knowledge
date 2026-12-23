@@ -38,7 +38,6 @@ body {
 * { box-sizing: border-box; }
 /* מי שמנווט במקלדת תמיד רואה איפה הוא נמצא */
 :where(button, a, [role="button"], [role="link"], summary):focus-visible { outline: 2px solid var(--primary-text); outline-offset: 2px; border-radius: .5rem; }
-@media (prefers-reduced-motion: reduce) { *, ::before, ::after { transition-duration: .01ms !important; animation-duration: .01ms !important; scroll-behavior: auto !important; } }
 /* סמן יד על כל מה שאפשר ללחוץ עליו */
 button:not(:disabled), [role="button"], [role="link"], a[href], select, summary, label:has(> input[type="checkbox"]), input[type="color"], input[type="file"] { cursor: pointer; }
 /* תמונת רקע לכל האתר: שכבה קבועה מאחורי הכל, עם הכהיה וטשטוש */
@@ -156,3 +155,81 @@ main h1, main h2, main h3 { overflow-wrap: anywhere; }
 .inline-edit:focus { box-shadow: 0 0 0 2px var(--primary); background: rgb(0 0 0 / .04); }
 .dark .inline-edit:focus { background: rgb(255 255 255 / .06); }
 .inline-edit::placeholder { opacity: .75; }
+
+/* ---------- אנימציות ----------
+   משתמשות ב-translate/scale/opacity בלבד (לא transform), כדי לא להתנגש עם גרירה ולרוץ חלק גם בטלפון */
+a.tel { color: inherit; font-weight: 600; text-decoration: underline; text-decoration-style: dotted; text-underline-offset: 4px; white-space: nowrap; unicode-bidi: isolate; }
+
+@keyframes rise { from { opacity:0; translate:0 22px; scale:.96; } }
+@keyframes drop { from { opacity:0; translate:0 -18px; scale:.97; } }
+@keyframes sheet { from { translate:0 60px; opacity:0; } }
+@keyframes pop { 0% { opacity:0; scale:.8; } 60% { opacity:1; scale:1.04; } }
+@keyframes fade { from { opacity:0; } }
+@keyframes swap { from { opacity:0; translate:0 10px; } }
+@keyframes bob { 50% { translate:0 -4px; } }
+@keyframes wave { 0%,60%,100% { rotate:0deg; } 10%,30% { rotate:16deg; } 20%,40% { rotate:-10deg; } }
+@keyframes bell { 0%,70%,100% { rotate:0deg; } 75%,85% { rotate:-16deg; } 80%,90% { rotate:16deg; } }
+@keyframes orbit { to { offset-distance:100%; } }
+@keyframes flow { to { translate:50% 0; } }
+@keyframes drift { 50% { translate:14vw 10vh; scale:1.25; } }
+
+.rise { animation: rise .5s cubic-bezier(.2,.8,.2,1) backwards; animation-delay: calc(min(var(--i, 0), 14) * 45ms); }
+.drop-in { animation: drop .28s cubic-bezier(.2,.8,.2,1) backwards; }
+.pop-in { animation: pop .32s cubic-bezier(.2,.8,.2,1) backwards; }
+.fade-in { animation: fade .2s ease-out backwards; }
+.swap { animation: swap .35s ease-out backwards; }
+.wave { display:inline-block; transform-origin: 70% 80%; animation: wave 3.2s ease-in-out infinite; }
+.ring-bell { animation: bell 4s ease-in-out infinite; }
+.dialog-in { animation: sheet .35s cubic-bezier(.2,.8,.2,1) backwards; }
+@media (min-width: 640px) { .dialog-in { animation-name: pop; } }
+
+/* פס האור: כתם צבע שנע על היקף הריבוע, וחתוך כך שרואים אותו רק על המסגרת */
+.orbit { display:none; }
+@supports (offset-path: inset(0 round 1px)) {
+  .orbit { display:block; position:absolute; inset:0; z-index:1; pointer-events:none; overflow:hidden; border-radius:inherit; padding: var(--orbit-width, 2px);
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
+    mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
+  .orbit::before, .orbit::after { content:''; position:absolute; left:0; top:0; width:220px; height:220px; border-radius:50%;
+    background: radial-gradient(circle, var(--orbit) 0 35%, transparent 70%);
+    offset-path: inset(0 round var(--radius)); offset-rotate:0deg; offset-anchor:center;
+    animation: orbit var(--orbit-time, 8s) linear infinite paused; }
+  .orbit::after { animation-delay: calc(var(--orbit-time, 8s) / -2); }
+  .orbit[data-on]::before, .orbit[data-on]::after { animation-play-state: running; }
+}
+
+/* קו צבע זורם מתחת לתפריט העליון ומעל הקרדיט */
+.flow-line { height:2px; overflow:hidden; display:block; pointer-events:none; }
+.flow-line::before { content:''; display:block; height:100%; width:200%;
+  background: linear-gradient(90deg, var(--primary), #ec4899, #f59e0b, #22c55e, #0ea5e9, var(--primary), #ec4899, #f59e0b, #22c55e, #0ea5e9, var(--primary));
+  animation: flow 9s linear infinite; }
+
+.aurora { position:fixed; inset:0; z-index:-1; overflow:hidden; pointer-events:none; }
+.aurora i { position:absolute; width:70vmax; height:70vmax; border-radius:50%; opacity:.16; animation: drift 24s ease-in-out infinite; }
+.dark .aurora i { opacity:.2; }
+.aurora i:nth-child(1) { top:-35vmax; right:-20vmax; background: radial-gradient(circle, var(--primary), transparent 68%); }
+.aurora i:nth-child(2) { bottom:-35vmax; left:-20vmax; background: radial-gradient(circle, #ec4899, transparent 68%); animation-duration:31s; animation-direction:reverse; }
+.aurora i:nth-child(3) { top:20vh; left:20vw; background: radial-gradient(circle, #0ea5e9, transparent 65%); animation-duration:38s; }
+
+/* כרטיסיות: הטיה אחרי העכבר וברק שזז איתו */
+.tilt { transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)); transition: transform .18s ease-out, box-shadow .2s; }
+.tilt::after { content:''; position:absolute; inset:0; border-radius:inherit; pointer-events:none; opacity:0; transition:opacity .25s;
+  background: radial-gradient(circle at var(--mx, 50%) var(--my, 0%), rgb(255 255 255 / .22), transparent 45%); }
+@media (hover: hover) {
+  .tilt:hover { box-shadow: 0 18px 40px -12px color-mix(in srgb, var(--accent, var(--primary)) 55%, transparent); }
+  .tilt:hover::after { opacity:1; }
+  .tilt:hover .card-icon > * { animation: bob 1s ease-in-out infinite; }
+  .icon-btn:hover svg { scale:1.15; rotate:-6deg; }
+}
+.icon-btn svg { transition: scale .2s, rotate .2s; }
+.btn, .icon-btn, .chip-btn { transition: background .15s, opacity .15s, filter .15s, scale .12s; }
+:is(.btn, .icon-btn, .chip-btn, .tilt):active { scale:.95; }
+.tilt:active { scale:.98; }
+/* ברק שעובר על כפתור ראשי */
+.btn-primary { position:relative; overflow:hidden; }
+.btn-primary::after { content:''; position:absolute; inset:0; pointer-events:none; translate:-110% 0; background: linear-gradient(105deg, transparent 30%, rgb(255 255 255 / .35) 50%, transparent 70%); }
+.btn-primary:hover::after { translate:110% 0; transition: translate .7s; }
+
+/* בלי אנימציות: לפי הבחירה באתר, ואם לא בחרו – לפי הגדרת המכשיר */
+.calm *, .calm ::before, .calm ::after { animation: none !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+.calm .orbit { display:none; }
+.calm .tilt { transform:none; }

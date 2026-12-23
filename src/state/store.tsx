@@ -22,6 +22,8 @@ interface Store {
   tags: Map<string, Tag>
   theme: ThemeSettings
   prefs: UserPrefs
+  /** האם להציג אנימציות (בחירה אישית, ואם אין – לפי המכשיר) */
+  motion: boolean
   setPrefs: (p: Partial<UserPrefs>) => void
   editMode: boolean
   setEditMode: (v: boolean) => void
@@ -185,11 +187,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   const systemDark = typeof window !== 'undefined' && window.matchMedia?.('(prefers-color-scheme: dark)').matches
   const dark = prefs.dark ?? systemDark
+  const motion = prefs.motion ?? !window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
   const value = useMemo<Store>(() => ({
-    ready, nodes, tags, theme, prefs, setPrefs, editMode, setEditMode, dark, locks, presence, connected, pendingSync,
+    ready, nodes, tags, theme, prefs, setPrefs, editMode, setEditMode, dark, motion, locks, presence, connected, pendingSync,
     pending, myUpdates, search: searchRef.current, searchVersion, saveState, toast, toasts, change, rootOf,
-  }), [ready, nodes, tags, theme, prefs, setPrefs, editMode, dark, locks, presence, connected, pendingSync, pending, myUpdates, searchVersion, saveState, toast, toasts, change, rootOf])
+  }), [ready, nodes, tags, theme, prefs, setPrefs, editMode, dark, motion, locks, presence, connected, pendingSync, pending, myUpdates, searchVersion, saveState, toast, toasts, change, rootOf])
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>
 }

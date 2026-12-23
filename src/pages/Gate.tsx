@@ -1,12 +1,15 @@
 import { useEffect, useState } from 'react'
 /** מסכי כניסה: התחברות, ממתין לאישור, חסום, חסר הגדרות */
 import { useAuth } from '../state/auth'
+import { Aurora, Credit } from '../components/Fx'
 import { APP_NAME, ADMIN_EMAIL } from '../lib/config'
 
 function Shell({ children }: { children: React.ReactNode }) {
   return (
-    <div className="min-h-dvh flex items-center justify-center p-4 bg-gradient-to-br from-slate-900 via-indigo-900 to-indigo-700">
-      <div className="bg-white text-slate-900 rounded-3xl shadow-2xl p-8 w-full max-w-sm text-center space-y-5">
+    <div className="isolate min-h-dvh flex items-center justify-center p-4 pb-14 bg-gradient-to-br from-slate-900 via-indigo-900 to-indigo-700">
+      <Aurora />
+      <Credit />
+      <div className="pop-in bg-white text-slate-900 rounded-3xl shadow-2xl p-8 w-full max-w-sm text-center space-y-5">
         <div aria-hidden className="mx-auto w-20 h-20 rounded-2xl bg-indigo-50 flex items-center justify-center text-4xl">📱</div>
         <h1 className="text-2xl font-bold">{APP_NAME}</h1>
         {children}
