@@ -25,8 +25,13 @@ export function InlineText({ value, onSave, multiline, placeholder, className = 
   useLayoutEffect(() => {
     const el = ref.current
     if (!el) return
-    el.style.height = '0px'
-    el.style.height = `${el.scrollHeight}px`
+    const fit = () => { el.style.height = '0px'; el.style.height = `${el.scrollHeight}px` }
+    fit()
+    // כשהרוחב משתנה (סיבוב הטלפון, שינוי רוחב הריבוע) השורות נשברות אחרת
+    let w = el.offsetWidth
+    const ro = new ResizeObserver(() => { if (el.offsetWidth !== w) { w = el.offsetWidth; fit() } })
+    ro.observe(el)
+    return () => ro.disconnect()
   }, [v])
   const commit = () => { focused.current = false; if (v !== value) onSave(multiline ? v : v.replace(/\n/g, ' ')) }
   return (

@@ -13,6 +13,10 @@ import { markProposalSeen } from '../lib/data'
 import { timeAgo } from '../lib/util'
 import { APP_NAME } from '../lib/config'
 
+/** פתיחת החיפוש ממקום אחר בדף (שדה החיפוש הגדול בדף הבית) */
+const OPEN_SEARCH = 'kb-open-search'
+export const openSearchPanel = () => window.dispatchEvent(new Event(OPEN_SEARCH))
+
 export default function TopBar() {
   const { editMode, setEditMode, presence, pending, myUpdates, saveState, connected, pendingSync, prefs, setPrefs, dark } = useStore()
   const { actor, isAdmin, isViewer, logout } = useAuth()
@@ -28,8 +32,10 @@ export default function TopBar() {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); setSearchOpen(true) }
       else if (e.key === '/' && !typing) { e.preventDefault(); setSearchOpen(true) }
     }
+    const openSearch = () => setSearchOpen(true)
     window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
+    window.addEventListener(OPEN_SEARCH, openSearch)
+    return () => { window.removeEventListener('keydown', onKey); window.removeEventListener(OPEN_SEARCH, openSearch) }
   }, [])
   useEffect(() => setMenu(''), [loc.pathname])
 
@@ -46,26 +52,26 @@ export default function TopBar() {
           <Link to="/" className="icon-btn" aria-label="בית" title="דף הבית"><Home size={20} /></Link>
           <Link to="/" className="font-bold text-primary hidden md:block mx-1 whitespace-nowrap">{APP_NAME}</Link>
 
-          <button onClick={() => setSearchOpen(true)} className="flex-1 min-w-0 mx-1 flex items-center gap-2 h-10 px-3 rounded-xl bg-black/5 dark:bg-white/10 text-sm hover:bg-black/10 dark:hover:bg-white/15 max-w-xl">
-            <Search size={18} className="shrink-0" /><span className="truncate">חיפוש…</span>
+          <button onClick={() => setSearchOpen(true)} aria-label="חיפוש" className="flex-1 min-w-10 mx-1 flex justify-center sm:justify-start items-center gap-2 h-10 px-2 sm:px-3 rounded-xl bg-black/5 dark:bg-white/10 text-sm hover:bg-black/10 dark:hover:bg-white/15 max-w-xl">
+            <Search size={18} className="shrink-0" /><span className="truncate hidden min-[430px]:inline">חיפוש…</span>
             <kbd className="hidden lg:inline mr-auto text-xs border rounded px-1">Ctrl K</kbd>
           </button>
 
           {!isViewer && (
           <div className="flex rounded-xl bg-black/5 dark:bg-white/10 p-0.5 shrink-0" role="group" aria-label="מצב תצוגה">
-            <button onClick={() => setEditMode(false)} className={`flex items-center gap-1 px-2 sm:px-3 h-9 rounded-lg text-sm ${!editMode ? 'bg-[var(--card)] shadow font-semibold' : ''}`} title="מצב צפייה"><Eye size={17} /><span className="hidden lg:inline">צפייה</span></button>
-            <button onClick={() => setEditMode(true)} className={`flex items-center gap-1 px-2 sm:px-3 h-9 rounded-lg text-sm ${editMode ? 'bg-[var(--primary)] text-[var(--on-primary)] shadow font-semibold' : ''}`} title="מצב עריכה"><PenLine size={17} /><span className="hidden lg:inline">עריכה</span></button>
+            <button aria-pressed={!editMode} aria-label="מצב צפייה" onClick={() => setEditMode(false)} className={`flex items-center gap-1 px-2 sm:px-3 h-9 rounded-lg text-sm ${!editMode ? 'bg-[var(--card)] shadow font-semibold' : ''}`} title="מצב צפייה"><Eye size={17} /><span className="hidden lg:inline">צפייה</span></button>
+            <button aria-pressed={editMode} aria-label="מצב עריכה" onClick={() => setEditMode(true)} className={`flex items-center gap-1 px-2 sm:px-3 h-9 rounded-lg text-sm ${editMode ? 'bg-[var(--primary)] text-[var(--on-primary)] shadow font-semibold' : ''}`} title="מצב עריכה"><PenLine size={17} /><span className="hidden lg:inline">עריכה</span></button>
           </div>
           )}
 
-          <div className="flex items-center justify-center shrink-0 min-w-7" title={!connected ? 'אין חיבור – שינויים יישמרו כשהחיבור יחזור' : saveState === 'error' ? 'שגיאת שמירה' : (saveState === 'saving' || pendingSync) ? 'השינוי נשמר במכשיר ונשלח לענן…' : 'הכל שמור בענן'}>
+          <div className={`flex items-center justify-center shrink-0 min-w-7 ${connected && saveState !== 'saving' && saveState !== 'error' && !pendingSync ? 'max-[379px]:hidden' : ''}`} title={!connected ? 'אין חיבור – שינויים יישמרו כשהחיבור יחזור' : saveState === 'error' ? 'שגיאת שמירה' : (saveState === 'saving' || pendingSync) ? 'השינוי נשמר במכשיר ונשלח לענן…' : 'הכל שמור בענן'}>
             {!connected ? <CloudOff size={18} className="text-danger" />
               : saveState === 'error' ? <AlertTriangle size={18} className="text-danger" />
                 : (saveState === 'saving' || pendingSync) ? <span className="flex items-center gap-1 text-xs font-medium text-amber-800 bg-amber-100 rounded-full px-2 py-1"><Loader2 size={14} className="animate-spin" /><span className="hidden sm:inline">שומר בענן…</span></span>
                   : <Check size={18} className="text-emerald-600 dark:text-emerald-400" />}
           </div>
 
-          {!isViewer && <Link to="/design" className="icon-btn" title="עיצוב האתר (רקע, צבעים, גודל כרטיסיות)"><Palette size={20} /></Link>}
+          {!isViewer && <Link to="/design" className="icon-btn max-[379px]:hidden" title="עיצוב האתר (רקע, צבעים, גודל כרטיסיות)"><Palette size={20} /></Link>}
           <Link to="/favorites" className="icon-btn hidden md:inline-flex" title="מועדפים"><Star size={20} /></Link>
           <Link to="/history" className="icon-btn hidden md:inline-flex" title="היסטוריית שינויים"><History size={20} /></Link>
 
@@ -167,6 +173,11 @@ export default function TopBar() {
 }
 
 function Dropdown({ children, onClose }: { children: React.ReactNode; onClose: () => void }) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [onClose])
   return (
     <>
       <div className="fixed inset-0 z-40" onClick={onClose} />

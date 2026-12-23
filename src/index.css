@@ -16,6 +16,9 @@
   --danger: #b91c1c;
   --field: #ffffff;
   --field-fg: #0f172a;
+  /* קו מסגרת אחיד: נגזר מצבע הטקסט, לכן נראה גם בבהיר וגם בכהה */
+  --line: color-mix(in srgb, currentColor 14%, transparent);
+  --line-strong: color-mix(in srgb, currentColor 26%, transparent);
   --radius: 16px;
   --gap: 14px;
   --font: 'Rubik';
@@ -33,6 +36,9 @@ body {
   overflow-x: hidden;
 }
 * { box-sizing: border-box; }
+/* מי שמנווט במקלדת תמיד רואה איפה הוא נמצא */
+:where(button, a, [role="button"], [role="link"], summary):focus-visible { outline: 2px solid var(--primary-text); outline-offset: 2px; border-radius: .5rem; }
+@media (prefers-reduced-motion: reduce) { *, ::before, ::after { transition-duration: .01ms !important; animation-duration: .01ms !important; scroll-behavior: auto !important; } }
 /* סמן יד על כל מה שאפשר ללחוץ עליו */
 button:not(:disabled), [role="button"], [role="link"], a[href], select, summary, label:has(> input[type="checkbox"]), input[type="color"], input[type="file"] { cursor: pointer; }
 /* תמונת רקע לכל האתר: שכבה קבועה מאחורי הכל, עם הכהיה וטשטוש */
@@ -53,7 +59,7 @@ button:not(:disabled), [role="button"], [role="link"], a[href], select, summary,
 }
 
 @layer components {
-.btn { display:inline-flex; align-items:center; gap:.4rem; justify-content:center; border-radius:.75rem; padding:.5rem .9rem; font-weight:500; min-height:40px; transition: background .15s, opacity .15s; cursor:pointer; user-select:none; }
+.btn { display:inline-flex; align-items:center; gap:.4rem; justify-content:center; border-radius:.75rem; padding:.5rem .9rem; font-weight:500; min-height:40px; transition: background .15s, opacity .15s, filter .15s; cursor:pointer; user-select:none; }
 .btn:disabled { opacity:.5; cursor:not-allowed; }
 .btn-primary { background: var(--primary); color: var(--on-primary); }
 .btn-primary:hover { filter: brightness(1.08); }
@@ -61,19 +67,30 @@ button:not(:disabled), [role="button"], [role="link"], a[href], select, summary,
 .btn-ghost:hover { background: rgb(0 0 0 / .06); }
 .dark .btn-ghost:hover { background: rgb(255 255 255 / .08); }
 .btn-soft { background: rgb(0 0 0 / .05); }
+.btn-soft:hover:not(:disabled) { background: rgb(0 0 0 / .1); }
 .dark .btn-soft { background: rgb(255 255 255 / .08); }
+.dark .btn-soft:hover:not(:disabled) { background: rgb(255 255 255 / .15); }
 .btn-danger { background:#dc2626; color:#fff; }
+.btn-danger:hover { background:#b91c1c; }
 .icon-btn { display:inline-flex; align-items:center; justify-content:center; width:40px; height:40px; border-radius:.75rem; cursor:pointer; flex-shrink:0; }
 .icon-btn:hover { background: rgb(0 0 0 / .06); }
 .dark .icon-btn:hover { background: rgb(255 255 255 / .1); }
 .input { width:100%; border-radius:.75rem; padding:.55rem .8rem; border:1px solid rgb(0 0 0 / .45); background: var(--field); min-height:42px; color: var(--field-fg); }
 .dark .input { border-color: rgb(255 255 255 / .4); }
 .input:focus { outline: 2px solid var(--primary); outline-offset: 0; }
-.panel { background: color-mix(in srgb, var(--card) var(--card-op, 100%), transparent); color: var(--card-fg); --primary-text: var(--primary-on-card); border-radius: var(--radius); }
+.panel { background: color-mix(in srgb, var(--card) var(--card-op, 100%), transparent); color: var(--card-fg); --primary-text: var(--primary-on-card); border-radius: var(--radius); border: 1px solid var(--line); }
 /* חלונות ותפריטים צפים: תמיד אטומים, גם כשהכרטיסיות שקופות */
 .panel.shadow-2xl { background: var(--card); }
 /* אזור בצבע הכרטיסייה, גם כשהוא בתוך ריבוע צבעוני */
 .on-card { background: var(--card); color: var(--card-fg); --primary-text: var(--primary-on-card); }
+.page-title { font-size: 1.5rem; line-height: 1.25; font-weight: 700; letter-spacing: -.01em; }
+/* רשימות בחירה: חץ אחיד בכל הדפדפנים, עם מקום לטקסט */
+select.input { appearance: none; padding-inline-end: 2.2rem; text-overflow: ellipsis;
+  background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(-45deg, transparent 50%, currentColor 50%);
+  background-size: 6px 6px; background-repeat: no-repeat; background-position: left .85rem center, left calc(.85rem + 6px) center; }
+/* כפתור קטן בתוך ריבוע (העתקה, הצגת סיסמה): נראה קטן אבל נוח ללחיצה באצבע */
+.chip-btn { display:inline-flex; align-items:center; justify-content:center; gap:.3rem; flex-shrink:0; min-height:32px; min-width:32px; padding:0 .6rem; border-radius:.5rem; font-size:.75rem; font-weight:500; background: color-mix(in srgb, currentColor 9%, transparent); transition: background .15s; }
+.chip-btn:hover { background: color-mix(in srgb, currentColor 18%, transparent); }
 .text-primary { color: var(--primary-text); }
 .text-danger { color: var(--danger); }
 .bg-primary { background: var(--primary); }

@@ -5,9 +5,9 @@ import { APP_NAME, ADMIN_EMAIL } from '../lib/config'
 
 function Shell({ children }: { children: React.ReactNode }) {
   return (
-    <div className="min-h-dvh flex items-center justify-center p-4 bg-gradient-to-br from-indigo-600 via-violet-600 to-sky-500">
+    <div className="min-h-dvh flex items-center justify-center p-4 bg-gradient-to-br from-slate-900 via-indigo-900 to-indigo-700">
       <div className="bg-white text-slate-900 rounded-3xl shadow-2xl p-8 w-full max-w-sm text-center space-y-5">
-        <div className="text-6xl">📱</div>
+        <div aria-hidden className="mx-auto w-20 h-20 rounded-2xl bg-indigo-50 flex items-center justify-center text-4xl">📱</div>
         <h1 className="text-2xl font-bold">{APP_NAME}</h1>
         {children}
       </div>

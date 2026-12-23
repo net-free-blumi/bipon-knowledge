@@ -2,7 +2,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { collection, getDocs, limit, orderBy, query, startAfter, type QueryDocumentSnapshot } from 'firebase/firestore'
-import { RotateCcw } from 'lucide-react'
+import { History as HistoryIcon, RotateCcw } from 'lucide-react'
+import { Empty, PageTitle } from '../components/ui'
 import { db } from '../lib/firebase'
 import { useStore } from '../state/store'
 import { useAuth } from '../state/auth'
@@ -66,15 +67,15 @@ export default function History() {
   }
 
   return (
-    <div className="space-y-4">
-      <h1 className="on-page text-2xl font-bold">היסטוריית שינויים</h1>
-      <div className="panel p-3 shadow-sm grid grid-cols-2 md:grid-cols-6 gap-2 text-sm">
+    <div className="space-y-4 max-w-6xl mx-auto">
+      <PageTitle icon={<HistoryIcon size={22} />} sub="מי שינה מה ומתי. לחיצה על שורה פותחת פרטים ושחזור">היסטוריית שינויים</PageTitle>
+      <div className="panel p-3 shadow-sm grid grid-cols-2 lg:grid-cols-6 gap-2 text-sm items-end">
         <input className="input" placeholder="חיפוש…" value={f.text} onChange={(e) => setF({ ...f, text: e.target.value })} />
-        <select className="input" value={f.user} onChange={(e) => setF({ ...f, user: e.target.value })}><option value="">כל העובדים</option>{users.map((u) => <option key={u}>{u}</option>)}</select>
-        <select className="input" value={f.root} onChange={(e) => setF({ ...f, root: e.target.value })}><option value="">כל הקטגוריות</option>{roots.map((r) => <option key={r.id} value={r.id}>{r.icon} {r.title}</option>)}</select>
-        <select className="input" value={f.action} onChange={(e) => setF({ ...f, action: e.target.value })}><option value="">כל הפעולות</option>{Object.entries(ACTIONS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
-        <input type="date" className="input" value={f.from} onChange={(e) => setF({ ...f, from: e.target.value })} title="מתאריך" />
-        <input type="date" className="input" value={f.to} onChange={(e) => setF({ ...f, to: e.target.value })} title="עד תאריך" />
+        <select className="input" aria-label="עובד" value={f.user} onChange={(e) => setF({ ...f, user: e.target.value })}><option value="">כל העובדים</option>{users.map((u) => <option key={u}>{u}</option>)}</select>
+        <select className="input" aria-label="קטגוריה" value={f.root} onChange={(e) => setF({ ...f, root: e.target.value })}><option value="">כל הקטגוריות</option>{roots.map((r) => <option key={r.id} value={r.id}>{r.icon} {r.title}</option>)}</select>
+        <select className="input" aria-label="סוג פעולה" value={f.action} onChange={(e) => setF({ ...f, action: e.target.value })}><option value="">כל הפעולות</option>{Object.entries(ACTIONS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
+        <label className="block"><span className="text-xs opacity-80">מתאריך</span><input type="date" className="input" value={f.from} onChange={(e) => setF({ ...f, from: e.target.value })} /></label>
+        <label className="block"><span className="text-xs opacity-80">עד תאריך</span><input type="date" className="input" value={f.to} onChange={(e) => setF({ ...f, to: e.target.value })} /></label>
       </div>
       <div className="panel shadow-sm divide-y divide-black/5 dark:divide-white/5">
         {filtered.map((l) => (
@@ -97,9 +98,9 @@ export default function History() {
             )}
           </div>
         ))}
-        {!filtered.length && !loading && <div className="p-8 text-center opacity-75">אין רשומות</div>}
+        {!filtered.length && !loading && <Empty icon="🕘" text="לא נמצאו שינויים" />}
       </div>
-      {more && <button className="btn btn-soft w-full" disabled={loading} onClick={() => load()}>{loading ? 'טוען…' : 'טעינת עוד'}</button>}
+      {more && <button className="btn btn-soft on-page w-full" disabled={loading} onClick={() => load()}>{loading ? 'טוען…' : 'טעינת עוד'}</button>}
     </div>
   )
 }

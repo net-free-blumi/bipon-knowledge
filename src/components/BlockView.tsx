@@ -186,7 +186,7 @@ function OpenBlock({ block, highlight, onItemAction, onPatch }: { block: Block; 
       : b.type === 'info' ? 'bg-sky-50 dark:bg-sky-500/10 border border-sky-200 dark:border-sky-400/30'
         : b.type === 'code' ? 'bg-slate-900 text-emerald-300 border border-slate-700'
           : b.type === 'copy' ? 'bg-indigo-50 dark:bg-indigo-500/10 border border-indigo-200 dark:border-indigo-400/30'
-            : 'bg-black/[.02] dark:bg-white/[.03] border border-black/20 dark:border-white/25'
+            : 'bg-black/[.02] dark:bg-white/[.03] border border-[var(--line-strong)]'
 
   return (
     <Surface.Provider value={surface}>
@@ -199,7 +199,7 @@ function OpenBlock({ block, highlight, onItemAction, onPatch }: { block: Block; 
       {!E && hasCopyBtn(b) && !['link', 'image', 'video', 'codes', 'phones'].includes(b.type) && plain(b).trim() && (
         <div className="mt-2 flex justify-end">
           <button type="button" onClick={(e) => { e.stopPropagation(); void doCopy() }} title="העתקת התוכן"
-            className="flex items-center gap-1 text-xs rounded-md bg-black/10 dark:bg-white/10 hover:bg-black/15 dark:hover:bg-white/20 px-2.5 py-1.5"><Copy size={13} />העתקה</button>
+            className="chip-btn"><Copy size={13} />העתקה</button>
         </div>
       )}
       {E ? <RowsEdit b={b} onPatch={onPatch!} /> : b.rows?.some((r) => r.value.trim()) && (
@@ -233,7 +233,7 @@ function CodesView({ block, highlight, onItemAction, onPatch }: { block: Block; 
   }
   return (
     <Surface.Provider value={surface}>
-    <div id={`b-${block.id}`} data-own-color={own} className={`min-w-0 overflow-hidden [overflow-wrap:anywhere] rounded-xl p-3 sm:p-4 bg-black/[.02] dark:bg-white/[.03] border border-black/20 dark:border-white/25 ${highlight ? 'hl-flash' : ''}`}
+    <div id={`b-${block.id}`} data-own-color={own} className={`min-w-0 overflow-hidden [overflow-wrap:anywhere] rounded-xl p-3 sm:p-4 bg-black/[.02] dark:bg-white/[.03] border border-[var(--line-strong)] ${highlight ? 'hl-flash' : ''}`}
       style={wrapStyle}>
       {E ? <InlineText value={block.content} placeholder="+ כותרת לרשימה" className="font-bold text-lg mb-3" onSave={(content) => onPatch!({ content })} />
         : block.content && <div className="font-bold text-lg mb-3 break-words" dir="auto">{block.content}</div>}
@@ -297,12 +297,12 @@ function InfoRow({ label, value, shown, copyLabel, ltr, extra }: { label?: strin
   const { toast } = useStore()
   const copy = async () => { const ok = await copyText(value); toast(ok ? `${copyLabel} הועתק ✓` : 'ההעתקה נכשלה', ok ? 'ok' : 'err') }
   return (
-    <div className="flex items-center gap-2 rounded-lg bg-black/5 dark:bg-white/5 px-2.5 py-1.5" onClick={(e) => e.stopPropagation()}>
+    <div className="flex items-center gap-2 rounded-lg bg-black/5 dark:bg-white/5 ps-3 pe-1.5 py-1.5" onClick={(e) => e.stopPropagation()}>
       {label && <span className="text-xs opacity-80 shrink-0 max-w-[40%] truncate">{label}</span>}
       <span dir={ltr ? 'ltr' : 'auto'} className={`text-sm flex-1 min-w-0 ${ltr ? 'font-mono truncate text-left' : 'whitespace-pre-wrap break-words'}`}>{shown}</span>
       {extra}
       {copyLabel && (
-        <button type="button" className="shrink-0 flex items-center gap-1 text-xs rounded-md bg-black/10 hover:bg-black/15 dark:hover:bg-white/20 dark:bg-white/[.07] px-1.5 py-0.5" onClick={() => void copy()}><Copy size={13} />העתקה</button>
+        <button type="button" className="chip-btn" onClick={() => void copy()}><Copy size={13} />העתקה</button>
       )}
     </div>
   )
@@ -315,7 +315,7 @@ function LoginRows({ username, password, labels }: { username?: string; password
     <div className="mt-1.5 space-y-1.5">
       {username && <InfoRow label={labels?.username || 'שם משתמש'} value={username} shown={username} copyLabel={labels?.username || 'שם המשתמש'} ltr />}
       {password && <InfoRow label={labels?.password || 'סיסמה'} value={password} shown={show ? password : '••••••••'} copyLabel={labels?.password || 'הסיסמה'} ltr
-        extra={<button type="button" className="shrink-0 opacity-80 hover:opacity-100" onClick={() => setShow((v) => !v)} aria-label={show ? 'הסתרה' : 'הצגה'}>{show ? <EyeOff size={15} /> : <Eye size={15} />}</button>} />}
+        extra={<button type="button" className="chip-btn !px-0" onClick={() => setShow((v) => !v)} aria-label={show ? 'הסתרת הסיסמה' : 'הצגת הסיסמה'}>{show ? <EyeOff size={15} /> : <Eye size={15} />}</button>} />}
     </div>
   )
 }
@@ -422,7 +422,7 @@ function PhonesView({ block, highlight, onItemAction, onPatch }: { block: Block;
   const upd = (id: string, p: Partial<CodeItem>) => onPatch!({ items: items.map((x) => (x.id === id ? { ...x, ...p } : x)) })
   const copy = async (num: string) => { const ok = await copyText(num.trim()); toast(ok ? `המספר ${num.trim()} הועתק ✓` : 'ההעתקה נכשלה', ok ? 'ok' : 'err') }
   return (
-    <div id={`b-${block.id}`} data-own-color={own} className={`h-full min-w-0 overflow-hidden rounded-xl p-4 sm:p-5 bg-black/[.02] dark:bg-white/[.03] border border-black/20 dark:border-white/25 ${highlight ? 'hl-flash' : ''}`}
+    <div id={`b-${block.id}`} data-own-color={own} className={`h-full min-w-0 overflow-hidden rounded-xl p-4 sm:p-5 bg-black/[.02] dark:bg-white/[.03] border border-[var(--line-strong)] ${highlight ? 'hl-flash' : ''}`}
       style={wrapStyle}>
       {E ? <InlineText value={block.content} placeholder="+ כותרת (לא חובה)" className="font-bold mb-2" onSave={(content) => onPatch!({ content })} />
         : block.content && <div className="font-bold mb-2 break-words" dir="auto">{block.content}</div>}
@@ -438,11 +438,14 @@ function PhonesView({ block, highlight, onItemAction, onPatch }: { block: Block;
         ) : (
           <div key={it.id} role="button" tabIndex={0} title="לחצו להעתקת המספר" onClick={() => void copy(it.code)}
             onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), void copy(it.code))}
-            className="group flex items-center gap-2.5 rounded-lg bg-black/5 dark:bg-white/5 hover:bg-black/10 dark:hover:bg-white/10 px-3 py-2.5 active:scale-[.99] transition">
+            className="group flex flex-wrap items-center gap-x-2.5 gap-y-1.5 rounded-lg bg-black/5 dark:bg-white/5 hover:bg-black/10 dark:hover:bg-white/10 px-3 py-2.5 active:scale-[.99] transition">
             <span className="shrink-0 w-8 h-8 rounded-full bg-emerald-500/15 tint text-emerald-800 dark:text-emerald-300 flex items-center justify-center"><Phone size={16} /></span>
-            <span className="flex-1 min-w-0 font-medium break-words" dir="auto">{it.title}</span>
-            <span dir="ltr" className="shrink-0 font-mono text-base">{it.code}</span>
-            <span className="shrink-0 flex items-center gap-1 text-xs rounded-md bg-black/10 dark:bg-white/[.07] px-2 py-1"><Copy size={13} />העתקה</span>
+            {/* כשאין מקום לשם ולמספר באותה שורה, המספר יורד שורה ולא דוחס את השם */}
+            <span className={`flex-1 font-medium break-words ${it.title ? 'min-w-24' : 'min-w-0'}`} dir="auto">{it.title}</span>
+            <span className="ms-auto flex items-center gap-2.5">
+              <span dir="ltr" className="font-mono text-base whitespace-nowrap">{it.code}</span>
+              <span className="chip-btn"><Copy size={13} />העתקה</span>
+            </span>
             {onItemAction && (
               <span className="shrink-0 flex gap-0.5" onClick={(e) => e.stopPropagation()}>
                 <button type="button" title="עריכה" onClick={() => onItemAction('edit', it.id)} className="h-7 w-7 flex items-center justify-center rounded hover:bg-black/10 dark:hover:bg-white/15"><Pencil size={13} /></button>

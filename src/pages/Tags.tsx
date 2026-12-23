@@ -3,7 +3,8 @@ import { useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useStore } from '../state/store'
 import { isVisible, pathTo } from '../lib/tree'
-import { TagChip, Empty, ColorField } from '../components/ui'
+import { Tags as TagsIcon } from 'lucide-react'
+import { TagChip, Empty, ColorField, PageTitle } from '../components/ui'
 import BlockView from '../components/BlockView'
 import { updateNodeOp } from '../lib/ops'
 import type { ChangeOp, Tag } from '../lib/types'
@@ -70,14 +71,14 @@ function TagList() {
   }
 
   return (
-    <div className="space-y-4">
-      <h1 className="on-page text-2xl font-bold">תגיות</h1>
+    <div className="space-y-4 max-w-5xl mx-auto">
+      <PageTitle icon={<TagsIcon size={22} />} sub="לחיצה על תגית מציגה את כל מה שמסומן בה">תגיות</PageTitle>
       <input className="input max-w-md" placeholder="חיפוש תגית…" value={q} onChange={(e) => setQ(e.target.value)} />
       <div className="panel shadow-sm p-4 flex flex-wrap gap-2">
         {all.map((t) => (
           <span key={t} className="inline-flex items-center gap-1">
             <TagChip tag={t} count={counts.get(t) || 0} onClick={() => nav(`/tags/${encodeURIComponent(t)}`)} />
-            {editMode && <button className="text-xs opacity-75 hover:opacity-100" onClick={() => setEdit(tags.get(t) ?? { id: t, name: t, color: '#64748b' })}>✏️</button>}
+            {editMode && <button className="chip-btn" title={`עריכת התגית ${tags.get(t)?.name ?? t}`} onClick={() => setEdit(tags.get(t) ?? { id: t, name: t, color: '#64748b' })}>✏️</button>}
           </span>
         ))}
         {!all.length && <Empty icon="🏷️" text="אין תגיות" />}
@@ -120,8 +121,8 @@ function TagItems({ initial }: { initial: string }) {
   const others = [...counts.keys()].filter((t) => !sel.includes(t)).slice(0, 20)
 
   return (
-    <div className="space-y-4">
-      <Link to="/tags" className="on-page inline-block text-sm">→ כל התגיות</Link>
+    <div className="space-y-4 max-w-5xl mx-auto">
+      <Link to="/tags" className="on-page inline-block text-sm py-1.5 hover:underline">→ כל התגיות</Link>
       <div className="flex flex-wrap gap-2 items-center">
         <h1 className="on-page text-2xl font-bold ml-2">פריטים עם</h1>
         {sel.map((t) => <TagChip key={t} tag={t} active onRemove={sel.length > 1 ? () => setSel(sel.filter((x) => x !== t)) : undefined} />)}
@@ -133,8 +134,8 @@ function TagItems({ initial }: { initial: string }) {
           const b = r.blockId ? n.blocks.find((x) => x.id === r.blockId) : null
           return (
             <div key={r.nodeId + (r.blockId ?? '')} className="panel p-3 shadow-sm">
-              <Link to={`/n/${n.id}${b ? `?b=${b.id}` : ''}`} className="text-sm opacity-80 hover:opacity-100 block mb-2">{pathTo(nodes, n.id).map((p) => `${p.icon} ${p.title}`).join(' › ')}</Link>
-              {b ? <BlockView block={b} /> : <Link to={`/n/${n.id}`} className="font-semibold text-lg">{n.icon} {n.title}</Link>}
+              <Link to={`/n/${n.id}${b ? `?b=${b.id}` : ''}`} className="text-sm opacity-80 hover:opacity-100 hover:underline block py-1 mb-1 empty:hidden">{pathTo(nodes, n.id).slice(0, b ? undefined : -1).map((p) => `${p.icon} ${p.title}`).join(' › ')}</Link>
+              {b ? <BlockView block={b} /> : <Link to={`/n/${n.id}`} className="block py-1 font-semibold text-lg hover:underline">{n.icon} {n.title}</Link>}
             </div>
           )
         })}
