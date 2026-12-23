@@ -200,7 +200,7 @@ function CodesView({ block, highlight, onItemAction, onPatch }: { block: Block; 
         : block.content && <div className="font-bold text-lg mb-3 break-words" dir="auto">{block.content}</div>}
       <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 240px), 1fr))' }}>
         {items.map((it) => (
-          <div key={it.id} className="relative rounded-xl border border-black/10 dark:border-white/10 bg-[var(--card)] p-3 flex flex-col gap-2 min-w-0 min-h-28">
+          <div key={it.id} id={`i-${it.id}`} className="relative rounded-xl border border-black/10 dark:border-white/10 bg-[var(--card)] p-3 flex flex-col gap-2 min-w-0 min-h-28">
 
             {(it.title || onItemAction || E) && (
               <div className="flex items-start gap-2">

@@ -105,3 +105,16 @@ export function readableTextColor(bg?: string): string | undefined {
   const b = parseInt(bg.slice(5, 7), 16)
   return r * 0.299 + g * 0.587 + b * 0.114 > 150 ? '#111827' : '#ffffff'
 }
+
+/** אחרי שכפול: גוללים אל העותק החדש ומהבהבים סביבו (בפלאפון העותק נוצר מתחת למסך ולא רואים אותו) */
+export function revealElement(domId: string, timeoutMs = 5000) {
+  const until = Date.now() + timeoutMs
+  const tick = () => {
+    const el = document.getElementById(domId)
+    if (!el) { if (Date.now() < until) window.setTimeout(tick, 100); return }
+    el.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    el.classList.add('hl-flash')
+    window.setTimeout(() => el.classList.remove('hl-flash'), 2300)
+  }
+  tick()
+}
