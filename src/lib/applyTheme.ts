@@ -47,8 +47,13 @@ export function applyTheme(theme: ThemeSettings, dark: boolean) {
 
 /** Firestore לא מאפשר מערך בתוך מערך – המילים הנרדפות נשמרות כשורת טקסט לכל קבוצה */
 export const themeToDoc = (t: ThemeSettings) => ({ ...t, synonyms: t.synonyms.map((g) => g.join(', ')) }) as unknown as Record<string, unknown>
+/** קבוצה מברירת המחדל הישנה: שמות של סינונים שונים אינם מילים נרדפות (חיפוש "הדרן" הציג גם נטסמארט ועסקן) */
+const OLD_FILTER_GROUP = 'סינון,סינונים,נטסמארט,הדרן,עסקן'
 export function themeFromDoc(d: Record<string, unknown> | undefined): Partial<ThemeSettings> {
   if (!d) return {}
   const syn = d.synonyms as unknown[] | undefined
-  return { ...(d as Partial<ThemeSettings>), synonyms: Array.isArray(syn) ? syn.map((g) => Array.isArray(g) ? g as string[] : String(g).split(',').map((x) => x.trim()).filter(Boolean)) : undefined } as Partial<ThemeSettings>
+  const synonyms = Array.isArray(syn)
+    ? syn.map((g) => Array.isArray(g) ? g as string[] : String(g).split(',').map((x) => x.trim()).filter(Boolean)).filter((g) => g.join(',') !== OLD_FILTER_GROUP)
+    : undefined
+  return { ...(d as Partial<ThemeSettings>), synonyms } as Partial<ThemeSettings>
 }

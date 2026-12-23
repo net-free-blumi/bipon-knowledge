@@ -4,19 +4,14 @@ import { useNavigate } from 'react-router-dom'
 import { Search, X } from 'lucide-react'
 import { useStore } from '../state/store'
 import { childrenOf } from '../lib/tree'
-import { snippet, type SearchHit } from '../lib/search'
+import { markText, type SearchHit, type SearchResult } from '../lib/search'
 import { BLOCK_ICONS, BLOCK_LABELS } from './BlockView'
 import { TagChip } from './ui'
 import type { BlockType } from '../lib/types'
 
 function Highlight({ text, terms }: { text: string; terms: string[] }) {
-  const parts = useMemo(() => {
-    const ts = terms.filter((t) => t.length > 0).map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
-    if (!ts.length) return [text]
-    return text.split(new RegExp(`(${ts.join('|')})`, 'gi'))
-  }, [text, terms])
-  const lower = terms.map((t) => t.toLowerCase())
-  return <>{parts.map((p, i) => (lower.includes(p.toLowerCase()) ? <mark key={i} className="sr">{p}</mark> : <span key={i}>{p}</span>))}</>
+  const parts = useMemo(() => markText(text, terms), [text, terms])
+  return <>{parts.map((p, i) => (p.hit ? <mark key={i} className="sr">{p.text}</mark> : <span key={i}>{p.text}</span>))}</>
 }
 
 export default function SearchPanel({ onClose }: { onClose: () => void }) {
@@ -29,14 +24,16 @@ export default function SearchPanel({ onClose }: { onClose: () => void }) {
   const [sel, setSel] = useState(0)
   const inputRef = useRef<HTMLInputElement>(null)
   useEffect(() => inputRef.current?.focus(), [])
+  const selRef = useRef<HTMLButtonElement>(null)
+  // מעבר עם החיצים: התוצאה המסומנת תמיד נראית
+  useEffect(() => { selRef.current?.scrollIntoView({ block: 'nearest' }) }, [sel])
 
-  const hits = useMemo<SearchHit[]>(
+  const { hits, match } = useMemo<SearchResult>(
     () => search.search(q, { tags: tagF, rootId: rootF || undefined, kind: kindF || undefined }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [q, tagF, rootF, kindF, searchVersion],
   )
   const roots = useMemo(() => childrenOf(nodes, null), [nodes])
-  const words = useMemo(() => [...new Set([...q.trim().split(/\s+/).filter(Boolean), ...hits.flatMap((h) => h.terms)])], [q, hits])
   const popular = useMemo(() => {
     const cnt = new Map<string, number>()
     for (const n of nodes.values()) if (!n.deleted) for (const t of [...n.tags, ...n.blocks.flatMap((b) => b.tags)]) cnt.set(t, (cnt.get(t) || 0) + 1)
@@ -86,19 +83,34 @@ export default function SearchPanel({ onClose }: { onClose: () => void }) {
               <div className="text-xs opacity-75 mt-4">טיפ: Ctrl+K או / פותחים את החיפוש מכל מקום. החיפוש מבין גם מילים נרדפות (למשל "קוד בדיקת מכשיר" ימצא IMEI).</div>
             </div>
           )}
-          {(q || tagF.length > 0 || rootF || kindF) && hits.length === 0 && <div className="p-8 text-center opacity-75">לא נמצאו תוצאות</div>}
-          {hits.map((h, i) => (
-            <button key={h.id} onClick={() => open(h)} onMouseEnter={() => setSel(i)}
-              className={`w-full text-right px-4 py-3 border-b border-black/5 dark:border-white/5 block ${i === sel ? 'bg-[var(--primary)]/10' : ''}`}>
-              <div className="flex items-center gap-2 text-xs opacity-75 mb-0.5">
-                <span>{h.kind === 'card' ? '📁' : BLOCK_ICONS[h.kind as BlockType]}</span>
-                <span className="truncate">{h.path || 'דף הבית'}</span>
-              </div>
-              <div className="font-semibold"><Highlight text={nodes.get(h.nodeId)?.icon + ' ' + h.title} terms={words} /></div>
-              {h.text && <div className={`text-sm opacity-80 mt-0.5 break-words ${h.kind === 'code' ? 'font-mono' : ''}`} dir="auto"><Highlight text={snippet(h.text, words)} terms={words} /></div>}
-              {h.tags && <div className="flex flex-wrap gap-1 mt-1">{[...new Set(h.tags.split(' ').filter(Boolean))].slice(0, 5).map((t) => <TagChip key={t} tag={t} />)}</div>}
-            </button>
-          ))}
+          {(q || tagF.length > 0 || rootF || kindF) && hits.length === 0 && <div className="p-8 text-center opacity-80">לא נמצאו תוצאות{q.trim() && <> עבור ״{q.trim()}״</>}.<div className="text-sm mt-1">אפשר לנסות מילה אחת, או מילה אחרת{(tagF.length > 0 || rootF || kindF) && ', או להסיר את הסינון'}.</div></div>}
+          {match !== 'all' && hits.length > 0 && (
+            <div className="px-4 py-2 text-sm bg-black/5 dark:bg-white/10" role="status">
+              {match === 'similar' ? 'לא נמצאה התאמה מדויקת. אלה תוצאות עם כתיב דומה:' : 'לא נמצאו כל המילים יחד. אלה התוצאות הקרובות ביותר:'}
+            </div>
+          )}
+          {hits.map((h, i) => {
+            // כמה תוצאות מאותה כרטיסייה: הכותרת מופיעה פעם אחת, והפריטים מתחתיה
+            const sub = i > 0 && hits[i - 1].nodeId === h.nodeId
+            return (
+              <button key={h.id} ref={i === sel ? selRef : undefined} onClick={() => open(h)} onMouseEnter={() => setSel(i)}
+                className={`w-full text-right px-4 block ${sub ? 'pb-3 pt-1 ps-10' : `py-3 ${i ? 'border-t border-black/10 dark:border-white/10' : ''}`} ${i === sel ? 'bg-[var(--primary)]/10' : ''}`}>
+                {!sub && <>
+                  <div className="text-xs opacity-75 mb-0.5 truncate">{h.path || 'דף הבית'}</div>
+                  <div className="font-semibold">{nodes.get(h.nodeId)?.icon} <Highlight text={h.title} terms={h.terms} /></div>
+                </>}
+                {h.text && (
+                  <div className="flex gap-2 text-sm opacity-90 mt-0.5">
+                    <span className="shrink-0" title={BLOCK_LABELS[h.kind as BlockType]}>{BLOCK_ICONS[h.kind as BlockType]}</span>
+                    <div className={`min-w-0 break-words ${h.kind === 'code' ? 'font-mono' : ''}`}>
+                      {h.text.split('\n').map((line, k) => <div key={k} dir="auto" className="text-right"><Highlight text={line} terms={h.terms} /></div>)}
+                    </div>
+                  </div>
+                )}
+                {!sub && h.tags.length > 0 && <div className="flex flex-wrap gap-1 mt-1">{h.tags.slice(0, 5).map((t) => <TagChip key={t} tag={t} />)}</div>}
+              </button>
+            )
+          })}
         </div>
       </div>
     </div>
