@@ -6,11 +6,12 @@
  */
 import type { Block, KNode, Tag } from './types'
 import { childrenOf, pathTo, type NodeMap } from './tree'
+import { embedImages, isImageRef } from './images'
 import { htmlToText, sanitize, youtubeEmbed } from './util'
 
 const TYPE_LABEL: Record<Block['type'], string> = {
   text: 'טקסט', copy: 'טקסט להעתקה', code: 'קוד', select: 'טקסט לבחירה', link: 'קישור', image: 'תמונה',
-  video: 'סרטון', table: 'טבלה', note: 'הערה', heading: 'כותרת', info: 'מידע', codes: 'רשימת קודים', phones: 'טלפונים',
+  video: 'סרטון', table: 'טבלה', note: 'הערה', heading: 'כותרת', info: 'מידע', codes: 'רשימת קודים', phones: 'טלפונים', guide: 'מדריך',
 }
 
 export interface ExportItem { node: KNode; depth: number; path: KNode[] }
@@ -33,7 +34,9 @@ export function flattenTree(map: NodeMap, rootId: string | null): ExportItem[] {
 
 export const blockPlain = (b: Block) => [blockPlainMain(b), ...(b.rows ?? []).map((r) => (r.label ? `${r.label}: ${r.value}` : r.value))].filter(Boolean).join('\n')
 
-const blockPlainMain = (b: Block) => b.type === 'codes' || b.type === 'phones'
+const blockPlainMain = (b: Block) => b.type === 'guide'
+  ? (b.steps ?? []).map((s, i) => [`${b.numbered === false ? '' : `${i + 1}. `}${s.title}`, htmlToText(s.text), ...s.images.map((im) => im.caption)].filter(Boolean).join('\n')).join('\n')
+  : b.type === 'codes' || b.type === 'phones'
   ? [b.content, ...(b.items ?? []).map((i) => `${i.title}: ${i.code}${i.note ? ` – ${i.note}` : ''}`)].filter(Boolean).join('\n')
   :   ['code', 'copy', 'heading', 'select', 'link', 'image', 'video'].includes(b.type) ? b.content : htmlToText(b.content)
 
@@ -118,7 +121,7 @@ export async function exportExcel(map: NodeMap, tags: Map<string, Tag>, rootId: 
   for (const { node: n, path } of items) {
     for (const b of n.blocks) {
       const row = s2.addRow({
-        path: path.map((p) => p.title).join(' › '), type: TYPE_LABEL[b.type], content: blockPlain(b), url: b.url ?? '',
+        path: path.map((p) => p.title).join(' › '), type: TYPE_LABEL[b.type], content: blockPlain(b), url: isImageRef(b.url) ? '' : b.url ?? '',
         tags: b.tags.map((t) => `#${tags.get(t)?.name ?? t}`).join(' '), link: link(n),
       })
       if (b.type === 'code') row.getCell('content').font = { name: 'Consolas', size: 12, bold: true }
@@ -186,10 +189,17 @@ function blockHtml(b: Block): string {
     case 'heading': body = `<div class="bh">${esc(b.content)}</div>`; break
     case 'link': body = `<div>🔗 <a href="${esc(b.url ?? '')}">${esc(b.content || b.url || '')}</a><div class="url" dir="ltr">${esc(b.url ?? '')}</div></div>`; break
     case 'image': body = `<figure><img src="${esc(b.url ?? '')}" alt="">${b.content ? `<figcaption>${esc(b.content)}</figcaption>` : ''}</figure>`; break
+    case 'guide': body = (b.steps ?? []).map((s, i) => {
+      const align = s.align ?? b.style?.align
+      const text = s.text ? `<div class="rich">${sanitize(s.text)}</div>` : ''
+      const imgs = s.images.map((im) => `<figure style="text-align:${s.imgAlign ?? b.style?.align ?? 'center'}"><img src="${esc(im.url)}" alt="">${im.caption ? `<figcaption>${esc(im.caption)}</figcaption>` : ''}</figure>`).join('')
+      const before = s.imgPos === 'top' || s.imgPos === 'right'
+      return `<div class="step"${align ? ` style="text-align:${align}"` : ''}><div class="bh">${b.numbered === false ? '' : `${i + 1}. `}${esc(s.title)}</div>${before ? imgs + text : text + imgs}</div>`
+    }).join(''); break
     case 'video': body = `<div>🎬 סרטון: <a href="${esc(b.url ?? '')}">${esc(b.content || b.url || '')}</a>${b.url && youtubeEmbed(b.url) ? ' (YouTube)' : ''}<div class="url" dir="ltr">${esc(b.url ?? '')}</div></div>`; break
     default: body = `<div class="rich">${sanitize(b.content)}</div>`
   }
-  return `<div class="blk ${b.type}"><div class="bt">${TYPE_LABEL[b.type]}</div>${body}${tagLine}</div>`
+  return `<div class="blk ${b.type}"${b.style?.align ? ` style="text-align:${b.style.align}"` : ''}><div class="bt">${TYPE_LABEL[b.type]}</div>${b.title ? `<div class="bh">${esc(b.title)}</div>` : ''}${body}${tagLine}</div>`
 }
 
 export function buildDocumentHtml(map: NodeMap, tags: Map<string, Tag>, rootId: string | null, title: string, forWord = false): string {
@@ -225,6 +235,8 @@ export function buildDocumentHtml(map: NodeMap, tags: Map<string, Tag>, rootId: 
   .bh{font-size:18px;font-weight:700}.codes{width:100%;border-collapse:collapse}.codes td{border-bottom:1px solid #e5e7eb;padding:6px;vertical-align:top}.codes .ct{font-weight:600;width:45%}.codes .cn{font-weight:400;font-size:13px;color:#4b5563}.url{font-size:11px;color:#6b7280;word-break:break-all}
   .rich table{border-collapse:collapse;width:100%}.rich td,.rich th{border:1px solid #d1d5db;padding:4px 6px}
   .rich blockquote{border-right:4px solid #f59e0b;background:#fffbeb;margin:4px 0;padding:4px 10px}
+  .blk.guide{page-break-inside:auto}.step{page-break-inside:avoid;margin:0 0 14px}
+  .rich img[data-align=right]{display:block;margin:0 0 0 auto}.rich img[data-align=center]{display:block;margin:0 auto}.rich img[data-align=left]{display:block;margin:0 auto 0 0}
   img{max-width:100%;max-height:420px}figure{margin:0}figcaption{font-size:12px;color:#6b7280}
   .foot{margin-top:40px;font-size:11px;color:#9ca3af;text-align:center}
   @media print{.doc{padding:0}.toc{page-break-after:always}.sec.d0{page-break-before:always;border:none}a{color:inherit;text-decoration:none}}`
@@ -239,16 +251,17 @@ export function buildDocumentHtml(map: NodeMap, tags: Map<string, Tag>, rootId: 
   return `<!DOCTYPE html><html lang="he" dir="rtl"${forWord ? ' xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word"' : ''}><head><meta charset="utf-8"><title>${esc(title)}</title><style>${css}</style></head><body>${inner}</body></html>`
 }
 
-export function exportWord(map: NodeMap, tags: Map<string, Tag>, rootId: string | null, title: string) {
-  const html = buildDocumentHtml(map, tags, rootId, title, true)
+export async function exportWord(map: NodeMap, tags: Map<string, Tag>, rootId: string | null, title: string) {
+  const html = await embedImages(buildDocumentHtml(map, tags, rootId, title, true))
   download(`${title}-${fileDate()}.doc`, '\ufeff' + html, 'application/msword')
 }
 
 /** פותח את המסמך בחלון חדש ומפעיל הדפסה (שם בוחרים "שמירה כ-PDF") */
-export function exportPdf(map: NodeMap, tags: Map<string, Tag>, rootId: string | null, title: string): boolean {
-  const html = buildDocumentHtml(map, tags, rootId, title)
+export async function exportPdf(map: NodeMap, tags: Map<string, Tag>, rootId: string | null, title: string): Promise<boolean> {
+  // פותחים לפני שממתינים לתמונות, אחרת הדפדפן חוסם את החלון
   const w = window.open('', '_blank')
   if (!w) return false
+  const html = await embedImages(buildDocumentHtml(map, tags, rootId, title))
   w.document.open()
   w.document.write(html)
   w.document.close()

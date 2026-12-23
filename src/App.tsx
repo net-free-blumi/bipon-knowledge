@@ -6,6 +6,7 @@ import { isConfigured } from './lib/firebase'
 import TopBar from './components/TopBar'
 import { Toasts } from './components/ui'
 import { DialogHost } from './components/Dialogs'
+import { LightboxHost } from './components/Img'
 import NodePage from './pages/NodePage'
 import { Denied, Loading, Login, NotConfigured } from './pages/Gate'
 
@@ -56,6 +57,7 @@ function Shell() {
         </main>
         <Toasts />
         <DialogHost />
+        <LightboxHost />
       </div>
     </StoreProvider>
   )

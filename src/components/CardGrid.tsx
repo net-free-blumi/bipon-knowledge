@@ -20,6 +20,7 @@ import type { KNode } from '../lib/types'
 import { useStore } from '../state/store'
 import { useAuth } from '../state/auth'
 import { InlineText } from './Inline'
+import { AlignButtons } from './Img'
 import { childrenOf, pathTo } from '../lib/tree'
 import { duplicateOps, moveOps, reorderOps, softDeleteOps, updateNodeOp } from '../lib/ops'
 import { useCols } from './hooks'
@@ -176,7 +177,7 @@ function CardFace({ node, overlay, onRename }: { node: KNode; overlay?: boolean;
             {node.blocks.map((b) => <BlockView key={b.id} block={b} />)}
           </div>
         )}
-        <div className="text-xs mt-1 flex flex-wrap items-center gap-1.5">
+        <div className="text-xs mt-1 flex flex-wrap items-center gap-1.5" style={{ justifyContent: st.align === 'center' ? 'center' : st.align === 'left' ? 'flex-end' : undefined }}>
           <span className="opacity-60">{kids > 0 && `${kids} תתי-כרטיסיות`}{kids > 0 && node.blocks.length > 0 && ' · '}{node.blocks.length > 0 && `${node.blocks.length} פריטים`}</span>
           {node.pinned && <Pin size={13} className="opacity-70" />}
           {fav && <Star size={13} className="fill-current opacity-80" />}
@@ -277,6 +278,7 @@ function Card({ node, cols, gridRef, editMode, dragging, target, onEdit, onMove,
             <MenuItem icon={<Pencil size={16} />} label="עריכת תוכן" on={() => act(() => onEdit(node.id, 'content'))} />
             <MenuItem icon={<Palette size={16} />} label="עיצוב וגודל" on={() => act(() => onEdit(node.id, 'design'))} />
             <MenuItem icon={<Pencil size={16} />} label="שם, אייקון ותגיות" on={() => act(() => onEdit(node.id, 'details'))} />
+            <div className="px-3 py-1.5"><AlignButtons label="יישור" value={node.style.align} onChange={(align) => act(async () => { await change([updateNodeOp(node, { ...node, style: { ...node.style, align } })], `יישור "${node.title}"`, 'design') })} /></div>
             <MenuItem icon={<FolderInput size={16} />} label="העברה לקטגוריה…" on={() => act(() => onMove(node.id))} />
             <MenuItem icon={node.style.showContent ? <EyeOff size={16} /> : <Eye size={16} />} label={node.style.showContent ? 'הסתרת התוכן מהכרטיס' : 'הצגת התוכן על הכרטיס'} on={() => act(() => change([updateNodeOp(node, { ...node, style: { ...node.style, showContent: !node.style.showContent } })], `${node.style.showContent ? 'הסתרת' : 'הצגת'} התוכן על הכרטיס "${node.title}"`, 'design'))} />
             <MenuItem icon={<ClipboardCopy size={16} />} label="העתקה (להדבקה בקטגוריה אחרת)" on={() => act(() => { setClip(node.id); toast(`"${node.title}" הועתק ✓ היכנסו לקטגוריה הרצויה ולחצו על "הדבקה" בפס שלמטה במסך`, 'info') })} />

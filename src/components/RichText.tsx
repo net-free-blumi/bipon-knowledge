@@ -1,7 +1,10 @@
 /**
  * עורך טקסט עשיר מבוסס Tiptap (ProseMirror) – יציב, תומך RTL/LTR, טבלאות, צבעים, קישורים ותמונות.
  */
+import { useRef, type ReactNode } from 'react'
 import { useEditor, EditorContent, type Editor } from '@tiptap/react'
+import type { EditorView } from '@tiptap/pm/view'
+import { DOMSerializer } from '@tiptap/pm/model'
 import StarterKit from '@tiptap/starter-kit'
 import { TextStyle, Color, FontSize, FontFamily, BackgroundColor } from '@tiptap/extension-text-style'
 import TextAlign from '@tiptap/extension-text-align'
@@ -9,15 +12,54 @@ import Image from '@tiptap/extension-image'
 import { TableKit } from '@tiptap/extension-table'
 import {
   Bold, Italic, Underline as UIcon, List, ListOrdered, AlignRight, AlignCenter, AlignLeft, Link2, Image as ImgIcon,
-  Table as TableIcon, Code2, Quote, Heading1, Heading2, Undo2, Redo2, Eraser, Pilcrow,
+  Table as TableIcon, Code2, Quote, Heading1, Heading2, Undo2, Redo2, Eraser, Pilcrow, ImagePlus,
 } from 'lucide-react'
-import type { ReactNode } from 'react'
 import { sanitize } from '../lib/util'
+import { isImageRef, loadImage, peekImage } from '../lib/images'
+import { imagesIn, useUpload } from './Img'
+import type { Align } from '../lib/types'
 import { askText } from './Dialogs'
 
 const FONTS = ['', 'Rubik', 'Heebo', 'Assistant', 'Arial', 'monospace']
 const SIZES = ['', '12px', '14px', '16px', '18px', '22px', '28px', '36px']
 const COLORS = ['#111827', '#ef4444', '#f97316', '#eab308', '#22c55e', '#0ea5e9', '#4f46e5', '#a855f7', '#ffffff']
+
+/** כמו editor.getHTML, אבל במסמך מנותק: אחרת הדפדפן מנסה להוריד את /kbimg/… בכל הקלדה */
+const detached = document.implementation.createHTMLDocument('')
+function htmlOf(editor: Editor): string {
+  const div = detached.createElement('div')
+  div.append(DOMSerializer.fromSchema(editor.schema).serializeFragment(editor.state.doc.content, { document: detached }))
+  return div.innerHTML
+}
+
+/** תמונה בתוך טקסט: יישור ורוחב, וטעינה של תמונות שהועלו */
+const GuideImage = Image.extend({
+  addAttributes() {
+    return {
+      ...this.parent?.(),
+      align: { default: null, parseHTML: (el) => el.getAttribute('data-align'), renderHTML: (a) => (a.align ? { 'data-align': a.align } : {}) },
+      width: { default: null, parseHTML: (el) => el.style.width || null, renderHTML: (a) => (a.width ? { style: `width: ${a.width}` } : {}) },
+    }
+  },
+  addNodeView() {
+    return ({ node }) => {
+      const dom = document.createElement('img')
+      const show = (n: typeof node) => {
+        const src = String(n.attrs.src ?? '')
+        dom.alt = n.attrs.alt ?? ''
+        dom.style.width = n.attrs.width ?? ''
+        if (n.attrs.align) dom.dataset.align = n.attrs.align
+        else delete dom.dataset.align
+        if (!isImageRef(src)) dom.src = src
+        else if (peekImage(src)) dom.src = peekImage(src)!
+        else void loadImage(src).then((data) => { if (data) dom.src = data })
+      }
+      show(node)
+      return { dom, update: (n) => { if (n.type !== node.type) return false; show(n); return true } }
+    }
+  },
+})
+const IMG_WIDTHS = [['30%', 'קטנה'], ['50%', 'בינונית'], ['75%', 'גדולה'], ['100%', 'כל הרוחב']]
 
 function Btn({ on, active, title, children }: { on: () => void; active?: boolean; title: string; children: ReactNode }) {
   return (
@@ -28,7 +70,12 @@ function Btn({ on, active, title, children }: { on: () => void; active?: boolean
   )
 }
 
-function Toolbar({ editor }: { editor: Editor }) {
+function Toolbar({ editor, onFiles }: { editor: Editor; onFiles: (files: File[]) => void }) {
+  const fileRef = useRef<HTMLInputElement>(null)
+  const onImage = editor.isActive('image')
+  // תמונה מסומנת: היישור חל עליה. אחרת: על הטקסט
+  const align = (a: Align) => (onImage ? c().updateAttributes('image', { align: a }).run() : c().setTextAlign(a).run())
+  const aligned = (a: Align) => (onImage ? editor.isActive('image', { align: a }) : editor.isActive({ textAlign: a }))
   const c = () => editor.chain().focus()
   const setLink = async () => {
     const prev = editor.getAttributes('link').href as string | undefined
@@ -70,14 +117,17 @@ function Toolbar({ editor }: { editor: Editor }) {
         ))}
       </div>
       <Btn title="ניקוי עיצוב" on={() => c().unsetAllMarks().unsetBackgroundColor().run()}><Eraser size={16} /></Btn>
-      <Btn title="יישור לימין" on={() => c().setTextAlign('right').run()} active={editor.isActive({ textAlign: 'right' })}><AlignRight size={16} /></Btn>
-      <Btn title="מרכז" on={() => c().setTextAlign('center').run()} active={editor.isActive({ textAlign: 'center' })}><AlignCenter size={16} /></Btn>
-      <Btn title="יישור לשמאל" on={() => c().setTextAlign('left').run()} active={editor.isActive({ textAlign: 'left' })}><AlignLeft size={16} /></Btn>
+      <Btn title="יישור לימין" on={() => align('right')} active={aligned('right')}><AlignRight size={16} /></Btn>
+      <Btn title="מרכז" on={() => align('center')} active={aligned('center')}><AlignCenter size={16} /></Btn>
+      <Btn title="יישור לשמאל" on={() => align('left')} active={aligned('left')}><AlignLeft size={16} /></Btn>
       <Btn title="רשימה" on={() => c().toggleBulletList().run()} active={editor.isActive('bulletList')}><List size={16} /></Btn>
       <Btn title="מספור" on={() => c().toggleOrderedList().run()} active={editor.isActive('orderedList')}><ListOrdered size={16} /></Btn>
       <Btn title="הערה מודגשת" on={() => c().toggleBlockquote().run()} active={editor.isActive('blockquote')}><Quote size={16} /></Btn>
       <Btn title="קטע קוד" on={() => c().toggleCodeBlock().run()} active={editor.isActive('codeBlock')}><Code2 size={16} /></Btn>
       <Btn title="קישור" on={setLink} active={editor.isActive('link')}><Link2 size={16} /></Btn>
+      <input ref={fileRef} type="file" accept="image/*" multiple hidden onChange={(e) => { onFiles([...(e.target.files ?? [])]); e.target.value = '' }} />
+      <Btn title="הוספת תמונה (אפשר גם לגרור או להדביק)" on={() => fileRef.current?.click()}><ImagePlus size={16} /><span className="mr-1">תמונה</span></Btn>
+      {onImage && IMG_WIDTHS.map(([w, t]) => <Btn key={w} title={`תמונה ${t}`} on={() => c().updateAttributes('image', { width: w }).run()} active={editor.isActive('image', { width: w })}>{t}</Btn>)}
       <Btn title="תמונה מקישור" on={addImage}><ImgIcon size={16} /></Btn>
       <Btn title="טבלה" on={() => c().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()}><TableIcon size={16} /></Btn>
       {editor.isActive('table') && (
@@ -96,22 +146,57 @@ function Toolbar({ editor }: { editor: Editor }) {
 }
 
 export default function RichText({ value, onChange, placeholder }: { value: string; onChange: (html: string) => void; placeholder?: string }) {
+  const { busy, upload } = useUpload()
+  const insert = (view: EditorView, files: File[], at?: number) => void upload(files).then((refs) => {
+    if (view.isDestroyed) return
+    const { schema } = view.state
+    let tr = view.state.tr
+    let pos = Math.min(at ?? view.state.selection.to, tr.doc.content.size)
+    for (const src of refs) {
+      const before = tr.doc.content.size
+      tr = tr.insert(pos, schema.nodes.image.create({ src }))
+      pos += tr.doc.content.size - before
+    }
+    view.dispatch(tr.scrollIntoView())
+  })
   const editor = useEditor({
+    // בלי זה הסרגל לא מתעדכן כשרק הבחירה משתנה (למשל לחיצה על תמונה)
+    shouldRerenderOnTransaction: true,
     extensions: [
       StarterKit.configure({ link: { openOnClick: false, autolink: true } }),
       TextStyle, Color, FontSize, FontFamily, BackgroundColor,
-      TextAlign.configure({ types: ['heading', 'paragraph'], defaultAlignment: 'right' }),
-      Image,
+      TextAlign.configure({ types: ['heading', 'paragraph'] }),
+      GuideImage,
       TableKit.configure({ table: { resizable: false } }),
     ],
     content: sanitize(value || ''),
-    editorProps: { attributes: { class: 'rich p-3', dir: 'auto', 'data-placeholder': placeholder || 'כתבו כאן…' } },
-    onUpdate: ({ editor: e }) => onChange(e.getHTML()),
+    editorProps: {
+      handleDrop: (view, e, _slice, moved) => {
+        const files = moved ? [] : imagesIn(e.dataTransfer)
+        if (!files.length) return false
+        e.preventDefault()
+        insert(view, files, view.posAtCoords({ left: e.clientX, top: e.clientY })?.pos)
+        return true
+      },
+      handlePaste: (view, e) => {
+        // Word שולח גם תמונה וגם טקסט; אם יש טקסט, מדביקים אותו
+        const files = e.clipboardData?.getData('text/plain').trim() ? [] : imagesIn(e.clipboardData)
+        if (!files.length) return false
+        e.preventDefault()
+        insert(view, files)
+        return true
+      },
+      // תמונה שמוטמעת בטקסט מודבק תנפח את הכרטיסייה מעבר למותר
+      transformPastedHTML: (html) => html.replace(/<img[^>]+src=["']?(data|file|blob):[^>]*>/gi, ''),
+      attributes: { class: 'rich p-3', dir: 'auto', 'data-placeholder': placeholder || 'כתבו כאן…' },
+    },
+    onUpdate: ({ editor: e }) => onChange(htmlOf(e as Editor)),
   })
   if (!editor) return null
   return (
     <div className="rounded-xl border border-black/15 dark:border-white/15 overflow-hidden">
-      <Toolbar editor={editor} />
+      <Toolbar editor={editor} onFiles={(files) => insert(editor.view, files)} />
+      {busy && <div className="px-3 py-1 text-sm opacity-70">מעלה תמונה…</div>}
       <EditorContent editor={editor} />
     </div>
   )
