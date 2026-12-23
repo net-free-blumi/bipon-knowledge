@@ -23,6 +23,8 @@
   --gap: 14px;
   --font: 'Rubik';
   --base: 16px;
+  /* קצב אחיד לכל האנימציות: יוצא מהר ונוחת ברכות */
+  --out: cubic-bezier(.16,1,.3,1);
 }
 
 .dark { --field: #0f172a; --field-fg: #f1f5f9; }
@@ -160,10 +162,10 @@ main h1, main h2, main h3 { overflow-wrap: anywhere; }
    משתמשות ב-translate/scale/opacity בלבד (לא transform), כדי לא להתנגש עם גרירה ולרוץ חלק גם בטלפון */
 a.tel { color: inherit; font-weight: 600; text-decoration: underline; text-decoration-style: dotted; text-underline-offset: 4px; white-space: nowrap; unicode-bidi: isolate; }
 
-@keyframes rise { from { opacity:0; translate:0 22px; scale:.96; } }
-@keyframes drop { from { opacity:0; translate:0 -18px; scale:.97; } }
-@keyframes sheet { from { translate:0 60px; opacity:0; } }
-@keyframes pop { 0% { opacity:0; scale:.8; } 60% { opacity:1; scale:1.04; } }
+@keyframes rise { from { opacity:0; translate:0 var(--rise, 64px); scale:.88; filter:blur(var(--rise-blur, 0px)); } }
+@keyframes drop { from { opacity:0; translate:0 -28px; scale:.9; } }
+@keyframes sheet { from { translate:0 100%; opacity:.4; } }
+@keyframes pop { from { opacity:0; scale:.8; translate:0 24px; } }
 @keyframes fade { from { opacity:0; } }
 @keyframes swap { from { opacity:0; translate:0 10px; } }
 @keyframes bob { 50% { translate:0 -4px; } }
@@ -171,16 +173,20 @@ a.tel { color: inherit; font-weight: 600; text-decoration: underline; text-decor
 @keyframes bell { 0%,70%,100% { rotate:0deg; } 75%,85% { rotate:-16deg; } 80%,90% { rotate:16deg; } }
 @keyframes orbit { to { offset-distance:100%; } }
 @keyframes flow { to { translate:50% 0; } }
-@keyframes drift { 50% { translate:14vw 10vh; scale:1.25; } }
+@keyframes drift { 33% { translate:26vw 14vh; scale:1.3; } 66% { translate:-12vw 22vh; scale:.9; } }
 
-.rise { animation: rise .5s cubic-bezier(.2,.8,.2,1) backwards; animation-delay: calc(min(var(--i, 0), 14) * 45ms); }
-.drop-in { animation: drop .28s cubic-bezier(.2,.8,.2,1) backwards; }
-.pop-in { animation: pop .32s cubic-bezier(.2,.8,.2,1) backwards; }
+.rise { animation: rise .85s var(--out) backwards; animation-delay: calc(min(var(--i, 0), 10) * 75ms); }
+/* מחכה עד שגוללים אליו (reveal ב-Fx) */
+.rise.wait:not([data-in]) { animation-play-state: paused; }
+@media (min-width: 640px) { .rise { --rise-blur: 8px; } }
+@media print { .rise { animation: none; } }
+.drop-in { animation: drop .45s var(--out) backwards; transform-origin: top left; }
+.pop-in { animation: pop .5s var(--out) backwards; }
 .fade-in { animation: fade .2s ease-out backwards; }
 .swap { animation: swap .35s ease-out backwards; }
 .wave { display:inline-block; transform-origin: 70% 80%; animation: wave 3.2s ease-in-out infinite; }
 .ring-bell { animation: bell 4s ease-in-out infinite; }
-.dialog-in { animation: sheet .35s cubic-bezier(.2,.8,.2,1) backwards; }
+.dialog-in { animation: sheet .55s var(--out) backwards; }
 @media (min-width: 640px) { .dialog-in { animation-name: pop; } }
 
 /* פס האור: כתם צבע שנע על היקף הריבוע, וחתוך כך שרואים אותו רק על המסגרת */
@@ -189,8 +195,8 @@ a.tel { color: inherit; font-weight: 600; text-decoration: underline; text-decor
   .orbit { display:block; position:absolute; inset:0; z-index:1; pointer-events:none; overflow:hidden; border-radius:inherit; padding: var(--orbit-width, 2px);
     -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
     mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
-  .orbit::before, .orbit::after { content:''; position:absolute; left:0; top:0; width:220px; height:220px; border-radius:50%;
-    background: radial-gradient(circle, var(--orbit) 0 35%, transparent 70%);
+  .orbit::before, .orbit::after { content:''; position:absolute; left:0; top:0; width:300px; height:300px; border-radius:50%;
+    background: radial-gradient(circle, var(--orbit) 0 45%, transparent 70%);
     offset-path: inset(0 round var(--radius)); offset-rotate:0deg; offset-anchor:center;
     animation: orbit var(--orbit-time, 8s) linear infinite paused; }
   .orbit::after { animation-delay: calc(var(--orbit-time, 8s) / -2); }
@@ -204,11 +210,11 @@ a.tel { color: inherit; font-weight: 600; text-decoration: underline; text-decor
   animation: flow 9s linear infinite; }
 
 .aurora { position:fixed; inset:0; z-index:-1; overflow:hidden; pointer-events:none; }
-.aurora i { position:absolute; width:70vmax; height:70vmax; border-radius:50%; opacity:.16; animation: drift 24s ease-in-out infinite; }
-.dark .aurora i { opacity:.2; }
+.aurora i { position:absolute; width:70vmax; height:70vmax; border-radius:50%; opacity:.24; animation: drift 14s ease-in-out infinite; }
+.dark .aurora i { opacity:.32; }
 .aurora i:nth-child(1) { top:-35vmax; right:-20vmax; background: radial-gradient(circle, var(--primary), transparent 68%); }
-.aurora i:nth-child(2) { bottom:-35vmax; left:-20vmax; background: radial-gradient(circle, #ec4899, transparent 68%); animation-duration:31s; animation-direction:reverse; }
-.aurora i:nth-child(3) { top:20vh; left:20vw; background: radial-gradient(circle, #0ea5e9, transparent 65%); animation-duration:38s; }
+.aurora i:nth-child(2) { bottom:-35vmax; left:-20vmax; background: radial-gradient(circle, #ec4899, transparent 68%); animation-duration:18s; animation-direction:reverse; }
+.aurora i:nth-child(3) { top:20vh; left:20vw; background: radial-gradient(circle, #0ea5e9, transparent 65%); animation-duration:22s; }
 
 /* כרטיסיות: הטיה אחרי העכבר וברק שזז איתו */
 .tilt { transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)); transition: transform .18s ease-out, box-shadow .2s; }
@@ -229,7 +235,72 @@ a.tel { color: inherit; font-weight: 600; text-decoration: underline; text-decor
 .btn-primary::after { content:''; position:absolute; inset:0; pointer-events:none; translate:-110% 0; background: linear-gradient(105deg, transparent 30%, rgb(255 255 255 / .35) 50%, transparent 70%); }
 .btn-primary:hover::after { translate:110% 0; transition: translate .7s; }
 
+/* הילה סביב ריבוע + ברק חד-פעמי בכניסה */
+.glow { position:absolute; inset:0; pointer-events:none; border-radius:inherit; box-shadow: 0 6px 34px -4px color-mix(in srgb, var(--orbit) 60%, transparent); animation: breathe 4.5s ease-in-out infinite; }
+.sheen { position:absolute; inset:0; z-index:2; pointer-events:none; overflow:hidden; border-radius:inherit; }
+.sheen::after { content:''; position:absolute; inset:0; translate:-101% 0; background: linear-gradient(105deg, transparent 20%, color-mix(in srgb, var(--orbit) 45%, rgb(255 255 255 / .7)) 50%, transparent 80%); }
+[data-in] .sheen::after { animation: sweep 1.1s .3s ease-in-out; }
+@keyframes sweep { from { translate:101% 0; } to { translate:-101% 0; } }
+@keyframes breathe { 0%,100% { opacity:.35; } 50% { opacity:.95; } }
+.tilt:active .glow { opacity:1; animation:none; }
+
+/* כותרות: כל מילה עולה מתוך השורה */
+.word { display:inline-block; white-space:pre; max-width:100%; }
+.word > span { display:inline-block; max-width:100%; white-space:normal; animation: word .8s var(--out) backwards; animation-delay: calc(.12s + min(var(--i, 0), 8) * 80ms); }
+@keyframes word { from { opacity:0; translate:0 90%; rotate:5deg; filter:blur(6px); } }
+
+/* ראש דף הבית: אור צבעוני שזורם ברקע הכרטיס */
+.hero { position:relative; overflow:hidden; isolation:isolate; }
+.hero::before { content:''; position:absolute; z-index:-1; top:50%; left:50%; width:max(130%, 640px); aspect-ratio:1; translate:-50% -50%; border-radius:50%; opacity:.3;
+  background: radial-gradient(circle at 28% 32%, var(--primary), transparent 42%), radial-gradient(circle at 74% 34%, #0ea5e9, transparent 38%), radial-gradient(circle at 52% 76%, #ec4899, transparent 40%); animation: spin 11s linear infinite; }
+.dark .hero::before { opacity:.45; }
+@keyframes spin { to { rotate:1turn; } }
+
+/* טבעת שמסתובבת סביב האייקון של כותרת הדף */
+.halo::before { content:''; position:absolute; inset:-3px; border-radius:50%; padding:2.5px; background: conic-gradient(transparent 20%, var(--primary-text)); animation: spin 2.6s linear infinite;
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
+.halo { border-radius:50% !important; }
+
+/* תפריטים: השורות נכנסות אחת אחרי השנייה */
+.menu-in > * { animation: slide .5s var(--out) backwards; }
+@keyframes slide { from { opacity:0; translate:28px 0; } }
+.menu-in > :nth-child(2) { animation-delay:.03s; } .menu-in > :nth-child(3) { animation-delay:.06s; } .menu-in > :nth-child(4) { animation-delay:.09s; } .menu-in > :nth-child(5) { animation-delay:.12s; }
+.menu-in > :nth-child(6) { animation-delay:.15s; } .menu-in > :nth-child(7) { animation-delay:.18s; } .menu-in > :nth-child(8) { animation-delay:.21s; } .menu-in > :nth-child(n+9) { animation-delay:.24s; }
+
+/* חיפוש: החלון נפתח מהתפריט כלפי מטה, וקו אור סורק בכל הקלדה */
+.search-in { animation: search .6s var(--out) backwards; }
+@keyframes search { from { opacity:0; clip-path: inset(0 30% 90% 30% round 24px); translate:0 -30px; } to { clip-path: inset(0 0 0 0 round 0); } }
+.scan { position:absolute; inset-inline:0; bottom:-1px; height:3px; transform-origin:right; background: linear-gradient(270deg, var(--primary), #ec4899, #0ea5e9, transparent); animation: scan .8s var(--out) both; pointer-events:none; }
+@keyframes scan { from { scale:0 1; opacity:1; } 60% { opacity:1; } to { scale:1 1; opacity:0; } }
+
+.draw path { stroke-dasharray:30; animation: draw .7s var(--out) backwards; }
+@keyframes draw { from { stroke-dashoffset:30; } }
+.flow-line { transition: height .25s; }
+.flow-line.busy { height:4px; }
+.flow-line.busy::before { animation-duration:1.4s; }
+
+.press-light { position:fixed; z-index:120; width:180px; height:180px; margin:-90px 0 0 -90px; border-radius:50%; pointer-events:none; background: radial-gradient(circle, color-mix(in srgb, var(--primary) 55%, white) 0, transparent 68%); animation: press .65s var(--out) forwards; }
+@keyframes press { from { scale:.1; opacity:.6; } to { scale:1.25; opacity:0; } }
+
+.skeleton { position:relative; overflow:hidden; background: color-mix(in srgb, currentColor 10%, transparent); }
+.skeleton::after { content:''; position:absolute; inset:0; background: linear-gradient(105deg, transparent 30%, color-mix(in srgb, var(--primary) 35%, transparent) 50%, transparent 70%); animation: shimmer 1.3s linear infinite; }
+@keyframes shimmer { from { translate:-100% 0; } to { translate:100% 0; } }
+
+/* מעבר בין דפים: הכרטיסייה גדלה לדף. התפריט והקרדיט נשארים במקום */
+.topbar { view-transition-name: topbar; }
+.credit { view-transition-name: credit; }
+.vt-theme :is(.topbar, .credit) { view-transition-name: none; }
+::view-transition-group(topbar), ::view-transition-group(credit) { z-index:5; }
+::view-transition-group(hero) { animation-duration:.6s; animation-timing-function: var(--out); }
+::view-transition-image-pair(hero) { overflow:clip; border-radius: var(--radius); }
+::view-transition-old(hero), ::view-transition-new(hero) { height:100%; width:100%; object-fit:cover; object-position:top; animation-duration:.35s; }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration:.45s; }
+.vt-theme::view-transition-old(root) { animation:none; }
+.vt-theme::view-transition-new(root) { animation:none; z-index:1; }
+.vt-theme::view-transition-old(root), .vt-theme::view-transition-new(root) { mix-blend-mode:normal; }
+
 /* בלי אנימציות: לפי הבחירה באתר, ואם לא בחרו – לפי הגדרת המכשיר */
 .calm *, .calm ::before, .calm ::after { animation: none !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
-.calm .orbit { display:none; }
+.calm :is(.orbit, .glow, .sheen) { display:none; }
+.calm .hero::before, .calm .halo::before { display:none; }
 .calm .tilt { transform:none; }

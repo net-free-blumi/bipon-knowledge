@@ -68,7 +68,7 @@ export function InlineRich({ value, onSave, className = '', dir, eager, placehol
   }
   return (
     <div onClick={(e) => e.stopPropagation()} className="space-y-2">
-      <Suspense fallback={<div className="h-24 animate-pulse rounded-xl bg-black/5" />}>
+      <Suspense fallback={<div className="h-24 rounded-xl skeleton" />}>
         <RichText value={html} onChange={(v) => { setHtml(v); if (eager) onSave(v) }} />
       </Suspense>
       <div className="flex gap-2 justify-end">

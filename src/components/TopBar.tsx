@@ -8,7 +8,7 @@ import {
 import { useStore } from '../state/store'
 import { useAuth } from '../state/auth'
 import { Avatar } from './ui'
-import { Orbit } from './Fx'
+import { Orbit, themeSwap } from './Fx'
 import SearchPanel from './SearchPanel'
 import { markProposalSeen } from '../lib/data'
 import { timeAgo } from '../lib/util'
@@ -23,6 +23,13 @@ export default function TopBar() {
   const { actor, isAdmin, isViewer, logout } = useAuth()
   const nav = useNavigate()
   const loc = useLocation()
+  // בפתיחת האתר החיבור עוד לא נוצר: מודיעים על ניתוק רק אם הוא נמשך
+  const [offline4s, setOffline4s] = useState(false)
+  useEffect(() => {
+    if (connected) return
+    const t = window.setTimeout(() => setOffline4s(true), 4000)
+    return () => { window.clearTimeout(t); setOffline4s(false) }
+  }, [connected])
   const [searchOpen, setSearchOpen] = useState(false)
   const [menu, setMenu] = useState<'' | 'online' | 'profile' | 'bell'>('')
 
@@ -46,7 +53,7 @@ export default function TopBar() {
 
   return (
     <>
-      <header className="sticky top-0 z-40 bg-[var(--card)]/95 text-[var(--card-fg)] [--primary-text:var(--primary-on-card)] backdrop-blur border-b border-black/5 dark:border-white/10" style={{ paddingTop: 'env(safe-area-inset-top)' }}>
+      <header className="topbar sticky top-0 z-40 bg-[var(--card)]/95 text-[var(--card-fg)] [--primary-text:var(--primary-on-card)] backdrop-blur border-b border-black/5 dark:border-white/10" style={{ paddingTop: 'env(safe-area-inset-top)' }}>
         <div className="max-w-[1800px] mx-auto flex items-center gap-1 px-2 sm:px-4 h-14">
           <button className="icon-btn" onClick={() => nav(-1)} aria-label="אחורה" title="אחורה"><ArrowRight size={20} /></button>
           <button className="icon-btn hidden sm:inline-flex" onClick={() => nav(1)} aria-label="קדימה" title="קדימה"><ArrowLeft size={20} /></button>
@@ -54,26 +61,26 @@ export default function TopBar() {
           <Link to="/" className="font-bold text-primary hidden md:block mx-1 whitespace-nowrap">{APP_NAME}</Link>
 
           <button onClick={() => setSearchOpen(true)} aria-label="חיפוש" className="relative flex-1 min-w-10 mx-1 flex justify-center sm:justify-start items-center gap-2 h-10 px-2 sm:px-3 rounded-xl bg-black/5 dark:bg-white/10 text-sm hover:bg-black/10 dark:hover:bg-white/15 max-w-xl">
-            <Search size={18} className="shrink-0" /><span className="truncate hidden min-[430px]:inline">חיפוש…</span>
+            <Search size={18} className="shrink-0" /><span className="truncate hidden min-[400px]:inline">חיפוש…</span>
             <Orbit color="var(--primary)" radius=".75rem" />
             <kbd className="hidden lg:inline mr-auto text-xs border rounded px-1">Ctrl K</kbd>
           </button>
 
           {!isViewer && (
           <div className="flex rounded-xl bg-black/5 dark:bg-white/10 p-0.5 shrink-0" role="group" aria-label="מצב תצוגה">
-            <button aria-pressed={!editMode} aria-label="מצב צפייה" onClick={() => setEditMode(false)} className={`flex items-center gap-1 px-2 sm:px-3 h-9 rounded-lg text-sm ${!editMode ? 'bg-[var(--card)] shadow font-semibold' : ''}`} title="מצב צפייה"><Eye size={17} /><span className="hidden lg:inline">צפייה</span></button>
-            <button aria-pressed={editMode} aria-label="מצב עריכה" onClick={() => setEditMode(true)} className={`flex items-center gap-1 px-2 sm:px-3 h-9 rounded-lg text-sm ${editMode ? 'bg-[var(--primary)] text-[var(--on-primary)] shadow font-semibold' : ''}`} title="מצב עריכה"><PenLine size={17} /><span className="hidden lg:inline">עריכה</span></button>
+            <button aria-pressed={!editMode} aria-label="מצב צפייה" onClick={() => setEditMode(false)} className={`flex items-center justify-center gap-1 w-[34px] sm:w-auto sm:px-3 h-9 rounded-lg text-sm ${!editMode ? 'bg-[var(--card)] shadow font-semibold' : ''}`} title="מצב צפייה"><Eye size={17} /><span className="hidden lg:inline">צפייה</span></button>
+            <button aria-pressed={editMode} aria-label="מצב עריכה" onClick={() => setEditMode(true)} className={`flex items-center justify-center gap-1 w-[34px] sm:w-auto sm:px-3 h-9 rounded-lg text-sm ${editMode ? 'bg-[var(--primary)] text-[var(--on-primary)] shadow font-semibold' : ''}`} title="מצב עריכה"><PenLine size={17} /><span className="hidden lg:inline">עריכה</span></button>
           </div>
           )}
 
-          <div className={`flex items-center justify-center shrink-0 min-w-7 ${connected && saveState !== 'saving' && saveState !== 'error' && !pendingSync ? 'max-[379px]:hidden' : ''}`} title={!connected ? 'אין חיבור – שינויים יישמרו כשהחיבור יחזור' : saveState === 'error' ? 'שגיאת שמירה' : (saveState === 'saving' || pendingSync) ? 'השינוי נשמר במכשיר ונשלח לענן…' : 'הכל שמור בענן'}>
+          <div className={`flex items-center justify-center shrink-0 min-w-7 ${connected && saveState !== 'saving' && saveState !== 'error' && !pendingSync ? 'max-[409px]:hidden' : ''}`} title={!connected ? 'אין חיבור – שינויים יישמרו כשהחיבור יחזור' : saveState === 'error' ? 'שגיאת שמירה' : (saveState === 'saving' || pendingSync) ? 'השינוי נשמר במכשיר ונשלח לענן…' : 'הכל שמור בענן'}>
             {!connected ? <CloudOff size={18} className="text-danger" />
               : saveState === 'error' ? <AlertTriangle size={18} className="text-danger" />
                 : (saveState === 'saving' || pendingSync) ? <span className="flex items-center gap-1 text-xs font-medium text-amber-800 bg-amber-100 rounded-full px-2 py-1"><Loader2 size={14} className="animate-spin" /><span className="hidden sm:inline">שומר בענן…</span></span>
-                  : <Check size={18} className="text-emerald-600 dark:text-emerald-400" />}
+                  : <Check size={18} className="draw text-emerald-600 dark:text-emerald-400" />}
           </div>
 
-          {!isViewer && <Link to="/design" className="icon-btn max-[379px]:hidden" title="עיצוב האתר (רקע, צבעים, גודל כרטיסיות)"><Palette size={20} /></Link>}
+          {!isViewer && <Link to="/design" className="icon-btn max-[409px]:hidden" title="עיצוב האתר (רקע, צבעים, גודל כרטיסיות)"><Palette size={20} /></Link>}
           <Link to="/favorites" className="icon-btn hidden md:inline-flex" title="מועדפים"><Star size={20} /></Link>
           <Link to="/history" className="icon-btn hidden md:inline-flex" title="היסטוריית שינויים"><History size={20} /></Link>
 
@@ -139,7 +146,7 @@ export default function TopBar() {
 
           <div className="relative">
             <button onClick={() => setMenu(menu === 'profile' ? '' : 'profile')} className="flex items-center gap-1 rounded-full p-0.5 hover:ring-2 ring-[var(--primary)]/40" aria-label="תפריט משתמש">
-              <span className="sm:hidden icon-btn !w-8 !h-8"><Menu size={18} /></span>
+              <span className="sm:hidden icon-btn !w-9 !h-9"><Menu size={18} /></span>
               <span className="hidden sm:block"><Avatar src={actor?.photo} name={actor?.name} size={34} /></span>
             </button>
             {menu === 'profile' && (
@@ -159,7 +166,7 @@ export default function TopBar() {
                 {isAdmin && <MItem to="/users" icon={<ShieldCheck size={17} />} label="ניהול משתמשים וגיבויים 🔒" />}
                 <MItem to="/diag" icon={<CloudOff size={17} />} label="בדיקת חיבור" />
                 <MItem to="/export" icon={<Download size={17} />} label="ייצוא המידע (Excel / PDF / Word)" />
-                <button onClick={() => setPrefs({ dark: !dark })} className="w-full flex items-center gap-2 px-3 py-2.5 hover:bg-black/5 dark:hover:bg-white/10">{dark ? <Sun size={17} /> : <Moon size={17} />}{dark ? 'מצב בהיר' : 'מצב כהה'}</button>
+                <button onClick={(e) => themeSwap(e.currentTarget, () => setPrefs({ dark: !dark }))} className="w-full flex items-center gap-2 px-3 py-2.5 hover:bg-black/5 dark:hover:bg-white/10">{dark ? <Sun size={17} /> : <Moon size={17} />}{dark ? 'מצב בהיר' : 'מצב כהה'}</button>
                 <button onClick={() => setPrefs({ motion: !motion })} aria-pressed={motion} className="w-full flex items-center gap-2 px-3 py-2.5 hover:bg-black/5 dark:hover:bg-white/10"><Sparkles size={17} />{motion ? 'כיבוי האנימציות (רק אצלי)' : 'הפעלת האנימציות'}</button>
                 {prefs.dark !== null && <button onClick={() => setPrefs({ dark: null })} className="w-full px-3 py-1.5 text-xs opacity-75 text-right hover:bg-black/5">לפי הגדרות המכשיר</button>}
                 <button onClick={() => void logout()} className="w-full flex items-center gap-2 px-3 py-2.5 hover:bg-black/5 dark:hover:bg-white/10 text-danger border-t border-black/5 dark:border-white/10"><LogOut size={17} />התנתקות</button>
@@ -167,8 +174,8 @@ export default function TopBar() {
             )}
           </div>
         </div>
-        {editMode ? <div className="h-1 bg-[var(--primary)]" /> : <span aria-hidden className="flow-line absolute bottom-0 inset-x-0" />}
-        {!connected && <div className="text-center text-xs bg-red-600 text-white py-1">אין חיבור לשרת – אפשר להמשיך לצפות, השינויים יישלחו כשהחיבור יחזור · <Link to="/diag" className="underline font-semibold">בדיקת חיבור</Link></div>}
+        {editMode ? <div className="h-1 bg-[var(--primary)]" /> : <span aria-hidden className={`flow-line absolute bottom-0 inset-x-0 ${saveState === 'saving' ? 'busy' : ''}`} />}
+        {!connected && offline4s && <div className="text-center text-xs bg-red-600 text-white py-1">אין חיבור לשרת – אפשר להמשיך לצפות, השינויים יישלחו כשהחיבור יחזור · <Link to="/diag" className="underline font-semibold">בדיקת חיבור</Link></div>}
       </header>
       {searchOpen && <SearchPanel onClose={() => setSearchOpen(false)} />}
     </>
@@ -183,8 +190,9 @@ function Dropdown({ children, onClose }: { children: React.ReactNode; onClose: (
   }, [onClose])
   return (
     <>
-      <div className="fixed inset-0 z-40" onClick={onClose} />
-      <div className="absolute left-0 top-12 z-50 w-72 max-w-[calc(100vw-1rem)] max-h-[75vh] overflow-y-auto drop-in panel shadow-2xl border border-black/10 dark:border-white/10 text-sm py-1">{children}</div>
+      {/* גובה מפורש: התפריט העליון מטושטש, ולכן inset-0 היה מכסה רק אותו ולחיצה בחוץ לא סגרה */}
+      <div className="fixed top-0 inset-x-0 h-dvh z-40" onClick={onClose} />
+      <div className="absolute left-0 top-12 z-50 w-72 max-w-[calc(100vw-1rem)] max-h-[75vh] overflow-y-auto menu-in drop-in panel shadow-2xl border border-black/10 dark:border-white/10 text-sm py-1">{children}</div>
     </>
   )
 }

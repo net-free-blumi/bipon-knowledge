@@ -5,6 +5,7 @@ import { useStore } from '../state/store'
 import { hashColor, normTag } from '../lib/util'
 import { legible, mix, onColor } from '../lib/contrast'
 import { useSurface } from './surface'
+import { Words } from './Fx'
 
 export function Modal({ open, onClose, title, children, wide, footer }: {
   open: boolean; onClose: () => void; title: ReactNode; children: ReactNode; wide?: boolean; footer?: ReactNode
@@ -77,7 +78,7 @@ export function TagChip({ tag, onClick, onRemove, active, count }: {
       #{t?.name ?? tag}
       {count !== undefined && <span>{count}</span>}
       {onRemove && (
-        <button onClick={(e) => { e.stopPropagation(); onRemove() }} className="opacity-80 hover:opacity-100" aria-label="הסרה"><X size={12} /></button>
+        <button onClick={(e) => { e.stopPropagation(); onRemove() }} className="-my-1 -me-2 w-7 h-7 flex items-center justify-center opacity-80 hover:opacity-100" aria-label="הסרה"><X size={14} /></button>
       )}
     </span>
   )
@@ -92,7 +93,7 @@ export function EmojiPicker({ value, onChange }: { value: string; onChange: (v: 
         <input className="input !w-24 text-center text-xl" value={value} onChange={(e) => onChange(e.target.value.slice(0, 8))} aria-label="אייקון" />
         <span className="text-sm opacity-75">אפשר להקליד כל אימוג׳י, או לבחור:</span>
       </div>
-      <div className="grid grid-cols-10 gap-1">
+      <div className="grid grid-cols-7 sm:grid-cols-10 gap-1">
         {EMOJIS.map((e) => (
           <button key={e} type="button" onClick={() => onChange(e)} className={`text-xl rounded-lg h-9 hover:bg-black/5 dark:hover:bg-white/10 ${value === e ? 'ring-2 ring-[var(--primary)]' : ''}`}>{e}</button>
         ))}
@@ -125,8 +126,8 @@ export function ColorField({ label, value, onChange }: { label: string; value?: 
 export function PageTitle({ icon, children, sub }: { icon: ReactNode; children: ReactNode; sub?: ReactNode }) {
   return (
     <div className="on-page rise flex items-center gap-3">
-      <span aria-hidden className="shrink-0 w-11 h-11 rounded-xl bg-[var(--primary)]/12 text-primary flex items-center justify-center">{icon}</span>
-      <div className="min-w-0"><h1 className="page-title">{children}</h1>{sub && <p className="text-sm opacity-80">{sub}</p>}</div>
+      <span aria-hidden className="halo relative shrink-0 w-11 h-11 rounded-xl bg-[var(--primary)]/12 text-primary flex items-center justify-center">{icon}</span>
+      <div className="min-w-0"><h1 className="page-title">{typeof children === 'string' ? <Words text={children} /> : children}</h1>{sub && <p className="text-sm opacity-80">{sub}</p>}</div>
     </div>
   )
 }

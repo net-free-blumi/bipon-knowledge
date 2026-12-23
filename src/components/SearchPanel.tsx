@@ -47,10 +47,11 @@ export default function SearchPanel({ onClose }: { onClose: () => void }) {
   }
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-[2px] flex justify-center items-start sm:pt-16 fade-in" onMouseDown={onClose}>
-      <div className="drop-in relative panel w-full sm:max-w-2xl h-[100dvh] sm:h-auto sm:max-h-[80vh] flex flex-col shadow-2xl sm:rounded-[var(--radius)] rounded-none" onMouseDown={(e) => e.stopPropagation()}>
+    <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-md flex justify-center items-start sm:pt-16 fade-in" onMouseDown={onClose}>
+      <div className="search-in relative panel w-full sm:max-w-2xl h-[100dvh] sm:h-auto sm:max-h-[80vh] flex flex-col shadow-2xl sm:rounded-[var(--radius)] rounded-none" onMouseDown={(e) => e.stopPropagation()}>
         <Orbit color="var(--primary)" width={3} />
-        <div className="flex items-center gap-2 p-3 border-b border-black/10 dark:border-white/10">
+        <div className="relative flex items-center gap-2 p-3 border-b border-black/10 dark:border-white/10">
+          {q && <span key={q} aria-hidden className="scan" />}
           <span key={q ? 'on' : 'off'} className={`shrink-0 text-primary ${q ? 'pop-in' : '[animation:bob_1.6s_ease-in-out_infinite]'}`}><Search size={20} /></span>
           <input ref={inputRef} value={q} onChange={(e) => { setQ(e.target.value); setSel(0) }}
             onKeyDown={(e) => {
@@ -59,15 +60,15 @@ export default function SearchPanel({ onClose }: { onClose: () => void }) {
               if (e.key === 'Enter' && hits[sel]) open(hits[sel])
               if (e.key === 'Escape') onClose()
             }}
-            placeholder="חיפוש בכל המערכת… (קוד, דגם, נושא, תגית)" className="flex-1 bg-transparent outline-none text-lg min-w-0" />
+            placeholder="קוד, דגם, נושא או תגית…" aria-label="חיפוש בכל המערכת" className="flex-1 bg-transparent outline-none text-lg min-w-0" />
           <button className="icon-btn" onClick={onClose} aria-label="סגירה"><X size={20} /></button>
         </div>
         <div className="flex flex-wrap gap-2 p-2 border-b border-black/5 dark:border-white/5 text-sm">
-          <select className="input !w-auto !min-h-9 !py-1" value={rootF} onChange={(e) => setRootF(e.target.value)}>
+          <select className="input max-sm:flex-1 max-sm:min-w-0 sm:!w-auto !min-h-9 !py-1" value={rootF} onChange={(e) => setRootF(e.target.value)}>
             <option value="">כל הקטגוריות</option>
             {roots.map((r) => <option key={r.id} value={r.id}>{r.icon} {r.title}</option>)}
           </select>
-          <select className="input !w-auto !min-h-9 !py-1" value={kindF} onChange={(e) => setKindF(e.target.value)}>
+          <select className="input max-sm:flex-1 max-sm:min-w-0 sm:!w-auto !min-h-9 !py-1" value={kindF} onChange={(e) => setKindF(e.target.value)}>
             <option value="">כל סוגי התוכן</option>
             <option value="card">📁 כרטיסיות</option>
             {(Object.keys(BLOCK_LABELS) as BlockType[]).map((k) => <option key={k} value={k}>{BLOCK_ICONS[k]} {BLOCK_LABELS[k]}</option>)}

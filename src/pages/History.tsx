@@ -81,16 +81,16 @@ export default function History() {
         {filtered.map((l) => (
           <div key={l.id}>
             <button className="w-full text-right px-4 py-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm hover:bg-black/5 dark:hover:bg-white/5" onClick={() => setOpen(open === l.id ? null : l.id)}>
-              <span className="opacity-75 w-32 shrink-0">{formatTime(l.at)}</span>
+              <span className="opacity-75 shrink-0 max-sm:order-1 max-sm:ms-auto max-sm:text-xs sm:w-32">{formatTime(l.at)}</span>
               <span className="font-medium shrink-0">{ACTIONS[l.action] ?? l.action}</span>
-              <span className="flex-1 min-w-0 truncate">{(l as AuditLog & { summary?: string }).summary || l.itemTitle}</span>
-              <span className="opacity-80 text-xs">{l.proposedBy ? `${whoOf(l as AuditLog)} (אושר ע״י ${nameOf(l.actorEmail) || l.actorName})` : whoOf(l as AuditLog)}</span>
+              <span className="basis-full sm:basis-0 sm:flex-1 min-w-0 break-words sm:truncate max-sm:order-2">{(l as AuditLog & { summary?: string }).summary || l.itemTitle}</span>
+              <span className="opacity-80 text-xs max-sm:order-3 min-w-0 break-words">{l.proposedBy ? `${whoOf(l as AuditLog)} (אושר ע״י ${nameOf(l.actorEmail) || l.actorName})` : whoOf(l as AuditLog)}</span>
             </button>
             {open === l.id && (
               <div className="px-4 pb-4 space-y-2">
-                <div className="text-xs opacity-75" dir="ltr">{l.proposedByEmail || l.actorEmail} · id: {l.itemId}</div>
+                <div className="text-xs opacity-75 break-words" dir="ltr">{l.proposedByEmail || l.actorEmail} · id: {l.itemId}</div>
                 <OpDiff op={{ col: l.col, id: l.itemId, action: l.action as never, before: l.before, after: l.after }} />
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2">
                   {l.col === 'nodes' && nodes.get(l.itemId) && !nodes.get(l.itemId)!.deleted && <Link className="btn btn-soft" to={`/n/${l.itemId}`}>מעבר לכרטיסייה</Link>}
                   {l.col === 'nodes' && l.before && <button className="btn btn-soft" onClick={() => restore(l)}><RotateCcw size={16} />שחזור למצב הקודם</button>}
                 </div>

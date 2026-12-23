@@ -18,7 +18,7 @@ const blockText = (b: Block) => b.type === 'guide'
 function Row({ label, before, after }: { label: string; before: string; after: string }) {
   if (before === after) return null
   return (
-    <div className="grid grid-cols-[90px_1fr] gap-2 text-sm py-1">
+    <div className="grid sm:grid-cols-[90px_1fr] gap-x-2 gap-y-1 text-sm py-2 sm:py-1">
       <div className="opacity-75">{label}</div>
       <div className="min-w-0 space-y-1">
         {before && <div className="rounded-md bg-red-50 dark:bg-red-500/10 text-red-800 dark:text-red-300 px-2 py-0.5 line-through decoration-red-400/60 break-words whitespace-pre-line" dir="auto">{before}</div>}

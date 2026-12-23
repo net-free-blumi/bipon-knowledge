@@ -45,14 +45,16 @@ export default function ContentUpdates() {
   return (
     <section className="space-y-2">
       {waiting.map((p) => (
-        <div key={p.id} className="panel p-4 shadow-sm ring-2 ring-[var(--primary)]/50 flex flex-wrap items-center gap-3">
+        <div key={p.id} className="panel p-4 shadow-sm ring-2 ring-[var(--primary)]/50 flex flex-wrap items-start sm:items-center gap-3">
           <span className="text-2xl">📦</span>
           <div className="flex-1 min-w-[12rem]">
             <div className="font-semibold">יש תוכן חדש להוספה <span className="text-xs bg-amber-400 text-amber-950 rounded px-1.5 py-0.5 ms-1 whitespace-nowrap inline-block">🔒 רק מנהלים רואים</span></div>
             <div className="text-sm opacity-80">{p.title}. שום דבר קיים לא יימחק, ומה שכבר קיים לא ייכנס פעמיים.</div>
           </div>
-          <button className="btn btn-primary" disabled={busy} onClick={() => void apply(p)}>{busy ? 'מוסיף…' : 'הוספה לאתר'}</button>
-          <button className="btn btn-soft" disabled={busy} onClick={() => void askConfirm('לדלג על העדכון הזה?', { okText: 'כן, לדלג' }).then((ok) => { if (ok) void mark(p) })}>דילוג</button>
+          <div className="flex gap-2 max-sm:basis-full">
+          <button className="btn btn-primary max-sm:flex-1" disabled={busy} onClick={() => void apply(p)}>{busy ? 'מוסיף…' : 'הוספה לאתר'}</button>
+          <button className="btn btn-soft max-sm:flex-1" disabled={busy} onClick={() => void askConfirm('לדלג על העדכון הזה?', { okText: 'כן, לדלג' }).then((ok) => { if (ok) void mark(p) })}>דילוג</button>
+          </div>
         </div>
       ))}
     </section>

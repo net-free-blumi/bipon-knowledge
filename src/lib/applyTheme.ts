@@ -30,6 +30,8 @@ export function applyTheme(theme: ThemeSettings, dark: boolean) {
   p('--radius', `${theme.radius}px`)
   p('--gap', `${theme.gap}px`)
   p('--font', `'${theme.fontFamily}'`)
+  // מסך הטעינה (index.html) נפתח בפעם הבאה כבר בצבעים האלה
+  try { localStorage.setItem('kb-boot', JSON.stringify([bg, onColor(bg), theme.primary])) } catch { /* גלישה פרטית */ }
   p('--base', `${theme.baseFontSize}px`)
   const img = !!theme.bgImage
   r.classList.toggle('has-bg-image', img)
