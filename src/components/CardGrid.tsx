@@ -25,7 +25,9 @@ import { AlignButtons } from './Img'
 import { childrenOf, pathTo } from '../lib/tree'
 import { duplicateOps, moveOps, reorderOps, softDeleteOps, updateNodeOp } from '../lib/ops'
 import { useCols, useWidth } from './hooks'
-import { readableTextColor, revealElement } from '../lib/util'
+import { legible, textOn } from '../lib/contrast'
+import { useCardColor } from './surface'
+import { revealElement } from '../lib/util'
 import { askConfirm } from './Dialogs'
 
 type Zone = 'before' | 'after' | 'into'
@@ -117,11 +119,11 @@ export default function CardGrid({ parentId, onEdit, onMove, columns }: {
   return (
     <DndContext sensors={sensors} collisionDetection={pointerWithin} onDragStart={onStart} onDragMove={onMoveEv} onDragEnd={onEnd} onDragCancel={() => { setActiveId(null); setTarget(null) }}>
       {activeId && (
-        <div className="fixed top-16 inset-x-2 sm:inset-x-auto sm:right-1/2 sm:translate-x-1/2 z-50 flex flex-wrap gap-2 p-2 rounded-xl bg-[var(--card)] shadow-2xl border-2 border-dashed border-[var(--primary)]">
-          <span className="text-sm opacity-70 self-center">העברה אל:</span>
+        <div className="fixed top-16 inset-x-2 sm:inset-x-auto sm:right-1/2 sm:translate-x-1/2 z-50 flex flex-wrap gap-2 p-2 rounded-xl on-card shadow-2xl border-2 border-dashed border-[var(--primary)]">
+          <span className="text-sm opacity-80 self-center">העברה אל:</span>
           <CrumbDrop id="crumb:" label="🏠 דף הבית" active={target?.id === 'crumb:'} />
           {ancestors.slice(0, -1).map((a) => <CrumbDrop key={a.id} id={`crumb:${a.id}`} label={`${a.icon} ${a.title}`} active={target?.id === `crumb:${a.id}`} />)}
-          <span className="text-xs opacity-60 self-center">או שחררו במרכז כרטיסייה כדי להכניס אותה לתוכה</span>
+          <span className="text-xs opacity-75 self-center">או שחררו במרכז כרטיסייה כדי להכניס אותה לתוכה</span>
         </div>
       )}
       <div ref={gridRef} className="grid" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, gap: theme.gap, gridAutoRows: `minmax(${theme.cardMinHeight}px, auto)`, gridAutoFlow: 'dense' }}>
@@ -137,24 +139,26 @@ export default function CardGrid({ parentId, onEdit, onMove, columns }: {
 
 function CrumbDrop({ id, label, active }: { id: string; label: string; active: boolean }) {
   const { setNodeRef } = useDroppable({ id })
-  return <div ref={setNodeRef} className={`px-3 py-2 rounded-lg text-sm font-medium border-2 ${active ? 'border-[var(--primary)] bg-[var(--primary)] text-white' : 'border-black/10 dark:border-white/10'}`}>{label}</div>
+  return <div ref={setNodeRef} className={`px-3 py-2 rounded-lg text-sm font-medium border-2 ${active ? 'border-[var(--primary)] bg-[var(--primary)] text-[var(--on-primary)]' : 'border-black/10 dark:border-white/10'}`}>{label}</div>
 }
 
 function CardFace({ node, overlay, onRename }: { node: KNode; overlay?: boolean; onRename?: (t: string) => void }) {
-  const { nodes, theme, locks, prefs, dark } = useStore()
+  const { nodes, theme, locks, prefs } = useStore()
   const st = node.style
   const kids = childrenOf(nodes, node.id).length
   const lock = locks[node.id]
   const lockActive = lock && lock.expiresAt > Date.now()
   const fav = prefs.favorites.includes(node.id)
-  const color = st.color || (st.bgImage ? '#ffffff' : st.bg ? readableTextColor(st.bg) : undefined)
+  const card = useCardColor()
+  // מעל תמונה יש הכהיה, לכן הטקסט נבדק מול רקע כהה
+  const color = st.bgImage ? legible(st.color || '#ffffff', '#2b2b2b') : textOn(st.color, st.bg, card) ?? 'var(--card-fg)'
   const preview = node.blocks.find((b) => b.type === 'code' || b.type === 'copy')
   return (
-    <div className="h-full w-full flex flex-col justify-between relative overflow-hidden"
+    <div data-own-color={st.bg || st.bgImage || st.color ? '' : undefined} className="h-full w-full flex flex-col justify-between relative overflow-hidden"
       style={{
         background: st.bgImage
           ? `linear-gradient(to bottom, rgb(0 0 0 / 0) 0%, rgb(0 0 0 / .05) 30%, rgb(0 0 0 / .78) 58%, rgb(0 0 0 / .9) 100%), url("${st.bgImage}") center top / cover no-repeat`
-          : st.bg || (dark ? theme.cardBgDark : theme.cardBg),
+          : st.bg || card,
         color,
         borderRadius: st.radius ?? theme.radius,
         border: node.private ? '3px dashed #f59e0b' : st.border ? `2px solid ${st.border}` : '1px solid rgb(0 0 0 / .06)',
@@ -174,13 +178,13 @@ function CardFace({ node, overlay, onRename }: { node: KNode; overlay?: boolean;
           : <div className="font-semibold leading-tight break-words" style={{ fontSize: st.titleSize ?? 18 }}>{node.title}</div>}
         {preview && !st.showContent && <div dir="ltr" className="font-mono text-sm opacity-80 truncate mt-1 text-left">{preview.content}</div>}
         {st.showContent && node.blocks.length > 0 && (
-          <div className="mt-2 space-y-2 w-full text-start cursor-auto" style={{ color: 'var(--fg, inherit)' }} onClick={(e) => e.stopPropagation()}>
+          <div className={`mt-2 space-y-2 w-full text-start cursor-auto on-card rounded-xl ${st.bg || st.bgImage ? 'p-2' : ''}`} style={{ textShadow: 'none' }} onClick={(e) => e.stopPropagation()}>
             {node.blocks.map((b) => <BlockView key={b.id} block={b} />)}
           </div>
         )}
         <div className="text-xs mt-1 flex flex-wrap items-center gap-1.5" style={{ justifyContent: st.align === 'center' ? 'center' : st.align === 'left' ? 'flex-end' : undefined }}>
-          <span className="opacity-60">{kids > 0 && `${kids} תתי-כרטיסיות`}{kids > 0 && node.blocks.length > 0 && ' · '}{node.blocks.length > 0 && `${node.blocks.length} פריטים`}</span>
-          {node.pinned && <Pin size={13} className="opacity-70" />}
+          <span className="opacity-75">{kids > 0 && `${kids} תתי-כרטיסיות`}{kids > 0 && node.blocks.length > 0 && ' · '}{node.blocks.length > 0 && `${node.blocks.length} פריטים`}</span>
+          {node.pinned && <Pin size={13} className="opacity-80" />}
           {fav && <Star size={13} className="fill-current opacity-80" />}
           {lockActive && <span className="flex items-center gap-1 bg-amber-400 text-amber-950 rounded-full px-1.5 py-0.5"><Lock size={11} />{lock.name.split(' ')[0]}</span>}
         </div>
@@ -288,18 +292,18 @@ function Card({ node, cols, gridRef, editMode, dragging, target, onEdit, onMove,
       {editMode && (
         <>
           <div className="absolute top-1.5 left-1.5 flex gap-1">
-            <button {...drag.listeners} {...drag.attributes} className="icon-btn !w-10 !h-10 bg-white/80 dark:bg-black/50 text-slate-800 dark:text-white cursor-grab touch-none shadow" aria-label="גרירה"><GripVertical size={19} /></button>
-            <button className="icon-btn !w-10 !h-10 bg-white/80 dark:bg-black/50 text-slate-800 dark:text-white shadow" onClick={() => setMenu((m) => !m)} aria-label="פעולות"><MoreVertical size={19} /></button>
+            <button {...drag.listeners} {...drag.attributes} className="icon-btn !w-10 !h-10 bg-white/90 dark:bg-slate-900/90 text-slate-800 dark:text-white cursor-grab touch-none shadow" aria-label="גרירה"><GripVertical size={19} /></button>
+            <button className="icon-btn !w-10 !h-10 bg-white/90 dark:bg-slate-900/90 text-slate-800 dark:text-white shadow" onClick={() => setMenu((m) => !m)} aria-label="פעולות"><MoreVertical size={19} /></button>
           </div>
           <div onPointerDown={startResize} title="גררו לשינוי גודל"
-            className="absolute bottom-1 left-1 w-6 h-6 cursor-nesw-resize touch-none rounded-md bg-white/80 dark:bg-black/50 shadow flex items-center justify-center text-slate-700 dark:text-white text-xs select-none">⤡</div>
+            className="absolute bottom-1 left-1 w-6 h-6 cursor-nesw-resize touch-none rounded-md bg-white/90 dark:bg-slate-900/90 shadow flex items-center justify-center text-slate-700 dark:text-white text-xs select-none">⤡</div>
           {preview && <div className="absolute inset-0 flex items-center justify-center text-lg font-bold bg-black/30 text-white rounded-[var(--radius)] pointer-events-none">{preview.c}×{preview.r}</div>}
         </>
       )}
       {menu && (phone ? createPortal(
         <>
           <div className="fixed inset-0 z-50 bg-black/40" onClick={() => setMenu(false)} />
-          <div className="fixed inset-x-2 bottom-2 z-50 max-h-[85dvh] overflow-y-auto overscroll-contain panel shadow-2xl p-2 safe-bottom dark:text-slate-100 border border-black/10 dark:border-white/10">
+          <div className="fixed inset-x-2 bottom-2 z-50 max-h-[85dvh] overflow-y-auto overscroll-contain panel shadow-2xl p-2 safe-bottom border border-black/10 dark:border-white/10">
             <div className="px-3 py-2 font-semibold truncate">{node.title}</div>
             {menuItems}
           </div>
@@ -307,7 +311,7 @@ function Card({ node, cols, gridRef, editMode, dragging, target, onEdit, onMove,
       ) : (
         <>
           <div className="fixed inset-0 z-40" onClick={() => setMenu(false)} />
-          <div className="absolute top-11 left-1.5 z-50 w-52 panel shadow-2xl p-1 text-sm dark:text-slate-100 border border-black/10 dark:border-white/10">
+          <div className="absolute top-11 left-1.5 z-50 w-52 panel shadow-2xl p-1 text-sm border border-black/10 dark:border-white/10">
             {menuItems}
           </div>
         </>
@@ -318,7 +322,7 @@ function Card({ node, cols, gridRef, editMode, dragging, target, onEdit, onMove,
 
 function MenuItem({ icon, label, on, danger }: { icon: React.ReactNode; label: string; on: () => void; danger?: boolean }) {
   return (
-    <button onClick={on} className={`w-full flex items-center gap-2 px-3 py-2.5 rounded-lg hover:bg-black/5 dark:hover:bg-white/10 text-right ${danger ? 'text-red-600' : ''}`}>
+    <button onClick={on} className={`w-full flex items-center gap-2 px-3 py-2.5 rounded-lg hover:bg-black/5 dark:hover:bg-white/10 text-right ${danger ? 'text-danger' : ''}`}>
       {icon}{label}
     </button>
   )

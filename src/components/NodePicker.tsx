@@ -35,7 +35,7 @@ export default function NodePicker({ title, hide, currentId, allowRoot, onPick, 
       <div className="space-y-1">
         {allowRoot && <button className={`${row} font-medium`} onClick={() => onPick(null)}>🏠 דף הבית (רמה עליונה)</button>}
         {rows.map(({ n, depth }) => (
-          <button key={n.id} className={`${row} ${n.id === currentId ? 'opacity-50' : ''}`} style={{ paddingInlineStart: 12 + depth * 20 }} onClick={() => onPick(n.id)}>
+          <button key={n.id} className={`${row} ${n.id === currentId ? 'opacity-75' : ''}`} style={{ paddingInlineStart: 12 + depth * 20 }} onClick={() => onPick(n.id)}>
             {n.icon} {n.title}
           </button>
         ))}

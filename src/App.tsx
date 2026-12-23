@@ -33,10 +33,10 @@ function Shell() {
   return (
     <StoreProvider>
       <ThemeApplier />
-      <div className="min-h-dvh text-slate-900 dark:text-slate-100">
+      <div className="min-h-dvh text-[var(--page-fg)]">
         <TopBar />
         <main className="max-w-[1800px] mx-auto px-3 sm:px-5 py-4 pb-24">
-          <Suspense fallback={<div className="p-10 text-center opacity-60">טוען…</div>}>
+          <Suspense fallback={<div className="p-10 text-center opacity-75">טוען…</div>}>
             <Routes>
               <Route path="/" element={<NodePage />} />
               <Route path="/n/:id" element={<NodePage />} />

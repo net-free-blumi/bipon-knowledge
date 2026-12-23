@@ -59,7 +59,7 @@ function Choice<T extends string | number | boolean>({ label, value, options, on
       <div className="flex gap-1 p-1 rounded-xl bg-black/5 dark:bg-white/10">
         {options.map(([v, t]) => (
           <button key={String(v)} type="button" aria-pressed={v === value} onClick={() => onChange(v)}
-            className={`flex-1 min-h-10 px-2 rounded-lg text-sm ${v === value ? 'bg-[var(--primary)] text-white font-semibold shadow' : 'hover:bg-black/5 dark:hover:bg-white/10'}`}>{t}</button>
+            className={`flex-1 min-h-10 px-2 rounded-lg text-sm ${v === value ? 'bg-[var(--primary)] text-[var(--on-primary)] font-semibold shadow' : 'hover:bg-black/5 dark:hover:bg-white/10'}`}>{t}</button>
         ))}
       </div>
     </div>

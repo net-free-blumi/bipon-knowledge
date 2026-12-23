@@ -50,7 +50,7 @@ export default function BlockEditor({ block, onChange, onDelete, onDuplicate, on
         <button className="icon-btn !w-8 !h-8" disabled={last} onClick={() => onMove(1)} aria-label="למטה"><ChevronDown size={18} /></button>
         <button className="btn btn-soft !min-h-8 !py-1 !px-2 text-xs gap-1" onClick={onDuplicate} title="יוצר עותק ממש מתחת"><Copy size={14} />שכפול</button>
         <button className="btn btn-soft !min-h-8 !py-1 !px-2 text-xs gap-1" onClick={onCopy} title="מעתיק את הפריט כדי להדביק אותו בכל כרטיסייה באתר"><ClipboardCopy size={14} />העתקה</button>
-        <button className="icon-btn !w-8 !h-8 text-red-600" onClick={onDelete} aria-label="מחיקת בלוק"><Trash2 size={16} /></button>
+        <button className="icon-btn !w-8 !h-8 text-danger" onClick={onDelete} aria-label="מחיקת בלוק"><Trash2 size={16} /></button>
       </div>
       <div className="p-3 space-y-3">
         {block.type !== 'codes' && block.type !== 'phones' && block.type !== 'heading' && (
@@ -127,13 +127,13 @@ function CodesEditor({ block, onChange, phone }: { block: Block; onChange: (b: B
     <div className="space-y-3">
       <input className="input font-semibold" dir="auto" placeholder={phone ? 'כותרת לרשימה (לא חובה), למשל: טלפונים של ספקים' : 'כותרת לרשימה (לא חובה), למשל: קודים לשיאומי'} value={block.content} onChange={(e) => onChange({ ...block, content: e.target.value })} />
       {items.map((it, i) => (
-        <div key={it.id} className="rounded-xl border border-black/10 dark:border-white/10 p-3 space-y-2 bg-[var(--card)]">
+        <div key={it.id} className="rounded-xl border border-black/10 dark:border-white/10 p-3 space-y-2 on-card">
           <div className="flex items-center gap-1">
-            <span className="text-sm opacity-60 flex-1">{phone ? 'טלפון' : 'קוד'} {i + 1}</span>
+            <span className="text-sm opacity-75 flex-1">{phone ? 'טלפון' : 'קוד'} {i + 1}</span>
             <button type="button" className="icon-btn !w-8 !h-8" disabled={i === 0} onClick={() => move(i, -1)} aria-label="למעלה"><ChevronUp size={16} /></button>
             <button type="button" className="icon-btn !w-8 !h-8" disabled={i === items.length - 1} onClick={() => move(i, 1)} aria-label="למטה"><ChevronDown size={16} /></button>
             <button type="button" className="icon-btn !w-8 !h-8" onClick={() => setItems([...items.slice(0, i + 1), { ...it, id: uid() }, ...items.slice(i + 1)])} aria-label="שכפול"><Copy size={15} /></button>
-            <button type="button" className="icon-btn !w-8 !h-8 text-red-600" onClick={() => setItems(items.filter((x) => x.id !== it.id))} aria-label="מחיקה"><Trash2 size={15} /></button>
+            <button type="button" className="icon-btn !w-8 !h-8 text-danger" onClick={() => setItems(items.filter((x) => x.id !== it.id))} aria-label="מחיקה"><Trash2 size={15} /></button>
           </div>
           <input className="input" dir="auto" placeholder={phone ? 'שם, למשל: מעבדה – יוסי' : 'כותרת, למשל: בדיקת IMEI'} value={it.title} onChange={(e) => upd(it.id, { title: e.target.value })} />
           <input className="input font-mono text-left" dir="ltr" placeholder={phone ? '050-0000000' : '*#06#'} value={it.code} onChange={(e) => upd(it.id, { code: e.target.value })} />
@@ -159,7 +159,7 @@ function RowsEditor({ rows, onChange }: { rows: ExtraRow[]; onChange: (r: ExtraR
     <div className="space-y-2">
       {rows.length > 0 && <div className="text-sm font-medium opacity-80">שורות נוספות (יוצגו כל אחת בנפרד מתחת)</div>}
       {rows.map((r, i) => (
-        <div key={r.id} className="rounded-lg border border-black/10 dark:border-white/10 p-2 space-y-2 bg-[var(--card)]">
+        <div key={r.id} className="rounded-lg border border-black/10 dark:border-white/10 p-2 space-y-2 on-card">
           <div className="flex flex-wrap items-center gap-2">
             <input className="input !min-h-9 !py-1 flex-1 min-w-28" dir="auto" placeholder="תווית (לא חובה), למשל: קוד יבואן" value={r.label ?? ''} onChange={(e) => upd(r.id, { label: e.target.value || undefined })} />
             <select className="input !w-auto !min-h-9 !py-1" value={r.copy ? 'copy' : 'show'} onChange={(e) => upd(r.id, { copy: e.target.value === 'copy' })} title="מה השורה עושה">
@@ -169,7 +169,7 @@ function RowsEditor({ rows, onChange }: { rows: ExtraRow[]; onChange: (r: ExtraR
             <div className="flex">
               <button type="button" className="icon-btn !w-8 !h-8" disabled={i === 0} onClick={() => move(i, -1)} aria-label="למעלה"><ChevronUp size={16} /></button>
               <button type="button" className="icon-btn !w-8 !h-8" disabled={i === rows.length - 1} onClick={() => move(i, 1)} aria-label="למטה"><ChevronDown size={16} /></button>
-              <button type="button" className="icon-btn !w-8 !h-8 text-red-600" onClick={() => onChange(rows.filter((x) => x.id !== r.id))} aria-label="מחיקת שורה"><Trash2 size={15} /></button>
+              <button type="button" className="icon-btn !w-8 !h-8 text-danger" onClick={() => onChange(rows.filter((x) => x.id !== r.id))} aria-label="מחיקת שורה"><Trash2 size={15} /></button>
             </div>
           </div>
           <textarea className="input !min-h-10" rows={1} dir="auto" placeholder="התוכן של השורה, למשל: 8965" value={r.value} onChange={(e) => upd(r.id, { value: e.target.value })} />

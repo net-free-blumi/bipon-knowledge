@@ -3,6 +3,8 @@ import { createPortal } from 'react-dom'
 import { X } from 'lucide-react'
 import { useStore } from '../state/store'
 import { hashColor, normTag } from '../lib/util'
+import { legible, mix, onColor } from '../lib/contrast'
+import { useSurface } from './surface'
 
 export function Modal({ open, onClose, title, children, wide, footer }: {
   open: boolean; onClose: () => void; title: ReactNode; children: ReactNode; wide?: boolean; footer?: ReactNode
@@ -20,7 +22,7 @@ export function Modal({ open, onClose, title, children, wide, footer }: {
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/40 backdrop-blur-[2px]" onMouseDown={onClose}>
       <div
-        className={`panel dark:text-slate-100 w-full ${wide ? 'sm:max-w-4xl' : 'sm:max-w-lg'} max-h-[92dvh] flex flex-col shadow-2xl rounded-b-none sm:rounded-b-[var(--radius)]`}
+        className={`panel w-full ${wide ? 'sm:max-w-4xl' : 'sm:max-w-lg'} max-h-[92dvh] flex flex-col shadow-2xl rounded-b-none sm:rounded-b-[var(--radius)]`}
         onMouseDown={(e) => e.stopPropagation()}
         role="dialog"
       >
@@ -41,7 +43,7 @@ export function Toasts() {
   return (
     <div className="fixed bottom-4 inset-x-0 z-[60] flex flex-col items-center gap-2 pointer-events-none safe-bottom">
       {toasts.map((t) => (
-        <div key={t.id} className={`px-4 py-2 rounded-xl shadow-lg text-white text-sm font-medium ${t.kind === 'err' ? 'bg-red-600' : t.kind === 'info' ? 'bg-sky-600' : 'bg-emerald-600'}`}>
+        <div key={t.id} className={`px-4 py-2 rounded-xl shadow-lg text-white text-sm font-medium ${t.kind === 'err' ? 'bg-red-600' : t.kind === 'info' ? 'bg-sky-700' : 'bg-emerald-700'}`}>
           {t.text}
         </div>
       ))}
@@ -53,7 +55,7 @@ export function Avatar({ src, name, size = 32, ring }: { src?: string; name?: st
   const style = { width: size, height: size, boxShadow: ring ? `0 0 0 2px ${ring}` : undefined }
   if (src) return <img src={src} alt={name} referrerPolicy="no-referrer" className="rounded-full object-cover shrink-0" style={style} />
   return (
-    <div className="rounded-full shrink-0 flex items-center justify-center text-white font-semibold" style={{ ...style, background: hashColor(name || '?'), fontSize: size * 0.45 }}>
+    <div className="rounded-full shrink-0 flex items-center justify-center font-semibold" style={{ ...style, background: hashColor(name || '?'), color: onColor(hashColor(name || '?')), fontSize: size * 0.45 }}>
       {(name || '?').slice(0, 1)}
     </div>
   )
@@ -63,18 +65,19 @@ export function TagChip({ tag, onClick, onRemove, active, count }: {
   tag: string; onClick?: () => void; onRemove?: () => void; active?: boolean; count?: number
 }) {
   const { tags } = useStore()
+  const surface = useSurface()
   const t = tags.get(normTag(tag))
   const color = t?.color ?? hashColor(normTag(tag))
   return (
     <span
       onClick={onClick}
       className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium border ${onClick ? 'cursor-pointer' : ''}`}
-      style={{ background: active ? color : `${color}1f`, color: active ? '#fff' : color, borderColor: `${color}55` }}
+      style={{ background: active ? color : `${color}1f`, color: active ? onColor(color) : legible(color, mix(surface, color, 0.12), 5), borderColor: `${color}55` }}
     >
       #{t?.name ?? tag}
-      {count !== undefined && <span className="opacity-70">{count}</span>}
+      {count !== undefined && <span>{count}</span>}
       {onRemove && (
-        <button onClick={(e) => { e.stopPropagation(); onRemove() }} className="opacity-70 hover:opacity-100" aria-label="הסרה"><X size={12} /></button>
+        <button onClick={(e) => { e.stopPropagation(); onRemove() }} className="opacity-80 hover:opacity-100" aria-label="הסרה"><X size={12} /></button>
       )}
     </span>
   )
@@ -87,7 +90,7 @@ export function EmojiPicker({ value, onChange }: { value: string; onChange: (v: 
     <div>
       <div className="flex items-center gap-2 mb-2">
         <input className="input !w-24 text-center text-xl" value={value} onChange={(e) => onChange(e.target.value.slice(0, 8))} aria-label="אייקון" />
-        <span className="text-sm opacity-60">אפשר להקליד כל אימוג׳י, או לבחור:</span>
+        <span className="text-sm opacity-75">אפשר להקליד כל אימוג׳י, או לבחור:</span>
       </div>
       <div className="grid grid-cols-10 gap-1">
         {EMOJIS.map((e) => (
@@ -140,7 +143,7 @@ export function Range({ label, value, min, max, step = 1, onChange, unit = '' }:
 
 export function Empty({ icon, text, children }: { icon: string; text: string; children?: ReactNode }) {
   return (
-    <div className="text-center py-14 opacity-80">
+    <div className="on-page !mx-auto text-center py-14">
       <div className="text-5xl mb-3">{icon}</div>
       <div className="mb-4">{text}</div>
       {children}

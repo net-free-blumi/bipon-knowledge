@@ -77,7 +77,7 @@ export default function Users() {
   return (
     <div className="space-y-6">
       <AdminOnlyBanner text="המסך הזה מוצג רק למנהלים." />
-      <h1 className="text-2xl font-bold">ניהול משתמשים</h1>
+      <h1 className="on-page text-2xl font-bold">ניהול משתמשים</h1>
       <section className="panel p-4 shadow-sm">
         <h2 className="font-semibold mb-3">הוספת עובד מורשה</h2>
         <div className="flex flex-col sm:flex-row gap-2">
@@ -86,7 +86,7 @@ export default function Users() {
           <select className="input sm:!w-auto" value={role} onChange={(e) => setRole(e.target.value as AppUser['role'])}>{ROLE_OPTIONS}</select>
           <button className="btn btn-primary shrink-0" onClick={add}>הוספה</button>
         </div>
-        <p className="text-xs opacity-60 mt-2">המשתמש נכנס עם חשבון Google של הכתובת הזו. <b>מנהל</b>: עורך ישירות, מאשר שינויים ורואה את האזור הנעול. <b>עורך</b>: כל שינוי שלו מגיע לאישור. <b>צופה</b>: רק צפייה והעתקה.</p>
+        <p className="text-xs opacity-75 mt-2">המשתמש נכנס עם חשבון Google של הכתובת הזו. <b>מנהל</b>: עורך ישירות, מאשר שינויים ורואה את האזור הנעול. <b>עורך</b>: כל שינוי שלו מגיע לאישור. <b>צופה</b>: רק צפייה והעתקה.</p>
       </section>
 
       <section className="panel shadow-sm divide-y divide-black/5 dark:divide-white/5">
@@ -99,10 +99,10 @@ export default function Users() {
               <div className="flex-1 min-w-0">
                 <div className="font-medium truncate flex items-center gap-1.5">
                   <NameEdit value={nameOf(u.email) !== u.email ? nameOf(u.email) : u.name} onSave={(n) => setUserName(u.email, n).then(() => toast('השם נשמר ✓')).catch(() => toast('שמירת השם נכשלה', 'err'))} />
-                  {isMain && '👑'} {u.status === 'blocked' && <span className="text-red-600 text-xs">(חסום)</span>}
+                  {isMain && '👑'} {u.status === 'blocked' && <span className="text-danger text-xs">(חסום)</span>}
                 </div>
-                <div className="text-xs opacity-60 truncate" dir="ltr">{u.email}</div>
-                <div className="text-xs opacity-60">{p?.online ? '🟢 מחובר עכשיו' : u.lastSeen ? `נראה ${timeAgo(u.lastSeen)}` : 'עוד לא נכנס'} · נוסף {formatTime(u.addedAt)}</div>
+                <div className="text-xs opacity-75 truncate" dir="ltr">{u.email}</div>
+                <div className="text-xs opacity-75">{p?.online ? '🟢 מחובר עכשיו' : u.lastSeen ? `נראה ${timeAgo(u.lastSeen)}` : 'עוד לא נכנס'} · נוסף {formatTime(u.addedAt)}</div>
               </div>
               {!isMain && (
                 <div className="flex flex-wrap gap-2">
@@ -121,7 +121,7 @@ export default function Users() {
 
       <section className="panel p-4 shadow-sm">
         <h2 className="font-semibold mb-3">🔒 נעילות עריכה פעילות</h2>
-        {activeLocks.length === 0 && <div className="text-sm opacity-60">אין כרגע נעילות</div>}
+        {activeLocks.length === 0 && <div className="text-sm opacity-75">אין כרגע נעילות</div>}
         {activeLocks.map(([nid, l]) => (
           <div key={nid} className="flex items-center gap-2 py-2 text-sm flex-wrap">
             <span className="flex-1">{nodes.get(nid)?.title ?? nid} – {l.name} {l.expiresAt < Date.now() && <span className="text-amber-600">(פג תוקף)</span>}</span>
@@ -132,14 +132,14 @@ export default function Users() {
 
       <section className="panel p-4 shadow-sm space-y-2">
         <h2 className="font-semibold">📥 ייבוא תוכן</h2>
-        <p className="text-sm opacity-70">מוסיף כרטיסיות ופריטים מקובץ ייבוא (kb-import) לתוך הקטגוריות הקיימות. לא מוחק ולא דורס כלום, ותוכן שכבר קיים לא ייכנס פעמיים.</p>
+        <p className="text-sm opacity-80">מוסיף כרטיסיות ופריטים מקובץ ייבוא (kb-import) לתוך הקטגוריות הקיימות. לא מוחק ולא דורס כלום, ותוכן שכבר קיים לא ייכנס פעמיים.</p>
         <input ref={importRef} type="file" accept="application/json,.json" hidden onChange={(e) => e.target.files?.[0] && void doMerge(e.target.files[0])} />
         <button className="btn btn-primary" onClick={() => importRef.current?.click()}>בחירת קובץ ייבוא…</button>
       </section>
 
       <section className="panel p-4 shadow-sm space-y-2">
         <h2 className="font-semibold">💾 גיבוי ושחזור</h2>
-        <p className="text-sm opacity-70">ייצוא מלא זמין בתפריט המשתמש (“ייצוא כל המידע”). גיבוי אוטומטי יומי רץ דרך GitHub Actions (ראו המדריך). כאן אפשר לשחזר מקובץ גיבוי:</p>
+        <p className="text-sm opacity-80">ייצוא מלא זמין בתפריט המשתמש (“ייצוא כל המידע”). גיבוי אוטומטי יומי רץ דרך GitHub Actions (ראו המדריך). כאן אפשר לשחזר מקובץ גיבוי:</p>
         <input ref={fileRef} type="file" accept="application/json" hidden onChange={(e) => e.target.files?.[0] && void doImport(e.target.files[0])} />
         <button className="btn btn-soft" onClick={() => fileRef.current?.click()}>שחזור מקובץ גיבוי…</button>
       </section>

@@ -71,18 +71,18 @@ function TagList() {
 
   return (
     <div className="space-y-4">
-      <h1 className="text-2xl font-bold">תגיות</h1>
+      <h1 className="on-page text-2xl font-bold">תגיות</h1>
       <input className="input max-w-md" placeholder="חיפוש תגית…" value={q} onChange={(e) => setQ(e.target.value)} />
-      <div className="flex flex-wrap gap-2">
+      <div className="panel shadow-sm p-4 flex flex-wrap gap-2">
         {all.map((t) => (
           <span key={t} className="inline-flex items-center gap-1">
             <TagChip tag={t} count={counts.get(t) || 0} onClick={() => nav(`/tags/${encodeURIComponent(t)}`)} />
-            {editMode && <button className="text-xs opacity-60 hover:opacity-100" onClick={() => setEdit(tags.get(t) ?? { id: t, name: t, color: '#64748b' })}>✏️</button>}
+            {editMode && <button className="text-xs opacity-75 hover:opacity-100" onClick={() => setEdit(tags.get(t) ?? { id: t, name: t, color: '#64748b' })}>✏️</button>}
           </span>
         ))}
         {!all.length && <Empty icon="🏷️" text="אין תגיות" />}
       </div>
-      {!editMode && <p className="text-xs opacity-60">כדי לשנות שם או צבע של תגית, עברו למצב עריכה.</p>}
+      {!editMode && <p className="on-page text-xs">כדי לשנות שם או צבע של תגית, עברו למצב עריכה.</p>}
       {edit && <TagEditor tag={edit} onSave={saveTag} onDelete={deleteTag} onClose={() => setEdit(null)} />}
     </div>
   )
@@ -121,19 +121,19 @@ function TagItems({ initial }: { initial: string }) {
 
   return (
     <div className="space-y-4">
-      <Link to="/tags" className="text-sm opacity-70">→ כל התגיות</Link>
+      <Link to="/tags" className="on-page inline-block text-sm">→ כל התגיות</Link>
       <div className="flex flex-wrap gap-2 items-center">
-        <h1 className="text-2xl font-bold ml-2">פריטים עם</h1>
+        <h1 className="on-page text-2xl font-bold ml-2">פריטים עם</h1>
         {sel.map((t) => <TagChip key={t} tag={t} active onRemove={sel.length > 1 ? () => setSel(sel.filter((x) => x !== t)) : undefined} />)}
       </div>
-      <div className="flex flex-wrap gap-1.5 items-center text-sm"><span className="opacity-60">הוספת סינון:</span>{others.map((t) => <TagChip key={t} tag={t} count={counts.get(t)} onClick={() => setSel([...sel, t])} />)}</div>
+      <div className="panel shadow-sm p-3 flex flex-wrap gap-1.5 items-center text-sm"><span className="opacity-75">הוספת סינון:</span>{others.map((t) => <TagChip key={t} tag={t} count={counts.get(t)} onClick={() => setSel([...sel, t])} />)}</div>
       <div className="space-y-3">
         {results.map((r) => {
           const n = nodes.get(r.nodeId)!
           const b = r.blockId ? n.blocks.find((x) => x.id === r.blockId) : null
           return (
             <div key={r.nodeId + (r.blockId ?? '')} className="panel p-3 shadow-sm">
-              <Link to={`/n/${n.id}${b ? `?b=${b.id}` : ''}`} className="text-sm opacity-70 hover:opacity-100 block mb-2">{pathTo(nodes, n.id).map((p) => `${p.icon} ${p.title}`).join(' › ')}</Link>
+              <Link to={`/n/${n.id}${b ? `?b=${b.id}` : ''}`} className="text-sm opacity-80 hover:opacity-100 block mb-2">{pathTo(nodes, n.id).map((p) => `${p.icon} ${p.title}`).join(' › ')}</Link>
               {b ? <BlockView block={b} /> : <Link to={`/n/${n.id}`} className="font-semibold text-lg">{n.icon} {n.title}</Link>}
             </div>
           )

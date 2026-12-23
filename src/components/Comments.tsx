@@ -34,14 +34,14 @@ export default function Comments({ nodeId }: { nodeId: string }) {
   }
   return (
     <section className="panel p-4 shadow-sm">
-      <h2 className="font-semibold mb-3">💬 תגובות {list.length > 0 && <span className="opacity-60 text-sm">({list.length})</span>}</h2>
+      <h2 className="font-semibold mb-3">💬 תגובות {list.length > 0 && <span className="opacity-75 text-sm">({list.length})</span>}</h2>
       <div className="space-y-3 mb-3">
         {list.map((c) => (
           <div key={c.id} className="flex gap-2">
             <Avatar src={c.authorPhoto} name={c.authorName} size={30} />
             <div className="flex-1 min-w-0 rounded-xl bg-black/5 dark:bg-white/5 px-3 py-2">
-              <div className="text-xs opacity-60 flex justify-between gap-2"><span>{c.authorName} · {timeAgo(c.at)}</span>
-                {(c.authorUid === actor?.uid || isAdmin) && <button className="opacity-70 hover:opacity-100 hover:text-red-500" title="מחיקת התגובה" onClick={() => void askConfirm('למחוק את התגובה?', { okText: 'כן, למחוק', danger: true }).then((ok) => { if (ok) deleteComment(c.id).catch(() => toast('המחיקה נכשלה', 'err')) })} aria-label="מחיקה"><Trash2 size={15} /></button>}</div>
+              <div className="text-xs opacity-75 flex justify-between gap-2"><span>{c.authorName} · {timeAgo(c.at)}</span>
+                {(c.authorUid === actor?.uid || isAdmin) && <button className="opacity-80 hover:opacity-100 hover:text-red-500" title="מחיקת התגובה" onClick={() => void askConfirm('למחוק את התגובה?', { okText: 'כן, למחוק', danger: true }).then((ok) => { if (ok) deleteComment(c.id).catch(() => toast('המחיקה נכשלה', 'err')) })} aria-label="מחיקה"><Trash2 size={15} /></button>}</div>
               <div className="whitespace-pre-wrap break-words text-sm" dir="auto">{c.text}</div>
             </div>
           </div>

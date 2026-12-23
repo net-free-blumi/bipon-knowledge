@@ -30,14 +30,14 @@ export default function Export() {
 
   return (
     <div className="space-y-5 max-w-4xl">
-      <h1 className="text-2xl font-bold">ייצוא המידע</h1>
+      <h1 className="on-page text-2xl font-bold">ייצוא המידע</h1>
       <div className="panel p-4 shadow-sm flex flex-wrap items-center gap-3">
         <span className="font-medium">מה לייצא:</span>
         <select className="input !w-auto" value={root} onChange={(e) => setRoot(e.target.value)}>
           <option value="">📚 כל המאגר</option>
           {roots.map((r) => <option key={r.id} value={r.id}>{r.icon} {r.title}</option>)}
         </select>
-        <span className="text-sm opacity-70">{count.length} כרטיסיות · {blocks} פריטי תוכן</span>
+        <span className="text-sm opacity-80">{count.length} כרטיסיות · {blocks} פריטי תוכן</span>
       </div>
       <div className="grid sm:grid-cols-2 gap-3">
         <Card id="xlsx" icon={<FileSpreadsheet size={26} />} title="Excel מעוצב"
@@ -61,7 +61,7 @@ function Card({ id, icon, title: t, desc, on, busy }: { id: string; icon: React.
   return (
     <button onClick={on} disabled={!!busy} className="panel shadow-sm p-5 text-right flex gap-4 items-start hover:ring-2 ring-[var(--primary)]/40 disabled:opacity-60">
       <div className="shrink-0 w-12 h-12 rounded-xl bg-[var(--primary)]/10 text-primary flex items-center justify-center">{icon}</div>
-      <div><div className="font-semibold text-lg">{busy === id ? 'מכין…' : t}</div><div className="text-sm opacity-70 mt-1">{desc}</div></div>
+      <div><div className="font-semibold text-lg">{busy === id ? 'מכין…' : t}</div><div className="text-sm opacity-80 mt-1">{desc}</div></div>
     </button>
   )
 }
