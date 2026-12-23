@@ -11,6 +11,7 @@ import { db, rtdb } from './firebase'
 import { isNodeCol, type AppUser, type ChangeOp, type KNode, type Proposal, type ThemeSettings, type UserPrefs, type Collection } from './types'
 import { clean, emailKey, rtdbEmailKey, uid } from './util'
 import { isAdminEmail } from './config'
+import { imageRefsIn, loadImage, takeImageOps, writeImages } from './images'
 
 export interface Actor {
   uid: string
@@ -74,10 +75,13 @@ function titleOf(op: ChangeOp): string {
 
 /** כתיבה ישירה של שינויים (מנהל בלבד – נאכף בחוקי האבטחה) */
 export async function commitOps(
-  ops: ChangeOp[],
+  allOps: ChangeOp[],
   actor: Actor,
   meta: { summary: string; proposal?: Proposal; rootOf?: (id: string) => string | null },
 ) {
+  // קודם התמונות, כדי שתוכן שמפנה אליהן לא יעלה לאוויר לפניהן
+  await writeImages(allOps.filter((o) => o.col === 'images'), meta.proposal?.authorEmail ?? actor.email)
+  const ops = allOps.filter((o) => o.col !== 'images')
   const now = Date.now()
   const batchId = uid()
   // Firestore מגביל 500 פעולות לבאץ' – מחלקים
@@ -144,14 +148,16 @@ export async function applyChange(
   rootOf?: (id: string) => string | null,
 ): Promise<'live' | 'proposed'> {
   if (!ops.length) return 'live'
+  const taken = takeImageOps(ops)
+  const all = [...taken.images, ...taken.ops]
   if (actor.isAdmin) {
-    await commitOps(ops, actor, { summary, rootOf })
+    await commitOps(all, actor, { summary, rootOf })
     return 'live'
   }
   const p: Omit<Proposal, 'id'> = {
     summary,
     kind,
-    ops: clean(ops),
+    ops: clean(all),
     status: 'pending',
     authorUid: actor.uid,
     authorEmail: actor.email,
@@ -160,6 +166,8 @@ export async function applyChange(
     createdAt: Date.now(),
     authorSeen: true,
   }
+  // הצעה היא מסמך אחד, והתמונות החדשות נמצאות בתוכה עד האישור
+  if (new Blob([JSON.stringify(p)]).size > 1_000_000) throw Object.assign(new Error('proposal too large'), { code: 'too-large' })
   await restCommit([{ kind: 'set', path: `proposals/${newId()}`, data: p as unknown as Record<string, unknown> }])
   return 'proposed'
 }
@@ -266,13 +274,19 @@ export async function exportAll(): Promise<Record<string, unknown>> {
       /* אזור המנהלים לא זמין לעובדים – מדלגים */
     }
   }
+  const images: Record<string, unknown>[] = []
+  for (const ref of imageRefsIn(JSON.stringify([out.nodes, out.privateNodes]))) {
+    const data = await loadImage(ref)
+    if (data) images.push({ _id: ref.split('/').pop()!, data })
+  }
+  out.images = images
   return out
 }
 
 /** שחזור מגיבוי: כותב מחדש את כל הכרטיסיות/תגיות/הגדרות מקובץ JSON (מנהל בלבד) */
 export async function importAll(data: Record<string, unknown>, actor: Actor, current: Map<string, KNode>) {
   const ops: ChangeOp[] = []
-  for (const c of ['nodes', 'privateNodes', 'tags', 'settings'] as Collection[]) {
+  for (const c of ['images', 'nodes', 'privateNodes', 'tags', 'settings'] as Collection[]) {
     const arr = (data[c] as Array<Record<string, unknown>>) || []
     for (const item of arr) {
       const { _id, ...rest } = item

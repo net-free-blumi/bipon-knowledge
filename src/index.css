@@ -30,6 +30,9 @@ button:not(:disabled), [role="button"], [role="link"], a[href], select, summary,
   filter: blur(var(--bg-blur, 0px)); }
 .has-bg-image body { background: var(--bg); }
 
+/* שדות עריכה במקום מקבלים את היישור של מה שהם נמצאים בו */
+@layer base { textarea.inline-edit { text-align: inherit; } }
+
 @layer components {
 .btn { display:inline-flex; align-items:center; gap:.4rem; justify-content:center; border-radius:.75rem; padding:.5rem .9rem; font-weight:500; min-height:40px; transition: background .15s, opacity .15s; cursor:pointer; user-select:none; }
 .btn:disabled { opacity:.5; cursor:not-allowed; }
@@ -67,6 +70,13 @@ button:not(:disabled), [role="button"], [role="link"], a[href], select, summary,
 .rich code { font-family: ui-monospace, Menlo, Consolas, monospace; }
 .rich :not(pre) > code { background: rgb(0 0 0 / .07); padding: 0 .3rem; border-radius:.3rem; }
 .rich img { max-width:100%; height:auto; border-radius:.5rem; }
+.rich img { display:inline-block; }
+.rich img[data-align] { display:block; }
+.rich img[data-align="right"] { margin-left:auto; margin-right:0; }
+.rich img[data-align="center"] { margin-inline:auto; }
+.rich img[data-align="left"] { margin-left:0; margin-right:auto; }
+.rich-zoom img { cursor: zoom-in; }
+.ProseMirror img.ProseMirror-selectednode { outline:3px solid var(--primary); }
 .rich table { border-collapse: collapse; width:100%; display:block; overflow-x:auto; }
 .rich td, .rich th { border:1px solid rgb(0 0 0 / .2); padding:.35rem .5rem; min-width:60px; vertical-align: top; }
 .dark .rich td, .dark .rich th { border-color: rgb(255 255 255 / .2); }

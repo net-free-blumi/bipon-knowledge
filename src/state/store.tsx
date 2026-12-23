@@ -174,7 +174,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         console.error(e)
         setSaveState('error')
         const code = (e as { code?: string }).code
-        toast(code === 'resource_exhausted' ? 'המכסה היומית החינמית של השרת נגמרה – השמירה תחזור לעבוד מחר ב-10:00 בבוקר' : code === 'permission-denied' ? 'השמירה נחסמה – אין הרשאה' : `השמירה נכשלה – בדקו חיבור ונסו שוב (${code ?? 'שגיאה'})`, 'err')
+        toast(code === 'resource_exhausted' ? 'המכסה היומית החינמית של השרת נגמרה – השמירה תחזור לעבוד מחר ב-10:00 בבוקר' : code === 'too-large' ? 'יש יותר מדי תמונות בשליחה אחת. שלחו חלק מהתמונות, ואחרי האישור הוסיפו את השאר' : code === 'permission-denied' ? 'השמירה נחסמה – אין הרשאה' : `השמירה נכשלה – בדקו חיבור ונסו שוב (${code ?? 'שגיאה'})`, 'err')
         return 'error' as const
       },
     )

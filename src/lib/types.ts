@@ -14,6 +14,9 @@ export type BlockType =
   | 'info' // בלוק מידע
   | 'codes' // רשימת קודים: כותרת + קוד להעתקה + הסבר לכל שורה
   | 'phones' // רשימת טלפונים: שם + מספר להעתקה
+  | 'guide' // מדריך: שלבים עם כותרת, טקסט ותמונות
+
+export type Align = 'right' | 'center' | 'left'
 
 export interface CodeItem {
   id: string
@@ -30,6 +33,26 @@ export interface ExtraRow {
   value: string
   /** true = עם כפתור העתקה, false = רק תצוגה */
   copy: boolean
+}
+
+export interface GuideImage {
+  id: string
+  /** הפניה לתמונה שהועלתה (/kbimg/…) או כתובת רגילה */
+  url: string
+  caption?: string
+}
+
+export interface GuideStep {
+  id: string
+  title: string
+  /** HTML */
+  text: string
+  images: GuideImage[]
+  /** מיקום התמונות ביחס לטקסט (ברירת מחדל: מתחת) */
+  imgPos?: 'top' | 'bottom' | 'right' | 'left'
+  imgSize?: 's' | 'm' | 'l' | 'full'
+  imgAlign?: Align
+  align?: Align
 }
 
 export interface Block {
@@ -51,8 +74,12 @@ export interface Block {
   rows?: ExtraRow[]
   /** שורות לבלוק מסוג רשימת קודים */
   items?: CodeItem[]
+  /** שלבים לבלוק מסוג מדריך */
+  steps?: GuideStep[]
+  /** false = מדריך בלי מספור שלבים */
+  numbered?: boolean
   /** עיצוב עצמאי לבלוק (אופציונלי) */
-  style?: { bg?: string; color?: string; align?: 'right' | 'center' | 'left'; dir?: 'rtl' | 'ltr' | 'auto'; border?: string; borderWidth?: number; radius?: number }
+  style?: { bg?: string; color?: string; align?: Align; dir?: 'rtl' | 'ltr' | 'auto'; border?: string; borderWidth?: number; radius?: number }
   /** כפתור "העתקה" גלוי בתחתית הפריט (מעתיק רק את התוכן). ברירת מחדל: מופעל בפריטים להעתקה */
   showCopy?: boolean
   /** שמות מותאמים לשדות הקבועים (למשל "כתובת" → "אתר") */
@@ -69,7 +96,7 @@ export interface CardStyle {
   rowSpan?: number
   radius?: number
   shadow?: 'none' | 'sm' | 'md' | 'lg'
-  align?: 'right' | 'center' | 'left'
+  align?: Align
   titleSize?: number
   padding?: number
   /** מספר עמודות לתתי הכרטיסיות בתוך הכרטיסייה (0 = לפי הגדרה כללית) */
@@ -147,7 +174,8 @@ export interface ThemeSettings {
 
 export type ChangeAction = 'create' | 'update' | 'delete' | 'restore'
 /** privateNodes = אזור נעול שרק מנהלים רואים (נאכף בחוקי האבטחה) */
-export type Collection = 'nodes' | 'privateNodes' | 'tags' | 'settings'
+/** images = תמונות שהועלו. לא אוסף אמיתי: נכתבות דרך lib/images.ts */
+export type Collection = 'nodes' | 'privateNodes' | 'tags' | 'settings' | 'images'
 export const isNodeCol = (c: Collection) => c === 'nodes' || c === 'privateNodes'
 
 export interface ChangeOp {

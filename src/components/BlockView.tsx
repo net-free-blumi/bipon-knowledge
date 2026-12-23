@@ -2,14 +2,18 @@
 import { useState } from 'react'
 import { Copy, ExternalLink, Phone, Eye, EyeOff, Info, StickyNote, Pencil, Trash2 } from 'lucide-react'
 import type { Block, CodeItem } from '../lib/types'
-import { copyText, htmlToText, isSafeUrl, sanitize, youtubeEmbed } from '../lib/util'
+import { copyText, htmlToText, isSafeUrl, youtubeEmbed } from '../lib/util'
 import { useStore } from '../state/store'
 import { TagChip } from './ui'
 import { useNavigate } from 'react-router-dom'
+import { isImageRef } from '../lib/images'
+import { ImageAdd, Img, RichHtml } from './Img'
+import Guide, { type BlockPatch } from './Guide'
 import { InlineRich, InlineText } from './Inline'
 import { uid } from '../lib/util'
 
 export const BLOCK_LABELS: Record<Block['type'], string> = {
+  guide: 'מדריך עם שלבים ותמונות',
   text: 'טקסט רגיל',
   copy: 'טקסט להעתקה בלחיצה',
   code: 'קוד להעתקה',
@@ -25,7 +29,7 @@ export const BLOCK_LABELS: Record<Block['type'], string> = {
   phones: 'טלפונים',
 }
 export const BLOCK_ICONS: Record<Block['type'], string> = {
-  text: '📝', copy: '📋', code: '💻', select: '🖱️', link: '🔗', image: '🖼️', video: '🎬', table: '📊', note: '📌', heading: '🔠', info: 'ℹ️', codes: '🧾', phones: '📞',
+  guide: '📖', text: '📝', copy: '📋', code: '💻', select: '🖱️', link: '🔗', image: '🖼️', video: '🎬', table: '📊', note: '📌', heading: '🔠', info: 'ℹ️', codes: '🧾', phones: '📞',
 }
 
 /** האם להציג כפתור העתקה גלוי בפריט */
@@ -39,7 +43,7 @@ function plain(b: Block) {
 export type ItemAction = (kind: 'edit' | 'add' | 'dup' | 'del', itemId?: string) => void
 
 /** onPatch – עריכה חיה במקום (מנהל במצב עריכה): כל שינוי נשמר מיד */
-export default function BlockView({ block, highlight, onItemAction, onPatch }: { block: Block; highlight?: boolean; onItemAction?: ItemAction; onPatch?: (p: Partial<Block>) => void }) {
+export default function BlockView({ block, highlight, onItemAction, onPatch }: { block: Block; highlight?: boolean; onItemAction?: ItemAction; onPatch?: (p: BlockPatch) => void }) {
   const { toast } = useStore()
   const nav = useNavigate()
   const b = block
@@ -54,7 +58,7 @@ export default function BlockView({ block, highlight, onItemAction, onPatch }: {
   }
   // בקישור – רק הקישור עצמו פותח את האתר, לא כל הריבוע
   const E = !!onPatch
-  const clickable = !E && (b.onClick === 'copy' || (b.onClick === 'open' && isSafeUrl(b.url) && b.type !== 'link'))
+  const clickable = !E && (b.onClick === 'copy' || (b.onClick === 'open' && isSafeUrl(b.url) && b.type !== 'link' && !isImageRef(b.url)))
   const wrapStyle: React.CSSProperties = { background: st.bg || undefined, color: st.color || undefined, textAlign: st.align,
     ...(st.border ? { border: `${st.borderWidth ?? 2}px solid ${st.border}` } : {}), ...(st.radius != null ? { borderRadius: st.radius } : {}) }
 
@@ -66,7 +70,7 @@ export default function BlockView({ block, highlight, onItemAction, onPatch }: {
   else switch (b.type) {
     case 'code':
       inner = (
-        <pre dir="ltr" className="font-mono text-lg sm:text-xl tracking-wide text-left whitespace-pre-wrap break-all">{b.content}</pre>
+        <pre dir="ltr" className="font-mono text-lg sm:text-xl tracking-wide text-left whitespace-pre-wrap break-all" style={{ textAlign: st.align }}>{b.content}</pre>
       )
       break
     case 'copy':
@@ -108,9 +112,9 @@ export default function BlockView({ block, highlight, onItemAction, onPatch }: {
     }
     case 'image':
       inner = isSafeUrl(b.url) ? (
-        <figure>
-          <img src={b.url} alt={b.content} loading="lazy" decoding="async" className="max-w-full max-h-[70vh] rounded-lg mx-auto" />
-          {b.content && <figcaption className="text-sm opacity-70 mt-1 text-center">{b.content}</figcaption>}
+        <figure style={{ textAlign: st.align ?? 'center' }}>
+          <Img url={b.url!} alt={b.content} zoomable={!clickable} className="inline-block max-w-full max-h-[70vh] rounded-lg" />
+          {b.content && <figcaption dir="auto" className="text-sm opacity-70 mt-1">{b.content}</figcaption>}
         </figure>
       ) : <span className="opacity-60">אין תמונה</span>
       break
@@ -126,17 +130,20 @@ export default function BlockView({ block, highlight, onItemAction, onPatch }: {
     case 'note':
       inner = (
         <div className="flex gap-2"><StickyNote size={18} className="shrink-0 mt-1 text-amber-500" />
-          <div className="rich flex-1" dir={st.dir || 'auto'} dangerouslySetInnerHTML={{ __html: sanitize(b.content) }} /></div>
+          <RichHtml className="flex-1 min-w-0" dir={st.dir} html={b.content} zoomable={!clickable} /></div>
       )
       break
     case 'info':
       inner = (
         <div className="flex gap-2"><Info size={18} className="shrink-0 mt-1 text-sky-500" />
-          <div className="rich flex-1" dir={st.dir || 'auto'} dangerouslySetInnerHTML={{ __html: sanitize(b.content) }} /></div>
+          <RichHtml className="flex-1 min-w-0" dir={st.dir} html={b.content} zoomable={!clickable} /></div>
       )
       break
+    case 'guide':
+      inner = <Guide block={b} />
+      break
     default:
-      inner = <div className="rich" dir={st.dir || 'auto'} dangerouslySetInnerHTML={{ __html: sanitize(b.content) }} />
+      inner = <RichHtml dir={st.dir} html={b.content} zoomable={!clickable} />
   }
 
   const box =
@@ -176,7 +183,7 @@ export default function BlockView({ block, highlight, onItemAction, onPatch }: {
 }
 
 /** רשימת קודים: כל שורה עם כותרת, הסבר וקוד שמועתק בלחיצה */
-function CodesView({ block, highlight, onItemAction, onPatch }: { block: Block; highlight?: boolean; onItemAction?: ItemAction; onPatch?: (p: Partial<Block>) => void }) {
+function CodesView({ block, highlight, onItemAction, onPatch }: { block: Block; highlight?: boolean; onItemAction?: ItemAction; onPatch?: (p: BlockPatch) => void }) {
   const { toast } = useStore()
   const nav = useNavigate()
   const items = block.items ?? []
@@ -188,7 +195,7 @@ function CodesView({ block, highlight, onItemAction, onPatch }: { block: Block; 
   }
   return (
     <div id={`b-${block.id}`} className={`min-w-0 overflow-hidden [overflow-wrap:anywhere] rounded-xl p-3 sm:p-4 bg-black/[.02] dark:bg-white/[.03] border border-black/5 dark:border-white/10 ${highlight ? 'hl-flash' : ''}`}
-      style={{ background: block.style?.bg || undefined, color: block.style?.color || undefined, ...(block.style?.border ? { border: `${block.style.borderWidth ?? 2}px solid ${block.style.border}` } : {}), ...(block.style?.radius != null ? { borderRadius: block.style.radius } : {}) }}>
+      style={{ textAlign: block.style?.align, background: block.style?.bg || undefined, color: block.style?.color || undefined, ...(block.style?.border ? { border: `${block.style.borderWidth ?? 2}px solid ${block.style.border}` } : {}), ...(block.style?.radius != null ? { borderRadius: block.style.radius } : {}) }}>
       {E ? <InlineText value={block.content} placeholder="+ כותרת לרשימה" className="font-bold text-lg mb-3" onSave={(content) => onPatch!({ content })} />
         : block.content && <div className="font-bold text-lg mb-3 break-words" dir="auto">{block.content}</div>}
       <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 240px), 1fr))' }}>
@@ -212,13 +219,13 @@ function CodesView({ block, highlight, onItemAction, onPatch }: { block: Block; 
               <>
                 <InlineText value={it.note} multiline placeholder="+ הסבר (לא חובה)" className="text-sm opacity-80" onSave={(note) => upd(it.id, { note })} />
                 <div className="mt-auto rounded-lg bg-slate-900 text-emerald-300 px-3 py-2">
-                  <InlineText value={it.code} ltr placeholder="*#06#" className="font-mono text-base" onSave={(code) => upd(it.id, { code: code.trim() })} />
+                  <InlineText value={it.code} ltr placeholder="*#06#" className="font-mono text-base" style={{ textAlign: block.style?.align }} onSave={(code) => upd(it.id, { code: code.trim() })} />
                 </div>
               </>
             ) : <>{it.note && <div className="text-sm opacity-80 whitespace-pre-wrap break-words" dir="auto">{it.note}</div>}</>}
             {!E && it.code && (
               <button onClick={() => void copy(it.code)} className="mt-auto w-full min-w-0 group flex items-center gap-2 rounded-lg bg-slate-900 text-emerald-300 px-3 py-2.5 active:scale-[.98] transition" title="לחצו להעתקה">
-                <span dir="ltr" className="flex-1 min-w-0 font-mono text-base whitespace-nowrap overflow-x-auto no-scrollbar text-left">{it.code}</span>
+                <span dir="ltr" className="flex-1 min-w-0 font-mono text-base whitespace-nowrap overflow-x-auto no-scrollbar text-left" style={{ textAlign: block.style?.align }}>{it.code}</span>
                 <span className="shrink-0 flex items-center gap-1 rounded-md bg-white/10 h-8 px-2 text-xs text-slate-200 opacity-85 group-hover:opacity-100"><Copy size={14} />העתקה</span>
               </button>
             )}
@@ -274,7 +281,7 @@ function LoginRows({ username, password, labels }: { username?: string; password
 }
 
 /** תוכן הבלוק בעריכה חיה – כל שדה ניתן לשינוי במקום */
-function EditInner({ b, onPatch }: { b: Block; onPatch: (p: Partial<Block>) => void }) {
+function EditInner({ b, onPatch }: { b: Block; onPatch: (p: BlockPatch) => void }) {
   const st = b.style || {}
   const dir = st.dir || 'auto'
   const lbl = (k: 'url' | 'username' | 'password', def: string, cls = 'text-xs opacity-70') => (
@@ -288,13 +295,15 @@ function EditInner({ b, onPatch }: { b: Block; onPatch: (p: Partial<Block>) => v
   )
   switch (b.type) {
     case 'code':
-      return <InlineText value={b.content} multiline ltr placeholder="הקוד כאן…" className="font-mono text-lg sm:text-xl tracking-wide" onSave={(content) => onPatch({ content })} />
+      return <InlineText value={b.content} multiline ltr placeholder="הקוד כאן…" className="font-mono text-lg sm:text-xl tracking-wide" style={{ textAlign: st.align }} onSave={(content) => onPatch({ content })} />
     case 'copy':
       return <InlineText value={b.content} multiline dir={dir} placeholder="הטקסט להעתקה…" className="text-base font-medium" onSave={(content) => onPatch({ content })} />
     case 'select':
       return <InlineText value={b.content} multiline dir={dir} placeholder="הטקסט כאן…" onSave={(content) => onPatch({ content })} />
     case 'heading':
       return <InlineText value={b.content} dir={dir} placeholder="כותרת" className="text-xl sm:text-2xl font-bold" onSave={(content) => onPatch({ content })} />
+    case 'guide':
+      return <Guide block={b} onPatch={onPatch} />
     case 'link':
       return (
         <>
@@ -314,9 +323,12 @@ function EditInner({ b, onPatch }: { b: Block; onPatch: (p: Partial<Block>) => v
     case 'image':
       return (
         <>
-          {isSafeUrl(b.url) && <img src={b.url} alt="" className="max-w-full max-h-60 rounded-lg mx-auto" />}
-          {urlField('כתובת התמונה https://…')}
-          <InlineText value={b.content} placeholder="כיתוב (לא חובה)" className="text-sm mt-1.5 text-center" onSave={(content) => onPatch({ content })} />
+          <div style={{ textAlign: st.align ?? 'center' }}>
+            {isSafeUrl(b.url) && <Img url={b.url!} className="inline-block max-w-full max-h-60 rounded-lg" />}
+            <InlineText value={b.content} placeholder="כיתוב (לא חובה)" className="text-sm mt-1.5" onSave={(content) => onPatch({ content })} />
+          </div>
+          <ImageAdd multiple={false} className="mt-2" label={b.url ? 'החלפת התמונה' : 'בחירת תמונה'} onAdd={([url]) => onPatch({ url })} />
+          {!isImageRef(b.url) && urlField('או קישור לתמונה https://…')}
         </>
       )
     case 'video':
@@ -339,7 +351,7 @@ function EditInner({ b, onPatch }: { b: Block; onPatch: (p: Partial<Block>) => v
 }
 
 /** שורות נוספות בעריכה חיה: משנים תווית/ערך במקום, מדליקים/מכבים כפתור העתקה, מוחקים ומוסיפים */
-function RowsEdit({ b, onPatch }: { b: Block; onPatch: (p: Partial<Block>) => void }) {
+function RowsEdit({ b, onPatch }: { b: Block; onPatch: (p: BlockPatch) => void }) {
   const rows = b.rows ?? []
   const set = (next: typeof rows) => onPatch({ rows: next.length ? next : undefined })
   return (
@@ -362,7 +374,7 @@ function RowsEdit({ b, onPatch }: { b: Block; onPatch: (p: Partial<Block>) => vo
 }
 
 /** רשימת טלפונים: לכל שורה שם + מספר. לחיצה על השורה מעתיקה את המספר */
-function PhonesView({ block, highlight, onItemAction, onPatch }: { block: Block; highlight?: boolean; onItemAction?: ItemAction; onPatch?: (p: Partial<Block>) => void }) {
+function PhonesView({ block, highlight, onItemAction, onPatch }: { block: Block; highlight?: boolean; onItemAction?: ItemAction; onPatch?: (p: BlockPatch) => void }) {
   const { toast } = useStore()
   const items = block.items ?? []
   const E = !!onPatch
@@ -371,7 +383,7 @@ function PhonesView({ block, highlight, onItemAction, onPatch }: { block: Block;
   const copy = async (num: string) => { const ok = await copyText(num.trim()); toast(ok ? `המספר ${num.trim()} הועתק ✓` : 'ההעתקה נכשלה', ok ? 'ok' : 'err') }
   return (
     <div id={`b-${block.id}`} className={`h-full min-w-0 overflow-hidden rounded-xl p-4 sm:p-5 bg-black/[.02] dark:bg-white/[.03] border border-black/5 dark:border-white/5 ${highlight ? 'hl-flash' : ''}`}
-      style={{ background: st.bg || undefined, color: st.color || undefined, ...(st.border ? { border: `${st.borderWidth ?? 2}px solid ${st.border}` } : {}), ...(st.radius != null ? { borderRadius: st.radius } : {}) }}>
+      style={{ textAlign: st.align, background: st.bg || undefined, color: st.color || undefined, ...(st.border ? { border: `${st.borderWidth ?? 2}px solid ${st.border}` } : {}), ...(st.radius != null ? { borderRadius: st.radius } : {}) }}>
       {E ? <InlineText value={block.content} placeholder="+ כותרת (לא חובה)" className="font-bold mb-2" onSave={(content) => onPatch!({ content })} />
         : block.content && <div className="font-bold mb-2 break-words" dir="auto">{block.content}</div>}
       <div className="space-y-2">

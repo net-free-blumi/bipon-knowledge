@@ -17,8 +17,8 @@ export function sanitize(html: string): string {
 
 export function htmlToText(html: string): string {
   if (!html) return ''
-  const d = document.createElement('div')
-  d.innerHTML = sanitize(html)
+  // מסמך מנותק: תמונות שבתוך הטקסט לא נטענות
+  const d = new DOMParser().parseFromString(sanitize(html), 'text/html').body
   d.querySelectorAll('p,div,li,br,h1,h2,h3,h4,tr').forEach((el) => el.append(' '))
   return (d.textContent || '').replace(/\s+/g, ' ').trim()
 }

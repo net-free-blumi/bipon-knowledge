@@ -5,7 +5,9 @@ import { SortableContext, arrayMove, rectSortingStrategy, verticalListSortingStr
 import { CSS } from '@dnd-kit/utilities'
 import { InlineText } from '../components/Inline'
 import { BLOCK_ICONS, BLOCK_LABELS, hasCopyBtn } from '../components/BlockView'
-import { defaultClick } from '../components/BlockEditor'
+import { RICH_TYPES, alignBlock, copyBlock, newBlock } from '../lib/blocks'
+import { AlignButtons, imagesIn, useImageDrop, useUpload } from '../components/Img'
+import type { BlockPatch } from '../components/Guide'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { ChevronLeft, ChevronRight, ClipboardCopy, Copy, FolderInput, GripVertical, Lock, Palette, Pencil, Plus, Settings2, Star, Trash2 } from 'lucide-react'
 import { useStore } from '../state/store'
@@ -83,7 +85,7 @@ export default function NodePage() {
     return queue.current
   }
   const live = editMode && isAdmin
-  const patchBlock = (id: string) => (p: Partial<Block>) => mutateNode((n) => ({ ...n, blocks: n.blocks.map((x) => (x.id === id ? { ...x, ...p } : x)) }), `עריכת פריט ב"${storeNode?.title ?? ''}"`)
+  const patchBlock = (id: string) => (p: BlockPatch) => mutateNode((n) => ({ ...n, blocks: n.blocks.map((x) => (x.id === id ? { ...x, ...(typeof p === 'function' ? p(x) : p) } : x)) }), `עריכת פריט ב"${storeNode?.title ?? ''}"`)
   const [addOpen, setAddOpen] = useState(false)
   const [styling, setStyling] = useState<string | null>(null)
   const [bulkStyle, setBulkStyle] = useState(false)
@@ -95,11 +97,22 @@ export default function NodePage() {
   /** כפתור עריכה קטן על כל ריבוע במצב עריכה */
   // פעולות על פריט בודד ישירות מהריבוע: עריכה, שכפול, העתקה, הזזה, מחיקה
   const blocksChange = (fn: (bs: Block[]) => Block[], summary: string) => mutateNode((n) => ({ ...n, blocks: fn(n.blocks) }), summary)
-  const freshCopy = (b: Block): Block => ({
-    ...structuredClone(b), id: uid(),
-    ...(b.items ? { items: b.items.map((x) => ({ ...x, id: uid() })) } : {}),
-    ...(b.rows ? { rows: b.rows.map((x) => ({ ...x, id: uid() })) } : {}),
-  })
+  /** תמונות שנגררו או הודבקו: על פריט תמונה/טקסט – לתוכו, אחרת – פריטי תמונה חדשים */
+  const { upload } = useUpload()
+  const addImages = async (files: File[], onto?: Block) => {
+    const refs = await upload(files)
+    if (!refs.length) return
+    if (onto && RICH_TYPES.includes(onto.type)) {
+      void patchBlock(onto.id)((b) => ({ content: b.content + refs.map((src) => `<img src="${src}">`).join('') }))
+    } else if (onto?.type === 'image' && refs.length === 1) void patchBlock(onto.id)({ url: refs[0] })
+    else void blocksChange((bs) => {
+      const at = onto ? bs.findIndex((x) => x.id === onto.id) + 1 : 0
+      const c = [...bs]
+      c.splice(at || bs.length, 0, ...refs.map((url) => newBlock('image', { url })))
+      return c
+    }, `הוספת תמונה ל"${node?.title ?? ''}"`)
+  }
+  const pageDrop = useImageDrop((files) => void addImages(files), live && !!node)
   const codeAction = (b: Block) => (kind: 'edit' | 'add' | 'dup' | 'del', itemId?: string) => {
     if (!node) return
     const items = b.items ?? []
@@ -122,14 +135,15 @@ export default function NodePage() {
           {handle && <button type="button" className={`${btn} cursor-grab touch-none`} title="גררו כדי להזיז למקום אחר" {...handle}><GripVertical size={17} />גרירה</button>}
           {live && <button type="button" className={btn} title="צבע, רקע, מסגרת" onClick={() => setStyling(styling === id ? null : id)}><Palette size={17} />עיצוב</button>}
           <button type="button" className={btn} onClick={() => setBlockEdit(id)} title={live ? 'סוג הפריט, תגיות ועוד הגדרות' : 'עריכת הפריט הזה'}>{live ? <><Settings2 size={17} />הגדרות</> : <><Pencil size={17} />עריכה</>}</button>
-          {!['link', 'image', 'video', 'codes', 'phones'].includes(b.type) && (
+          <span className="border-x border-white/25 px-1"><AlignButtons light value={b.style?.align} onChange={(a) => void patchBlock(id)((x) => alignBlock(x, a))} /></span>
+          {!['link', 'image', 'video', 'codes', 'phones', 'guide'].includes(b.type) && (
             <button type="button" className={`${btn} ${hasCopyBtn(b) ? 'bg-white/25' : ''}`} title={hasCopyBtn(b) ? 'יש כפתור "העתקה" בפריט – לחצו כדי להסתיר' : 'הוספת כפתור "העתקה" לפריט'}
               onClick={() => void patchBlock(id)({ showCopy: !hasCopyBtn(b) })}><ClipboardCopy size={17} />{hasCopyBtn(b) ? 'כפתור העתקה ✓' : 'כפתור העתקה'}</button>
           )}
           <button type="button" className={btn} title="שכפול – עותק ממש אחריו" onClick={() => {
             const copyId = uid()
             // מעתיקים מהמצב העדכני (bs) כדי לא לאבד טקסט שהרגע נכתב
-            void blocksChange((bs) => { const j = bs.findIndex((x) => x.id === id); return j < 0 ? bs : [...bs.slice(0, j + 1), { ...freshCopy(bs[j]), id: copyId }, ...bs.slice(j + 1)] }, `שכפול פריט ב"${node.title}"`)
+            void blocksChange((bs) => { const j = bs.findIndex((x) => x.id === id); return j < 0 ? bs : [...bs.slice(0, j + 1), { ...copyBlock(bs[j]), id: copyId }, ...bs.slice(j + 1)] }, `שכפול פריט ב"${node.title}"`)
             if (isAdmin) revealElement(`b-${copyId}`)
           }}><Copy size={17} />שכפול</button>
           <button type="button" className={btn} title="העתקה – כדי להדביק בכרטיסייה אחרת" onClick={() => { setBlockClip({ block: structuredClone(b), private: !!node.private, from: node.title }); toast('הפריט הועתק ✓ היכנסו לכרטיסייה הרצויה ולחצו על "הדבקה" בפס שלמטה במסך') }}><ClipboardCopy size={17} />העתקה</button>
@@ -137,7 +151,7 @@ export default function NodePage() {
           <button type="button" className={btn} title="הזזה קדימה" disabled={i === bs.length - 1} style={{ opacity: i === bs.length - 1 ? .4 : 1 }} onClick={() => move(1)}><ChevronLeft size={17} />הזזה</button>
           <button type="button" className={`${btn} hover:!bg-red-500`} title="מחיקה" onClick={() => void askConfirm('למחוק את הפריט הזה?', { okText: 'כן, למחוק', danger: true }).then((ok) => { if (ok) void blocksChange((bs) => bs.filter((x) => x.id !== id), `מחיקת פריט מ"${node.title}"`) })}><Trash2 size={17} />מחיקה</button>
         </div>
-        {styling === id && <TileStyle block={b} onClose={() => setStyling(null)} onSave={(style) => { setStyling(null); void patchBlock(id)({ style }) }} />}
+        {styling === id && <TileStyle block={b} onClose={() => setStyling(null)} onSave={(style) => { setStyling(null); void patchBlock(id)((x) => (style.align !== x.style?.align ? { ...alignBlock(x, style.align), style } : { style })) }} />}
       </>
     )
   }
@@ -153,7 +167,7 @@ export default function NodePage() {
   const pasteBlock = async () => {
     if (!blockClip || !node) return
     if (blockClip.private && !node.private) { toast('אי אפשר להדביק פריט מהאזור של המנהלים בכרטיסייה שכל העובדים רואים', 'err'); return }
-    const copyB = freshCopy(blockClip.block)
+    const copyB = copyBlock(blockClip.block)
     await blocksChange((bs) => [...bs, copyB], `הדבקת פריט ב"${node.title}"`)
     setBlockClip(null); toast(isAdmin ? 'הפריט הודבק ✓' : 'נשלח לאישור המנהל ✓')
   }
@@ -167,6 +181,18 @@ export default function NodePage() {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
+  })
+  // הדבקת תמונה (צילום מסך) כשלא כותבים בשום שדה
+  useEffect(() => {
+    if (!live || !node) return
+    const onPaste = (e: ClipboardEvent) => {
+      const t = e.target instanceof HTMLElement ? e.target : null
+      if (e.defaultPrevented || t?.closest('input, textarea, [contenteditable="true"], [role="dialog"]')) return
+      const files = imagesIn(e.clipboardData)
+      if (files.length) { e.preventDefault(); void addImages(files) }
+    }
+    window.addEventListener('paste', onPaste)
+    return () => window.removeEventListener('paste', onPaste)
   })
   const [seeding, setSeeding] = useState(false)
 
@@ -210,15 +236,15 @@ export default function NodePage() {
       )}
 
       {node && (
-        <section className={`panel p-4 sm:p-6 shadow-sm ${node.private ? 'ring-4 ring-amber-400' : ''}`}>
+        <section {...pageDrop.handlers} className={`panel p-4 sm:p-6 shadow-sm ${pageDrop.over ? 'ring-4 ring-[var(--primary)]' : node.private ? 'ring-4 ring-amber-400' : ''}`}>
           {node.private && <AdminOnlyBanner text="הכרטיסייה הזו נמצאת באזור הנעול. רק מנהלים רואים אותה ואת כל מה שבתוכה." />}
           <div className="flex flex-wrap items-start gap-3">
             <div className="text-4xl sm:text-5xl leading-none"><NodeIcon node={node} size={52} /></div>
-            <div className="flex-1 min-w-0">
+            <div className="flex-1 min-w-0" style={{ textAlign: node.style.align }}>
               {live
                 ? <h1 className="text-2xl sm:text-3xl font-bold"><InlineText value={node.title} placeholder="שם הכרטיסייה" onSave={(t) => { if (t.trim()) void mutateNode((n) => ({ ...n, title: t.trim() }), `שינוי שם ל"${t.trim()}"`) }} /></h1>
                 : <h1 className="text-2xl sm:text-3xl font-bold break-words">{node.title}</h1>}
-              {node.tags.length > 0 && <div className="flex flex-wrap gap-1.5 mt-2">{node.tags.map((t) => <TagChip key={t} tag={t} onClick={() => nav(`/tags/${encodeURIComponent(t)}`)} />)}</div>}
+              {node.tags.length > 0 && <div className="flex flex-wrap gap-1.5 mt-2" style={{ justifyContent: node.style.align === 'center' ? 'center' : node.style.align === 'left' ? 'flex-end' : undefined }}>{node.tags.map((t) => <TagChip key={t} tag={t} onClick={() => nav(`/tags/${encodeURIComponent(t)}`)} />)}</div>}
               <div className="text-xs opacity-50 mt-2">עודכן {timeAgo(node.updatedAt)} ע״י {nameOf(node.updatedBy)}</div>
             </div>
             <div className="flex flex-wrap gap-1">
@@ -226,6 +252,7 @@ export default function NodePage() {
                 onClick={() => setPrefs({ favorites: fav ? prefs.favorites.filter((f) => f !== node.id) : [...prefs.favorites, node.id] })}>
                 <Star size={20} className={fav ? 'fill-current' : ''} />
               </button>
+              {live && <AlignButtons label="כותרת" value={node.style.align} onChange={(align) => void mutateNode((n) => ({ ...n, style: { ...n.style, align } }), `יישור הכותרת של "${node.title}"`)} />}
               {editMode && <>
                 <button className="btn btn-primary" onClick={() => setEditor({ id: node.id, tab: 'content' })} disabled={!!lockedByOther}><Pencil size={17} />הגדרות הכרטיסייה (שם, אייקון, עיצוב)</button>
                 <button className="btn btn-soft" title="יוצר עותק מדויק ממש מתחת, ופותח אותו לעריכה" onClick={async () => {
@@ -243,7 +270,7 @@ export default function NodePage() {
             <div className="relative mt-4">
               <button className="btn btn-soft" onClick={() => setBulkStyle((v) => !v)}><Palette size={17} />עיצוב לכל הריבועים בבת אחת</button>
               {bulkStyle && <TileStyle className="absolute top-12 right-0" title="🎨 העיצוב יחול על כל הריבועים בדף הזה" onClose={() => setBulkStyle(false)}
-                onSave={(st) => { setBulkStyle(false); void blocksChange((bs) => bs.map((b) => ({ ...b, style: Object.keys(st).length ? { ...b.style, ...st } : {} })), `עיצוב כל הפריטים ב"${node.title}"`) }} />}
+                onSave={(st) => { setBulkStyle(false); void blocksChange((bs) => bs.map((b) => ({ ...b, ...(st.align ? alignBlock(b, st.align) : {}), style: Object.keys(st).length ? { ...b.style, ...st } : {} })), `עיצוב כל הפריטים ב"${node.title}"`) }} />}
             </div>
           )}
           {node.blocks.length > 0 && (
@@ -255,7 +282,8 @@ export default function NodePage() {
                   {node.blocks.map((b) => (
                     <SortableTile key={b.id} id={b.id} disabled={!editMode}
                       className={`relative min-w-0 ${editMode ? 'pt-14' : ''} ${b.type === 'heading' || node.style.blockLayout === 'list' ? '' : 'min-h-44'}`}
-                      style={node.style.blockLayout !== 'list' && (b.type === 'heading' || b.type === 'codes' || b.type === 'table' || b.type === 'video') ? { gridColumn: '1 / -1' } : undefined}>
+                      style={node.style.blockLayout !== 'list' && (b.type === 'heading' || b.type === 'guide' || b.type === 'codes' || b.type === 'table' || b.type === 'video') ? { gridColumn: '1 / -1' } : undefined}
+                      onImages={live && b.type !== 'guide' ? (files) => void addImages(files, b) : undefined}>
                       {(handle) => <>
                         {tileEdit(b.id, handle)}
                         <BlockView block={b} highlight={hl === b.id} onPatch={live ? patchBlock(b.id) : undefined}
@@ -275,7 +303,7 @@ export default function NodePage() {
                   {(Object.keys(BLOCK_LABELS) as BlockType[]).map((t) => (
                     <button key={t} className="btn btn-soft !min-h-10 text-sm" onClick={() => {
                       setAddOpen(false)
-                      void blocksChange((bs) => [...bs, { id: uid(), type: t, content: '', onClick: defaultClick(t), tags: [], ...(t === 'codes' || t === 'phones' ? { items: [{ id: uid(), title: '', code: '', note: '' }] } : {}) }], `הוספת פריט ל"${node.title}"`)
+                      void blocksChange((bs) => [...bs, newBlock(t)], `הוספת פריט ל"${node.title}"`)
                     }}>{BLOCK_ICONS[t]} {BLOCK_LABELS[t]}</button>
                   ))}
                   <button className="btn btn-soft !min-h-10 text-sm" onClick={() => setAddOpen(false)}>✕</button>
@@ -291,7 +319,7 @@ export default function NodePage() {
           {node.blocks.length === 0 && editMode && live && addOpen && (
             <div className="mt-3 flex flex-wrap gap-2">
               {(Object.keys(BLOCK_LABELS) as BlockType[]).map((t) => (
-                <button key={t} className="btn btn-soft !min-h-10 text-sm" onClick={() => { setAddOpen(false); void blocksChange((bs) => [...bs, { id: uid(), type: t, content: '', onClick: defaultClick(t), tags: [], ...(t === 'codes' || t === 'phones' ? { items: [{ id: uid(), title: '', code: '', note: '' }] } : {}) }], `הוספת פריט ל"${node.title}"`) }}>{BLOCK_ICONS[t]} {BLOCK_LABELS[t]}</button>
+                <button key={t} className="btn btn-soft !min-h-10 text-sm" onClick={() => { setAddOpen(false); void blocksChange((bs) => [...bs, newBlock(t)], `הוספת פריט ל"${node.title}"`) }}>{BLOCK_ICONS[t]} {BLOCK_LABELS[t]}</button>
               ))}
             </div>
           )}
@@ -353,10 +381,11 @@ export default function NodePage() {
 }
 
 /** ריבוע שאפשר לגרור (רק במצב עריכה) – הגרירה מתחילה מכפתור הגרירה בפס */
-function SortableTile({ id, disabled, className, style, children }: { id: string; disabled: boolean; className: string; style?: CSSProperties; children: (handle?: Record<string, unknown>) => ReactNode }) {
+function SortableTile({ id, disabled, className, style, onImages, children }: { id: string; disabled: boolean; className: string; style?: CSSProperties; onImages?: (files: File[]) => void; children: (handle?: Record<string, unknown>) => ReactNode }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id, disabled })
+  const { over, handlers } = useImageDrop((files) => onImages?.(files), !!onImages)
   return (
-    <div ref={setNodeRef} className={className} style={{ ...style, transform: CSS.Translate.toString(transform), transition, zIndex: isDragging ? 30 : undefined, opacity: isDragging ? .85 : undefined }}>
+    <div ref={setNodeRef} {...handlers} className={`${className} ${over ? 'ring-4 ring-[var(--primary)] rounded-xl' : ''}`} style={{ ...style, transform: CSS.Translate.toString(transform), transition, zIndex: isDragging ? 30 : undefined, opacity: isDragging ? .85 : undefined }}>
       {children(disabled ? undefined : { ...attributes, ...listeners })}
     </div>
   )
@@ -370,6 +399,7 @@ function TileStyle({ block, onSave, onClose, className, title }: { block?: Block
     <div className={`${className ?? 'absolute top-14 right-2'} z-30 w-[min(340px,calc(100vw-2rem))] panel shadow-2xl ring-1 ring-black/10 dark:ring-white/10 p-4 space-y-3`} onClick={(e) => e.stopPropagation()}>
       {title && <div className="font-semibold">{title}</div>}
       <div className="rounded-lg p-3 text-sm font-medium" style={{ background: st.bg || undefined, color: st.color || undefined, border: st.border ? `${st.borderWidth ?? 2}px solid ${st.border}` : '1px dashed rgb(128 128 128 / .4)', borderRadius: st.radius ?? 12 }}>תצוגה מקדימה</div>
+      <AlignButtons label="יישור" value={st.align} onChange={(align) => set({ align })} />
       <ColorField label="רקע" value={st.bg} onChange={(bg) => set({ bg: bg || undefined })} />
       <ColorField label="צבע טקסט" value={st.color} onChange={(color) => set({ color: color || undefined })} />
       <ColorField label="מסגרת" value={st.border} onChange={(border) => set({ border: border || undefined })} />

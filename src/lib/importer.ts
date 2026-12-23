@@ -9,7 +9,7 @@ import { childrenOf, nextOrder, type NodeMap } from './tree'
 import { createNodeOp, newTagOps, updateNodeOp } from './ops'
 import { makeNode, type Actor } from './data'
 import { normTag, uid } from './util'
-import { defaultClick } from '../components/BlockEditor'
+import { defaultClick } from './blocks'
 
 export interface ImportBlock {
   type: Block['type']
