@@ -1,7 +1,8 @@
 /** מסך ייצוא: בחירת היקף (הכל / קטגוריה) ופורמט */
 import { useMemo, useState } from 'react'
-import { FileSpreadsheet, FileText, FileDown, Database } from 'lucide-react'
+import { FileSpreadsheet, FileText, FileDown, Database, Download } from 'lucide-react'
 import { useStore } from '../state/store'
+import { PageTitle } from '../components/ui'
 import { childrenOf } from '../lib/tree'
 import { exportExcel, exportPdf, exportWord, flattenTree, download, fileDate } from '../lib/exporter'
 import { exportAll } from '../lib/data'
@@ -29,8 +30,8 @@ export default function Export() {
   }
 
   return (
-    <div className="space-y-5 max-w-4xl">
-      <h1 className="on-page text-2xl font-bold">ייצוא המידע</h1>
+    <div className="space-y-5 max-w-4xl mx-auto">
+      <PageTitle icon={<Download size={22} />} sub="הורדת המידע כקובץ">ייצוא המידע</PageTitle>
       <div className="panel p-4 shadow-sm flex flex-wrap items-center gap-3">
         <span className="font-medium">מה לייצא:</span>
         <select className="input !w-auto" value={root} onChange={(e) => setRoot(e.target.value)}>

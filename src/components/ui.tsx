@@ -24,7 +24,7 @@ export function Modal({ open, onClose, title, children, wide, footer }: {
       <div
         className={`panel w-full ${wide ? 'sm:max-w-4xl' : 'sm:max-w-lg'} max-h-[92dvh] flex flex-col shadow-2xl rounded-b-none sm:rounded-b-[var(--radius)]`}
         onMouseDown={(e) => e.stopPropagation()}
-        role="dialog"
+        role="dialog" aria-modal="true" aria-label={typeof title === 'string' ? title : undefined}
       >
         <div className="flex items-center justify-between gap-2 px-4 py-3 border-b border-black/10 dark:border-white/10">
           <div className="font-semibold text-lg truncate">{title}</div>
@@ -110,13 +110,23 @@ export function ColorField({ label, value, onChange }: { label: string; value?: 
       <div className="flex flex-wrap gap-1.5 items-center">
         {SWATCHES.map((c) => (
           <button
-            key={c || 'none'} type="button" onClick={() => onChange(c)} title={c || 'ברירת מחדל'}
-            className={`w-7 h-7 rounded-full border border-black/15 ${value === c || (!value && !c) ? 'ring-2 ring-offset-1 ring-[var(--primary)]' : ''}`}
+            key={c || 'none'} type="button" onClick={() => onChange(c)} title={c || 'ברירת מחדל'} aria-label={`${label}: ${c || 'ברירת מחדל'}`} aria-pressed={(value || '') === c}
+            className={`w-8 h-8 rounded-full border border-black/15 ${value === c || (!value && !c) ? 'ring-2 ring-offset-1 ring-[var(--primary)]' : ''}`}
             style={{ background: c || 'repeating-conic-gradient(#ccc 0 25%, #fff 0 50%) 50% / 10px 10px' }}
           />
         ))}
         <input type="color" value={value || '#4f46e5'} onChange={(e) => onChange(e.target.value)} className="w-9 h-8 rounded cursor-pointer bg-transparent" aria-label={label} />
       </div>
+    </div>
+  )
+}
+
+/** כותרת אחידה לכל עמוד: אייקון, שם, ומשפט הסבר */
+export function PageTitle({ icon, children, sub }: { icon: ReactNode; children: ReactNode; sub?: ReactNode }) {
+  return (
+    <div className="on-page flex items-center gap-3">
+      <span aria-hidden className="shrink-0 w-11 h-11 rounded-xl bg-[var(--primary)]/12 text-primary flex items-center justify-center">{icon}</span>
+      <div className="min-w-0"><h1 className="page-title">{children}</h1>{sub && <p className="text-sm opacity-80">{sub}</p>}</div>
     </div>
   )
 }
@@ -143,8 +153,8 @@ export function Range({ label, value, min, max, step = 1, onChange, unit = '' }:
 
 export function Empty({ icon, text, children }: { icon: string; text: string; children?: ReactNode }) {
   return (
-    <div className="on-page !mx-auto text-center py-14">
-      <div className="text-5xl mb-3">{icon}</div>
+    <div className="on-page !mx-auto text-center !py-12">
+      <div aria-hidden className="mx-auto mb-4 w-20 h-20 rounded-full bg-[var(--primary)]/10 flex items-center justify-center text-4xl">{icon}</div>
       <div className="mb-4">{text}</div>
       {children}
     </div>

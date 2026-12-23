@@ -6,16 +6,18 @@ import { CSS } from '@dnd-kit/utilities'
 import { InlineText } from '../components/Inline'
 import { BLOCK_ICONS, BLOCK_LABELS, hasCopyBtn } from '../components/BlockView'
 import TileMore, { type TileAction } from '../components/TileMore'
+import { openSearchPanel } from '../components/TopBar'
 import NodePicker from '../components/NodePicker'
 import { RICH_TYPES, WIDE_TYPES, alignBlock, copyBlock, newBlock } from '../lib/blocks'
 import { AlignButtons, imagesIn, useImageDrop, useUpload } from '../components/Img'
 import type { BlockPatch } from '../components/Guide'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { ChevronLeft, ChevronRight, ClipboardCopy, Copy, Ellipsis, FolderInput, GripVertical, Lock, Palette, Pencil, Plus, Settings2, Star, Trash2 } from 'lucide-react'
+import { ChevronLeft, ChevronRight, ClipboardCopy, Copy, Ellipsis, FolderInput, GripVertical, Lock, Palette, Pencil, Plus, Search, Settings2, Star, Trash2 } from 'lucide-react'
 import { useStore } from '../state/store'
 import { useAuth } from '../state/auth'
 import { childrenOf, isVisible, pathTo } from '../lib/tree'
 import CardGrid from '../components/CardGrid'
+import { usePackedGrid } from '../components/hooks'
 import BlockView from '../components/BlockView'
 import NodeEditor, { SingleBlockEditor, SingleCodeEditor } from '../components/NodeEditor'
 import MoveDialog from '../components/MoveDialog'
@@ -48,15 +50,36 @@ export function Breadcrumbs({ id }: { id: string | null }) {
   const path = id ? pathTo(nodes, id) : []
   return (
     <nav className="on-page flex items-center gap-1 text-sm overflow-x-auto scrollbar-thin whitespace-nowrap py-1" aria-label="נתיב ניווט">
-      <Link to="/" className="opacity-80 hover:opacity-100 px-1">🏠 בית</Link>
+      <Link to="/" className="opacity-80 hover:opacity-100 hover:underline px-1 py-2">🏠 בית</Link>
       {path.map((p, i) => (
         <span key={p.id} className="flex items-center gap-1">
           <ChevronLeft size={14} className="opacity-75" />
           {i === path.length - 1 ? <span className="font-semibold px-1">{p.icon} {p.title}</span>
-            : <Link to={`/n/${p.id}`} className="opacity-80 hover:opacity-100 px-1">{p.icon} {p.title}</Link>}
+            : <Link to={`/n/${p.id}`} className="opacity-80 hover:opacity-100 hover:underline px-1 py-2">{p.icon} {p.title}</Link>}
         </span>
       ))}
     </nav>
+  )
+}
+
+/** ראש דף הבית: ברכה, כמה מידע יש, ובטלפון גם שדה חיפוש גדול (בתפריט העליון יש שם רק אייקון) */
+function HomeHero() {
+  const { nodes } = useStore()
+  const { actor } = useAuth()
+  const total = useMemo(() => [...nodes.values()].filter((n) => isVisible(nodes, n)), [nodes])
+  const items = total.reduce((s, n) => s + n.blocks.length, 0)
+  const h = new Date().getHours()
+  const hello = h >= 5 && h < 12 ? 'בוקר טוב' : h >= 12 && h < 18 ? 'צהריים טובים' : 'ערב טוב'
+  return (
+    <section className="panel shadow-sm p-4 sm:px-6 flex flex-col gap-4">
+      <div className="min-w-0">
+        <h1 className="page-title break-words">{hello}{actor?.name ? `, ${actor.name.split(' ')[0]}` : ''}</h1>
+        <p className="text-sm opacity-80 mt-1">{total.length ? `${total.length} כרטיסיות ו-${items} פריטי מידע במאגר` : 'כאן יופיע כל המידע של העסק'}</p>
+      </div>
+      <button type="button" onClick={openSearchPanel} className="input sm:hidden !min-h-12 flex items-center gap-3 text-start hover:border-[var(--primary-text)] transition-colors">
+        <Search size={20} className="shrink-0 text-primary" /><span className="truncate opacity-80">מה מחפשים? קוד, דגם, טלפון…</span>
+      </button>
+    </section>
   )
 }
 
@@ -241,6 +264,7 @@ export default function NodePage() {
   const kids = useMemo(() => childrenOf(nodes, nodeId), [nodes, nodeId])
   const pinned = useMemo(() => (nodeId ? [] : [...nodes.values()].filter((n) => n.pinned && isVisible(nodes, n))), [nodes, nodeId])
   const lock = nodeId ? locks[nodeId] : undefined
+  const tilesRef = usePackedGrid<HTMLDivElement>(node?.style.blockLayout !== 'list', editMode ? 20 : 12)
   const lockedByOther = lock && lock.uid !== actor?.uid && lock.expiresAt > Date.now()
   const pendingHere = pending.filter((p) => p.ops.some((o) => o.id === nodeId || (o.after as { parentId?: string } | null)?.parentId === nodeId))
 
@@ -261,7 +285,7 @@ export default function NodePage() {
 
   return (
     <div className="space-y-5">
-      <Breadcrumbs id={nodeId} />
+      {nodeId ? <Breadcrumbs id={nodeId} /> : <HomeHero />}
 
       {!nodeId && <ContentUpdates />}
       {!nodeId && editMode && isAdmin && (
@@ -312,11 +336,11 @@ export default function NodePage() {
             <DndContext sensors={sensors} collisionDetection={closestCenter}
               onDragEnd={(e: DragEndEvent) => { if (e.over && e.active.id !== e.over.id) void blocksChange((bs) => arrayMove(bs, bs.findIndex((x) => x.id === e.active.id), bs.findIndex((x) => x.id === e.over!.id)), `סידור פריטים ב"${node.title}"`) }}>
               <SortableContext items={node.blocks.map((b) => b.id)} strategy={node.style.blockLayout === 'list' ? verticalListSortingStrategy : rectSortingStrategy}>
-                <div className={node.style.blockLayout === 'list' ? `mt-5 ${editMode ? 'space-y-5' : 'space-y-3'}` : `mt-5 grid ${editMode ? 'gap-x-3 gap-y-5' : 'gap-3'}`}
+                <div ref={tilesRef} className={node.style.blockLayout === 'list' ? `mt-5 ${editMode ? 'space-y-5' : 'space-y-3'}` : 'mt-5 grid pack-grid gap-x-3'}
                   style={node.style.blockLayout === 'list' ? undefined : { gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 300px), 1fr))' }}>
                   {node.blocks.map((b) => (
                     <SortableTile key={b.id} id={b.id} disabled={!editMode}
-                      className={`relative min-w-0 flex flex-col ${node.style.blockLayout !== 'list' && b.style?.span === 2 ? 'md:col-span-2' : ''} ${b.collapsed && !live || b.type === 'heading' || node.style.blockLayout === 'list' ? '' : 'min-h-44'}`}
+                      className={`relative min-w-0 flex flex-col ${node.style.blockLayout !== 'list' && b.style?.span === 2 ? 'md:col-span-2' : ''}`}
                       style={node.style.blockLayout !== 'list' && (b.style?.span ?? (WIDE_TYPES.includes(b.type) ? 'full' : 1)) === 'full' ? { gridColumn: '1 / -1' } : undefined}
                       onImages={live && b.type !== 'guide' ? (files) => void addImages(files, b) : undefined}>
                       {(handle) => <>
@@ -380,7 +404,7 @@ export default function NodePage() {
       )}
 
       <section>
-        {(kids.length > 0 || editMode) && node && <h2 className="on-page font-semibold mb-2">תתי-כרטיסיות</h2>}
+        {(kids.length > 0 || editMode) && node && <h2 className="on-page font-semibold text-lg mb-2">תתי-כרטיסיות</h2>}
         {kids.length > 0 && <CardGrid parentId={nodeId} columns={childCols} onEdit={(i, tab) => setEditor({ id: i, tab })} onMove={setMoving} />}
         {editMode && (
           <button className="mt-3 w-full sm:w-auto btn btn-soft on-page border-2 border-dashed border-black/15 dark:border-white/15" onClick={() => setEditor({ parentId: nodeId })}>

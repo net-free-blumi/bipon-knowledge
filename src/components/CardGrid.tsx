@@ -5,7 +5,7 @@
  *  – גרירה לפס "העבר אל" שמופיע למעלה בזמן גרירה → העברה לרמה עליונה יותר
  *  – ידית שינוי גודל בפינת הכרטיסייה (מצב עריכה)
  */
-import { useMemo, useRef, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import {
   DndContext, DragOverlay, PointerSensor, TouchSensor, useDraggable, useDroppable, useSensor, useSensors, pointerWithin,
@@ -24,7 +24,7 @@ import { InlineText } from './Inline'
 import { AlignButtons } from './Img'
 import { childrenOf, pathTo } from '../lib/tree'
 import { duplicateOps, moveOps, reorderOps, softDeleteOps, updateNodeOp } from '../lib/ops'
-import { useCols, useWidth } from './hooks'
+import { useCols, usePackedGrid, useWidth } from './hooks'
 import { legible, textOn } from '../lib/contrast'
 import { useCardColor } from './surface'
 import { revealElement } from '../lib/util'
@@ -41,7 +41,7 @@ function pointerOf(e: DragMoveEvent | DragEndEvent): { x: number; y: number } | 
   const y0 = t ? t.clientY : ev.clientY
   return { x: x0 + e.delta.x, y: y0 + e.delta.y }
 }
-const SHADOWS = { none: 'none', sm: '0 1px 3px rgb(0 0 0 / .08), 0 1px 2px rgb(0 0 0 / .06)', md: '0 6px 16px rgb(0 0 0 / .12)', lg: '0 14px 34px rgb(0 0 0 / .2)' }
+const SHADOWS = { none: 'none', sm: '0 1px 2px rgb(15 23 42 / .06), 0 4px 12px rgb(15 23 42 / .05)', md: '0 6px 16px rgb(0 0 0 / .12)', lg: '0 14px 34px rgb(0 0 0 / .2)' }
 
 export default function CardGrid({ parentId, onEdit, onMove, columns }: {
   parentId: string | null
@@ -54,7 +54,9 @@ export default function CardGrid({ parentId, onEdit, onMove, columns }: {
   const cols = useCols(columns)
   const [activeId, setActiveId] = useState<string | null>(null)
   const [target, setTarget] = useState<{ id: string; zone: Zone } | null>(null)
-  const gridRef = useRef<HTMLDivElement>(null)
+  // כרטיסייה שמציגה את התוכן שלה יכולה להיות ארוכה מאוד; השכנות שלה לא צריכות להימתח איתה
+  const packed = items.some((n) => n.style.showContent && n.blocks.length > 0)
+  const gridRef = usePackedGrid<HTMLDivElement>(packed, theme.gap)
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 8 } }),
     useSensor(TouchSensor, { activationConstraint: { delay: 220, tolerance: 8 } }),
@@ -126,9 +128,9 @@ export default function CardGrid({ parentId, onEdit, onMove, columns }: {
           <span className="text-xs opacity-75 self-center">או שחררו במרכז כרטיסייה כדי להכניס אותה לתוכה</span>
         </div>
       )}
-      <div ref={gridRef} className="grid" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, gap: theme.gap, gridAutoRows: `minmax(${theme.cardMinHeight}px, auto)`, gridAutoFlow: 'dense' }}>
+      <div ref={gridRef} className={`grid ${packed ? 'pack-grid' : ''}`} style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, gap: theme.gap, gridAutoRows: `minmax(${theme.cardMinHeight}px, auto)`, gridAutoFlow: 'dense' }}>
         {items.map((n) => (
-          <Card key={n.id} node={n} cols={cols} gridRef={gridRef} editMode={editMode} dragging={activeId === n.id}
+          <Card key={n.id} node={n} cols={cols} packed={packed} gridRef={gridRef} editMode={editMode} dragging={activeId === n.id}
             target={target?.id === n.id ? target.zone : null} onEdit={onEdit} onMove={onMove} onResize={resize} />
         ))}
       </div>
@@ -153,6 +155,7 @@ function CardFace({ node, overlay, onRename }: { node: KNode; overlay?: boolean;
   // מעל תמונה יש הכהיה, לכן הטקסט נבדק מול רקע כהה
   const color = st.bgImage ? legible(st.color || '#ffffff', '#2b2b2b') : textOn(st.color, st.bg, card) ?? 'var(--card-fg)'
   const preview = node.blocks.find((b) => b.type === 'code' || b.type === 'copy')
+  const info = [kids && (kids === 1 ? 'תת-כרטיסייה אחת' : `${kids} תתי-כרטיסיות`), node.blocks.length && (node.blocks.length === 1 ? 'פריט אחד' : `${node.blocks.length} פריטים`)].filter(Boolean).join(' · ')
   return (
     <div data-own-color={st.bg || st.bgImage || st.color ? '' : undefined} className="h-full w-full flex flex-col justify-between relative overflow-hidden"
       style={{
@@ -161,7 +164,7 @@ function CardFace({ node, overlay, onRename }: { node: KNode; overlay?: boolean;
           : st.bg || card,
         color,
         borderRadius: st.radius ?? theme.radius,
-        border: node.private ? '3px dashed #f59e0b' : st.border ? `2px solid ${st.border}` : '1px solid rgb(0 0 0 / .06)',
+        border: node.private ? '3px dashed #f59e0b' : st.border ? `2px solid ${st.border}` : '1px solid var(--line)',
         boxShadow: SHADOWS[overlay ? 'lg' : st.shadow || theme.shadow],
         padding: st.padding ?? 16,
         textAlign: st.align,
@@ -170,20 +173,22 @@ function CardFace({ node, overlay, onRename }: { node: KNode; overlay?: boolean;
       {node.private && (
         <div className="absolute top-0 inset-x-0 bg-amber-400 text-amber-950 text-[11px] font-bold text-center py-0.5">🔒 מנהלים בלבד – עובדים לא רואים</div>
       )}
-      <div className={`text-3xl sm:text-4xl leading-none mb-2 relative ${node.private ? 'mt-4' : ''} ${st.bgImage ? 'rounded-2xl bg-black/55 backdrop-blur-sm p-2 shadow-lg ring-1 ring-white/20' : ''}`}><NodeIcon node={node} size={40} /></div>
+      <div className={`text-3xl leading-none mb-3 relative w-14 h-14 rounded-2xl flex items-center justify-center shrink-0 ${node.private ? 'mt-4' : ''} ${st.bgImage ? 'bg-black/55 backdrop-blur-sm shadow-lg ring-1 ring-white/20' : st.bg ? 'bg-[color-mix(in_srgb,currentColor_14%,transparent)]' : 'bg-[var(--primary)]/10 dark:bg-white/10'}`}><NodeIcon node={node} size={40} /></div>
       <div className="min-w-0 w-full" style={st.bgImage ? { textShadow: '0 1px 3px rgb(0 0 0 / .9)' } : undefined}>
         {onRename
           ? <div className="font-semibold leading-tight" style={{ fontSize: st.titleSize ?? 18 }} onClick={(e) => e.stopPropagation()} onPointerDown={(e) => e.stopPropagation()}>
               <InlineText value={node.title} placeholder="שם" onSave={(t) => { if (t.trim()) onRename(t.trim()) }} /></div>
           : <div className="font-semibold leading-tight break-words" style={{ fontSize: st.titleSize ?? 18 }}>{node.title}</div>}
-        {preview && !st.showContent && <div dir="ltr" className="font-mono text-sm opacity-80 truncate mt-1 text-left">{preview.content}</div>}
+        {preview && !st.showContent && (preview.type === 'code'
+          ? <div className="mt-1.5 truncate"><bdi dir="ltr" className="font-mono text-sm rounded-md px-1.5 py-0.5 bg-[color-mix(in_srgb,currentColor_9%,transparent)]">{preview.content}</bdi></div>
+          : <div dir="auto" className="text-sm opacity-80 truncate mt-1">{preview.content}</div>)}
         {st.showContent && node.blocks.length > 0 && (
           <div className={`mt-2 space-y-2 w-full text-start cursor-auto on-card rounded-xl ${st.bg || st.bgImage ? 'p-2' : ''}`} style={{ textShadow: 'none' }} onClick={(e) => e.stopPropagation()}>
             {node.blocks.map((b) => <BlockView key={b.id} block={b} />)}
           </div>
         )}
         <div className="text-xs mt-1 flex flex-wrap items-center gap-1.5" style={{ justifyContent: st.align === 'center' ? 'center' : st.align === 'left' ? 'flex-end' : undefined }}>
-          <span className="opacity-75">{kids > 0 && `${kids} תתי-כרטיסיות`}{kids > 0 && node.blocks.length > 0 && ' · '}{node.blocks.length > 0 && `${node.blocks.length} פריטים`}</span>
+          {info && <span className="opacity-75">{info}</span>}
           {node.pinned && <Pin size={13} className="opacity-80" />}
           {fav && <Star size={13} className="fill-current opacity-80" />}
           {lockActive && <span className="flex items-center gap-1 bg-amber-400 text-amber-950 rounded-full px-1.5 py-0.5"><Lock size={11} />{lock.name.split(' ')[0]}</span>}
@@ -193,8 +198,8 @@ function CardFace({ node, overlay, onRename }: { node: KNode; overlay?: boolean;
   )
 }
 
-function Card({ node, cols, gridRef, editMode, dragging, target, onEdit, onMove, onResize }: {
-  node: KNode; cols: number; gridRef: React.RefObject<HTMLDivElement | null>; editMode: boolean; dragging: boolean; target: Zone | null
+function Card({ node, cols, packed, gridRef, editMode, dragging, target, onEdit, onMove, onResize }: {
+  node: KNode; cols: number; packed: boolean; gridRef: React.RefObject<HTMLDivElement | null>; editMode: boolean; dragging: boolean; target: Zone | null
   onEdit: (id: string, tab?: 'content' | 'details' | 'design') => void; onMove: (id: string) => void
   onResize: (n: KNode, c: number, r: number) => void
 }) {
@@ -207,7 +212,9 @@ function Card({ node, cols, gridRef, editMode, dragging, target, onEdit, onMove,
   const phone = useWidth() < 640
   const [imgDrop, setImgDrop] = useState(false)
   const [preview, setPreview] = useState<{ c: number; r: number } | null>(null)
-  const colSpan = Math.min(preview?.c ?? node.style.colSpan ?? 1, cols)
+  // בטלפון כרטיסייה שמציגה תוכן מקבלת את כל הרוחב, אחרת התוכן נדחס
+  const full = phone && node.style.showContent && node.blocks.length > 0 && !preview
+  const colSpan = full ? cols : Math.min(preview?.c ?? node.style.colSpan ?? 1, cols)
   const rowSpan = preview?.r ?? node.style.rowSpan ?? 1
 
   const startResize = (e: React.PointerEvent) => {
@@ -265,8 +272,8 @@ function Card({ node, cols, gridRef, editMode, dragging, target, onEdit, onMove,
 
   return (
     <div id={`c-${node.id}`} ref={(el) => { drop.setNodeRef(el); drag.setNodeRef(el) }}
-      className={`relative group min-w-0 transition-[outline] ${dragging ? 'opacity-30' : ''} ${target === 'into' ? 'outline-4 outline-dashed outline-[var(--primary)] outline-offset-2 rounded-[var(--radius)]' : ''}`}
-      style={{ gridColumn: `span ${colSpan}`, gridRow: `span ${rowSpan}` }}
+      className={`relative group min-w-0 ${packed ? 'flex' : ''} transition-[outline] ${dragging ? 'opacity-30' : ''} ${target === 'into' ? 'outline-4 outline-dashed outline-[var(--primary)] outline-offset-2 rounded-[var(--radius)]' : ''}`}
+      style={{ gridColumn: `span ${colSpan}`, ...(packed ? { minHeight: rowSpan * theme.cardMinHeight + (rowSpan - 1) * theme.gap } : { gridRow: `span ${rowSpan}` }) }}
       onDragOver={(e) => { if (editMode && e.dataTransfer.types.includes('Files')) { e.preventDefault(); setImgDrop(true) } }}
       onDragLeave={() => setImgDrop(false)}
       onDrop={async (e) => {
@@ -285,7 +292,7 @@ function Card({ node, cols, gridRef, editMode, dragging, target, onEdit, onMove,
       {imgDrop && <div className="absolute inset-0 z-20 rounded-[var(--radius)] border-4 border-dashed border-[var(--primary)] bg-[var(--primary)]/20 flex flex-col items-center justify-center text-sm font-bold text-white pointer-events-none" style={{ textShadow: '0 1px 3px #000' }}><span>⬆ למעלה = אייקון</span><span>באמצע/למטה = רקע</span></div>}
       {target === 'before' && <div className="absolute -right-2 top-0 bottom-0 w-1 rounded bg-[var(--primary)] z-10" />}
       {target === 'after' && <div className="absolute -left-2 top-0 bottom-0 w-1 rounded bg-[var(--primary)] z-10" />}
-      <div role="link" tabIndex={0} className={`block w-full h-full text-start rounded-[var(--radius)] cursor-pointer ${node.style.showContent ? '' : 'hover:-translate-y-0.5'} transition-transform focus-visible:outline-2 focus-visible:outline-[var(--primary)]`}
+      <div role="link" tabIndex={0} className={`block w-full min-w-0 ${packed ? '' : 'h-full'} text-start rounded-[var(--radius)] cursor-pointer ${node.style.showContent ? '' : 'hover:-translate-y-0.5 hover:shadow-lg'} transition-[transform,box-shadow] focus-visible:outline-2 focus-visible:outline-[var(--primary)]`}
         onClick={() => nav(`/n/${node.id}`)} onKeyDown={(e) => { if (e.key === 'Enter' && e.target === e.currentTarget) nav(`/n/${node.id}`) }}>
         <CardFace node={node} onRename={editMode && isAdmin ? (t) => void change([updateNodeOp(node, { ...node, title: t })], `שינוי שם ל"${t}"`, 'edit') : undefined} />
       </div>

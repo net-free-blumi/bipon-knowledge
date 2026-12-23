@@ -7,7 +7,8 @@ import { useAuth } from '../state/auth'
 import { importAll, removeUser, setUserName, setUserRole, setUserStatus, upsertUser } from '../lib/data'
 import { forceReleaseLock } from '../lib/realtime'
 import type { AppUser } from '../lib/types'
-import { Avatar, Empty } from '../components/ui'
+import { ShieldCheck } from 'lucide-react'
+import { Avatar, Empty, PageTitle } from '../components/ui'
 import { AdminOnlyBanner } from './NodePage'
 import { buildImportOps, isImportFile } from '../lib/importer'
 import { formatTime, timeAgo } from '../lib/util'
@@ -75,9 +76,9 @@ export default function Users() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 max-w-5xl mx-auto">
       <AdminOnlyBanner text="המסך הזה מוצג רק למנהלים." />
-      <h1 className="on-page text-2xl font-bold">ניהול משתמשים</h1>
+      <PageTitle icon={<ShieldCheck size={22} />} sub="מי נכנס לאתר ומה מותר לו">ניהול משתמשים</PageTitle>
       <section className="panel p-4 shadow-sm">
         <h2 className="font-semibold mb-3">הוספת עובד מורשה</h2>
         <div className="flex flex-col sm:flex-row gap-2">
@@ -101,7 +102,7 @@ export default function Users() {
                   <NameEdit value={nameOf(u.email) !== u.email ? nameOf(u.email) : u.name} onSave={(n) => setUserName(u.email, n).then(() => toast('השם נשמר ✓')).catch(() => toast('שמירת השם נכשלה', 'err'))} />
                   {isMain && '👑'} {u.status === 'blocked' && <span className="text-danger text-xs">(חסום)</span>}
                 </div>
-                <div className="text-xs opacity-75 truncate" dir="ltr">{u.email}</div>
+                <div className="text-xs opacity-75 truncate"><bdi dir="ltr">{u.email}</bdi></div>
                 <div className="text-xs opacity-75">{p?.online ? '🟢 מחובר עכשיו' : u.lastSeen ? `נראה ${timeAgo(u.lastSeen)}` : 'עוד לא נכנס'} · נוסף {formatTime(u.addedAt)}</div>
               </div>
               {!isMain && (
@@ -124,7 +125,7 @@ export default function Users() {
         {activeLocks.length === 0 && <div className="text-sm opacity-75">אין כרגע נעילות</div>}
         {activeLocks.map(([nid, l]) => (
           <div key={nid} className="flex items-center gap-2 py-2 text-sm flex-wrap">
-            <span className="flex-1">{nodes.get(nid)?.title ?? nid} – {l.name} {l.expiresAt < Date.now() && <span className="text-amber-600">(פג תוקף)</span>}</span>
+            <span className="flex-1">{nodes.get(nid)?.title ?? nid} – {l.name} {l.expiresAt < Date.now() && <span className="text-amber-800 dark:text-amber-300">(פג תוקף)</span>}</span>
             <button className="btn btn-soft" onClick={() => void forceReleaseLock(nid).then(() => toast('הנעילה שוחררה'))}>שחרור נעילה</button>
           </div>
         ))}

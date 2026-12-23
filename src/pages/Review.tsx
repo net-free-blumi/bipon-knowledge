@@ -5,13 +5,13 @@
  */
 import { useEffect, useState } from 'react'
 import { collection, onSnapshot, query, where } from 'firebase/firestore'
-import { Check, X } from 'lucide-react'
+import { Check, Inbox, X } from 'lucide-react'
 import { db } from '../lib/firebase'
 import { useStore } from '../state/store'
 import { useAuth } from '../state/auth'
 import { approveProposal, cancelProposal, findConflicts, markProposalSeen, rejectProposal } from '../lib/data'
 import type { Proposal } from '../lib/types'
-import { Avatar, Empty } from '../components/ui'
+import { Avatar, Empty, PageTitle } from '../components/ui'
 import { OpDiff } from '../components/Diff'
 import { AdminOnlyBanner } from './NodePage'
 import { formatTime } from '../lib/util'
@@ -66,13 +66,12 @@ export default function Review() {
   }
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-5 max-w-5xl mx-auto">
       {isAdmin && <AdminOnlyBanner text="אישור הצעות מוצג רק למנהלים. עובדים רואים כאן רק את ההצעות שלהם." />}
       <div className="flex items-center justify-between gap-2 flex-wrap">
-        <h1 className="on-page text-2xl font-bold">{isAdmin ? 'אישור הצעות שינוי' : 'ההצעות שלי'}</h1>
+        <PageTitle icon={<Inbox size={22} />} sub={isAdmin ? undefined : 'כל שינוי שלכם נשלח למנהל, ומופיע אצל כולם ברגע שהוא מאושר'}>{isAdmin ? 'אישור הצעות שינוי' : 'ההצעות שלי'}</PageTitle>
         {isAdmin && pending.length > 1 && <button className="btn btn-primary" onClick={approveAll}><Check size={18} />אישור הכל</button>}
       </div>
-      {!isAdmin && <p className="on-page text-sm">כל שינוי שאתם עושים נשלח למנהל לאישור, ומופיע אצל כולם ברגע שהוא מאושר.</p>}
 
       <section className="space-y-3">
         <h2 className="on-page font-semibold">ממתינות ({pending.length})</h2>
@@ -95,7 +94,7 @@ export default function Review() {
       </section>
 
       <section className="space-y-2">
-        <h2 className="on-page font-semibold">טופלו לאחרונה</h2>
+        {done.length > 0 && <h2 className="on-page font-semibold">טופלו לאחרונה</h2>}
         {done.map((p) => (
           <div key={p.id} className="panel px-4 py-3 shadow-sm flex items-center gap-2 text-sm flex-wrap">
             <span className="shrink-0">{STATUS[p.status]}</span>

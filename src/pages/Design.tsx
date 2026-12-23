@@ -6,7 +6,8 @@
 import { useEffect, useState } from 'react'
 import { useStore } from '../state/store'
 import { useAuth } from '../state/auth'
-import { ColorField, Range, Field } from '../components/ui'
+import { Palette } from 'lucide-react'
+import { ColorField, PageTitle, Range, Field } from '../components/ui'
 import type { ThemeSettings } from '../lib/types'
 import { defaultTheme } from '../lib/data'
 import { ImagePick } from '../components/NodeEditor'
@@ -36,8 +37,8 @@ export default function Design() {
   }
 
   return (
-    <div className="space-y-6 max-w-4xl">
-      <h1 className="on-page text-2xl font-bold">עיצוב ותצוגה</h1>
+    <div className="space-y-6 max-w-4xl mx-auto">
+      <PageTitle icon={<Palette size={22} />} sub="צבעים, תמונת רקע וגודל הכרטיסיות">עיצוב ותצוגה</PageTitle>
 
       <section className="panel p-4 shadow-sm space-y-4">
         <h2 className="font-semibold">👤 ההעדפות שלי <span className="text-xs font-normal opacity-75">(משפיע רק עליך)</span></h2>
