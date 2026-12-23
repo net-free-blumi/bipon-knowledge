@@ -29,17 +29,11 @@ interface Store {
   setEditMode: (v: boolean) => void
   dark: boolean
   locks: Record<string, LockInfo>
-  presence: Record<string, PresenceInfo>
-  connected: boolean
-  /** יש שינויים מקומיים שעוד לא אושרו בשרת */
-  pendingSync: boolean
   pending: Proposal[] // למנהל: כל הממתינות. לעובד: ההצעות שלו
   myUpdates: Proposal[] // לעובד: הצעות שנבדקו ולא נצפו
   search: SearchEngine
   searchVersion: number
-  saveState: SaveState
   toast: (text: string, kind?: Toast['kind']) => void
-  toasts: Toast[]
   /** שליחת שינוי (חי למנהל / הצעה לעובד) עם חיווי שמירה */
   change: (ops: ChangeOp[], summary: string, kind: string) => Promise<'live' | 'proposed' | 'error'>
   rootOf: (id: string) => string | null
@@ -47,6 +41,18 @@ interface Store {
 
 const Ctx = createContext<Store>(null as never)
 export const useStore = () => useContext(Ctx)
+
+/** מה שמשתנה כל הזמן (נוכחות, חיבור, חיווי שמירה, הודעות). נפרד מהשאר, כדי שעדכון כזה לא יצייר מחדש את כל הדף */
+interface Live {
+  presence: Record<string, PresenceInfo>
+  connected: boolean
+  /** יש שינויים מקומיים שעוד לא אושרו בשרת */
+  pendingSync: boolean
+  saveState: SaveState
+  toasts: Toast[]
+}
+const LiveCtx = createContext<Live>(null as never)
+export const useLive = () => useContext(LiveCtx)
 
 export function StoreProvider({ children }: { children: ReactNode }) {
   const { actor, isAdmin } = useAuth()
@@ -146,13 +152,15 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     return () => offs.forEach((f) => f())
   }, [actor])
 
-  // בניית אינדקס חיפוש (מושהה מעט כדי לא לבנות שוב ושוב בזמן טעינה)
+  // בניית אינדקס חיפוש. בזמן פנוי, כדי שלא תתקע את האנימציות של פתיחת הדף
   useEffect(() => {
-    const t = window.setTimeout(() => {
+    const build = () => {
       searchRef.current.rebuild(nodes, theme.synonyms)
       setSearchVersion((v) => v + 1)
-    }, 250)
-    return () => window.clearTimeout(t)
+    }
+    let idle = 0
+    const t = window.setTimeout(() => { if (window.requestIdleCallback) idle = window.requestIdleCallback(build, { timeout: 1500 }); else build() }, 300)
+    return () => { window.clearTimeout(t); if (idle) window.cancelIdleCallback(idle) }
   }, [nodes, theme.synonyms])
 
   const setPrefs = useCallback((p: Partial<UserPrefs>) => {
@@ -190,9 +198,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const motion = prefs.motion ?? !window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
   const value = useMemo<Store>(() => ({
-    ready, nodes, tags, theme, prefs, setPrefs, editMode, setEditMode, dark, motion, locks, presence, connected, pendingSync,
-    pending, myUpdates, search: searchRef.current, searchVersion, saveState, toast, toasts, change, rootOf,
-  }), [ready, nodes, tags, theme, prefs, setPrefs, editMode, dark, motion, locks, presence, connected, pendingSync, pending, myUpdates, searchVersion, saveState, toast, toasts, change, rootOf])
+    ready, nodes, tags, theme, prefs, setPrefs, editMode, setEditMode, dark, motion, locks,
+    pending, myUpdates, search: searchRef.current, searchVersion, toast, change, rootOf,
+  }), [ready, nodes, tags, theme, prefs, setPrefs, editMode, dark, motion, locks, pending, myUpdates, searchVersion, toast, change, rootOf])
+  const live = useMemo<Live>(() => ({ presence, connected, pendingSync, saveState, toasts }), [presence, connected, pendingSync, saveState, toasts])
 
-  return <Ctx.Provider value={value}>{children}</Ctx.Provider>
+  return <Ctx.Provider value={value}><LiveCtx.Provider value={live}>{children}</LiveCtx.Provider></Ctx.Provider>
 }

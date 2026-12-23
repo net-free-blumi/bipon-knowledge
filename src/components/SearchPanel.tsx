@@ -47,7 +47,7 @@ export default function SearchPanel({ onClose }: { onClose: () => void }) {
   }
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-md flex justify-center items-start sm:pt-16 fade-in" onMouseDown={onClose}>
+    <div className="fixed inset-0 z-50 bg-black/60 sm:bg-black/40 sm:backdrop-blur-md flex justify-center items-start sm:pt-16 fade-in" onMouseDown={onClose}>
       <div className="search-in relative panel w-full sm:max-w-2xl h-[100dvh] sm:h-auto sm:max-h-[80vh] flex flex-col shadow-2xl sm:rounded-[var(--radius)] rounded-none" onMouseDown={(e) => e.stopPropagation()}>
         <Orbit color="var(--primary)" width={3} />
         <div className="relative flex items-center gap-2 p-3 border-b border-black/10 dark:border-white/10">

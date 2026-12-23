@@ -34,10 +34,14 @@ export function usePackedGrid<T extends HTMLElement>(on: boolean, gap: number) {
   useLayoutEffect(() => {
     const grid = ref.current
     if (!on || !grid) return
-    const fit = (el: HTMLElement) => el.style.setProperty('--rows', String(Math.max(1, Math.ceil((el.offsetHeight + gap) / PACK_ROW))))
+    // קודם מודדים את כולם ורק אז כותבים, אחרת הדפדפן מסדר את הדף מחדש אחרי כל ריבוע
+    const fit = (els: HTMLElement[]) => {
+      const rows = els.map((el) => String(Math.max(1, Math.ceil((el.offsetHeight + gap) / PACK_ROW))))
+      els.forEach((el, i) => { if (el.style.getPropertyValue('--rows') !== rows[i]) el.style.setProperty('--rows', rows[i]) })
+    }
     const tiles = [...grid.children] as HTMLElement[]
-    tiles.forEach(fit)
-    const ro = new ResizeObserver((entries) => entries.forEach((e) => fit(e.target as HTMLElement)))
+    fit(tiles)
+    const ro = new ResizeObserver((entries) => fit(entries.map((e) => e.target as HTMLElement)))
     tiles.forEach((el) => ro.observe(el))
     return () => ro.disconnect()
   })

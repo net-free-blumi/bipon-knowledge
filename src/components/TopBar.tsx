@@ -5,7 +5,7 @@ import {
   ArrowRight, ArrowLeft, Home, Search, Eye, PenLine, Star, History, Users, Bell, Moon, Sun, LogOut, Palette, Tags, Trash2,
   ShieldCheck, Download, CloudOff, Check, Loader2, AlertTriangle, Inbox, Menu, Sparkles,
 } from 'lucide-react'
-import { useStore } from '../state/store'
+import { useLive, useStore } from '../state/store'
 import { useAuth } from '../state/auth'
 import { Avatar } from './ui'
 import { Orbit, themeSwap } from './Fx'
@@ -19,7 +19,8 @@ const OPEN_SEARCH = 'kb-open-search'
 export const openSearchPanel = () => window.dispatchEvent(new Event(OPEN_SEARCH))
 
 export default function TopBar() {
-  const { editMode, setEditMode, presence, pending, myUpdates, saveState, connected, pendingSync, prefs, setPrefs, dark, motion } = useStore()
+  const { editMode, setEditMode, pending, myUpdates, prefs, setPrefs, dark, motion } = useStore()
+  const { presence, connected, pendingSync, saveState } = useLive()
   const { actor, isAdmin, isViewer, logout } = useAuth()
   const nav = useNavigate()
   const loc = useLocation()
@@ -53,7 +54,7 @@ export default function TopBar() {
 
   return (
     <>
-      <header className="topbar sticky top-0 z-40 bg-[var(--card)]/95 text-[var(--card-fg)] [--primary-text:var(--primary-on-card)] backdrop-blur border-b border-black/5 dark:border-white/10" style={{ paddingTop: 'env(safe-area-inset-top)' }}>
+      <header className="topbar sticky top-0 z-40 bg-[var(--card)] text-[var(--card-fg)] [--primary-text:var(--primary-on-card)] border-b border-black/5 dark:border-white/10" style={{ paddingTop: 'env(safe-area-inset-top)' }}>
         <div className="max-w-[1800px] mx-auto flex items-center gap-1 px-2 sm:px-4 h-14">
           <button className="icon-btn" onClick={() => nav(-1)} aria-label="אחורה" title="אחורה"><ArrowRight size={20} /></button>
           <button className="icon-btn hidden sm:inline-flex" onClick={() => nav(1)} aria-label="קדימה" title="קדימה"><ArrowLeft size={20} /></button>
@@ -190,8 +191,7 @@ function Dropdown({ children, onClose }: { children: React.ReactNode; onClose: (
   }, [onClose])
   return (
     <>
-      {/* גובה מפורש: התפריט העליון מטושטש, ולכן inset-0 היה מכסה רק אותו ולחיצה בחוץ לא סגרה */}
-      <div className="fixed top-0 inset-x-0 h-dvh z-40" onClick={onClose} />
+      <div className="fixed inset-0 z-40" onClick={onClose} />
       <div className="absolute left-0 top-12 z-50 w-72 max-w-[calc(100vw-1rem)] max-h-[75vh] overflow-y-auto menu-in drop-in panel shadow-2xl border border-black/10 dark:border-white/10 text-sm py-1">{children}</div>
     </>
   )

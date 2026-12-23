@@ -1,5 +1,5 @@
 /** עמוד כרטיסייה (וגם דף הבית כש-id ריק): נתיב ניווט, תוכן, תתי-כרטיסיות, תגובות */
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { startTransition, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { DndContext, closestCenter, PointerSensor, TouchSensor, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core'
 import { SortableContext, arrayMove, rectSortingStrategy, verticalListSortingStrategy, useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
@@ -13,7 +13,7 @@ import NodePicker from '../components/NodePicker'
 import { RICH_TYPES, WIDE_TYPES, alignBlock, copyBlock, newBlock } from '../lib/blocks'
 import { AlignButtons, imagesIn, useImageDrop, useUpload } from '../components/Img'
 import type { BlockPatch } from '../components/Guide'
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useNavigationType, useParams, useSearchParams } from 'react-router-dom'
 import { ChevronLeft, ChevronRight, ClipboardCopy, Copy, Ellipsis, FolderInput, GripVertical, Lock, Palette, Pencil, Plus, Search, Settings2, Star, Trash2 } from 'lucide-react'
 import { useStore } from '../state/store'
 import { useAuth } from '../state/auth'
@@ -264,6 +264,17 @@ export default function NodePage() {
     return () => window.clearTimeout(t)
   }, [hl, node])
 
+  // כרטיסייה עמוסה: קודם מה שנראה במסך, והשאר מיד אחרי שהמעבר נגמר, כדי שהפתיחה לא תיתקע
+  const [shownTiles, setShownTiles] = useState<{ id: string | null; n: number }>({ id: null, n: 0 })
+  const navType = useNavigationType()
+  const tiles = shownTiles.id === nodeId ? shownTiles.n : 6
+  const partial = navType === 'PUSH' && !hl && !editMode && tiles < (node?.blocks.length ?? 0)
+  useEffect(() => {
+    if (!partial) return
+    const t = window.setTimeout(() => startTransition(() => setShownTiles({ id: nodeId, n: tiles + 6 })), tiles > 6 ? 60 : 550)
+    return () => window.clearTimeout(t)
+  }, [partial, nodeId, tiles])
+
   const kids = useMemo(() => childrenOf(nodes, nodeId), [nodes, nodeId])
   const pinned = useMemo(() => (nodeId ? [] : [...nodes.values()].filter((n) => n.pinned && isVisible(nodes, n))), [nodes, nodeId])
   const lock = nodeId ? locks[nodeId] : undefined
@@ -341,7 +352,7 @@ export default function NodePage() {
               <SortableContext items={node.blocks.map((b) => b.id)} strategy={node.style.blockLayout === 'list' ? verticalListSortingStrategy : rectSortingStrategy}>
                 <div ref={tilesRef} className={node.style.blockLayout === 'list' ? `mt-5 ${editMode ? 'space-y-5' : 'space-y-3'}` : 'mt-5 grid pack-grid gap-x-3'}
                   style={node.style.blockLayout === 'list' ? undefined : { gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 300px), 1fr))' }}>
-                  {node.blocks.map((b) => (
+                  {(partial ? node.blocks.slice(0, tiles) : node.blocks).map((b) => (
                     <SortableTile key={b.id} id={b.id} disabled={!editMode}
                       className={`rise wait relative min-w-0 flex flex-col ${node.style.blockLayout !== 'list' && b.style?.span === 2 ? 'md:col-span-2' : ''}`}
                       style={{ ...(node.style.blockLayout !== 'list' && (b.style?.span ?? (WIDE_TYPES.includes(b.type) ? 'full' : 1)) === 'full' ? { gridColumn: '1 / -1' } : {}) } as CSSProperties}
