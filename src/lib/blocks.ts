@@ -43,6 +43,23 @@ function clearAlign(html: string): string {
   return d.body.innerHTML
 }
 
+/** פריטים שתופסים שורה שלמה כברירת מחדל */
+export const WIDE_TYPES: BlockType[] = ['heading', 'guide', 'codes', 'table', 'video']
+export const SHADOWS = { none: 'none', md: '0 6px 16px rgb(0 0 0 / .14)', lg: '0 14px 34px rgb(0 0 0 / .28)' }
+
+/** סגנון המסגרת של פריט, משותף לכל הסוגים */
+export function frameStyle(st: NonNullable<Block['style']> = {}) {
+  return {
+    background: st.bg || undefined,
+    color: st.color || undefined,
+    textAlign: st.align,
+    zoom: st.zoom,
+    boxShadow: st.shadow && SHADOWS[st.shadow],
+    ...(st.border ? { border: `${st.borderWidth ?? 2}px solid ${st.border}` } : {}),
+    ...(st.radius != null ? { borderRadius: st.radius } : {}),
+  }
+}
+
 export const RICH_TYPES: BlockType[] = ['text', 'note', 'info', 'table']
 
 /** יישור של פריט שלם: כל הטקסטים והתמונות שבתוכו */

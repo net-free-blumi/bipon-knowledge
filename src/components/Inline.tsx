@@ -42,7 +42,7 @@ export function InlineText({ value, onSave, multiline, placeholder, className = 
       }}
       title="לחצו כדי לערוך"
       className={`inline-edit block w-full resize-none overflow-hidden bg-transparent outline-none rounded-md ${ltr ? 'text-left' : ''} ${className}`}
-      style={{ font: 'inherit', color: 'inherit', ...style }} />
+      style={style} />
   )
 }
 
