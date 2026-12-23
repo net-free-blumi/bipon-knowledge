@@ -30,8 +30,8 @@ button:not(:disabled), [role="button"], [role="link"], a[href], select, summary,
   filter: blur(var(--bg-blur, 0px)); }
 .has-bg-image body { background: var(--bg); }
 
-/* שדות עריכה במקום מקבלים את היישור של מה שהם נמצאים בו */
-@layer base { textarea.inline-edit { text-align: inherit; } }
+/* שדות עריכה במקום מקבלים את הפונט, הצבע והיישור של מה שהם נמצאים בו */
+@layer base { textarea.inline-edit { font: inherit; color: inherit; text-align: inherit; } }
 
 @layer components {
 .btn { display:inline-flex; align-items:center; gap:.4rem; justify-content:center; border-radius:.75rem; padding:.5rem .9rem; font-weight:500; min-height:40px; transition: background .15s, opacity .15s; cursor:pointer; user-select:none; }

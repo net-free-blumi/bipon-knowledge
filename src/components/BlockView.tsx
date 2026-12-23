@@ -1,11 +1,12 @@
 /** הצגת בלוק תוכן בודד, כולל התנהגות לחיצה עצמאית (העתקה / פתיחה / כלום) */
 import { useState } from 'react'
-import { Copy, ExternalLink, Phone, Eye, EyeOff, Info, StickyNote, Pencil, Trash2 } from 'lucide-react'
+import { ChevronDown, Copy, ExternalLink, Phone, Eye, EyeOff, Info, StickyNote, Pencil, Trash2 } from 'lucide-react'
 import type { Block, CodeItem } from '../lib/types'
 import { copyText, htmlToText, isSafeUrl, youtubeEmbed } from '../lib/util'
 import { useStore } from '../state/store'
 import { TagChip } from './ui'
 import { useNavigate } from 'react-router-dom'
+import { frameStyle } from '../lib/blocks'
 import { isImageRef } from '../lib/images'
 import { ImageAdd, Img, RichHtml } from './Img'
 import Guide, { type BlockPatch } from './Guide'
@@ -43,7 +44,26 @@ function plain(b: Block) {
 export type ItemAction = (kind: 'edit' | 'add' | 'dup' | 'del', itemId?: string) => void
 
 /** onPatch – עריכה חיה במקום (מנהל במצב עריכה): כל שינוי נשמר מיד */
-export default function BlockView({ block, highlight, onItemAction, onPatch }: { block: Block; highlight?: boolean; onItemAction?: ItemAction; onPatch?: (p: BlockPatch) => void }) {
+export default function BlockView(props: { block: Block; highlight?: boolean; onItemAction?: ItemAction; onPatch?: (p: BlockPatch) => void }) {
+  const { block: b, highlight, onPatch } = props
+  const [open, setOpen] = useState(false)
+  if (!b.collapsed || onPatch) return <OpenBlock {...props} />
+  // פריט סגור: רק כותרת, והתוכן נפתח מתחתיה. תוצאת חיפוש שמובילה אליו פותחת אותו
+  const shown = open || !!highlight
+  const name = b.title || (b.type === 'codes' || b.type === 'phones' ? b.content : plain(b).trim().split('\n')[0].slice(0, 60)) || BLOCK_LABELS[b.type]
+  return (
+    <div className="min-w-0 self-start">
+      <button type="button" aria-expanded={shown} onClick={(e) => { e.stopPropagation(); setOpen(!shown) }}
+        className={`w-full flex items-center gap-2 p-4 font-bold bg-black/[.04] dark:bg-white/[.06] border border-black/10 dark:border-white/10 rounded-xl ${shown ? 'mb-2' : ''}`} style={{ ...frameStyle(b.style), textAlign: undefined }}>
+        <span className="flex-1 min-w-0 break-words" style={{ textAlign: b.style?.align ?? 'start' }} dir="auto">{BLOCK_ICONS[b.type]} {name}</span>
+        <ChevronDown size={20} className={`shrink-0 transition-transform ${shown ? 'rotate-180' : ''}`} />
+      </button>
+      {shown && <OpenBlock {...props} />}
+    </div>
+  )
+}
+
+function OpenBlock({ block, highlight, onItemAction, onPatch }: { block: Block; highlight?: boolean; onItemAction?: ItemAction; onPatch?: (p: BlockPatch) => void }) {
   const { toast } = useStore()
   const nav = useNavigate()
   const b = block
@@ -59,8 +79,7 @@ export default function BlockView({ block, highlight, onItemAction, onPatch }: {
   // בקישור – רק הקישור עצמו פותח את האתר, לא כל הריבוע
   const E = !!onPatch
   const clickable = !E && (b.onClick === 'copy' || (b.onClick === 'open' && isSafeUrl(b.url) && b.type !== 'link' && !isImageRef(b.url)))
-  const wrapStyle: React.CSSProperties = { background: st.bg || undefined, color: st.color || undefined, textAlign: st.align,
-    ...(st.border ? { border: `${st.borderWidth ?? 2}px solid ${st.border}` } : {}), ...(st.radius != null ? { borderRadius: st.radius } : {}) }
+  const wrapStyle: React.CSSProperties = frameStyle(st)
 
   if (b.type === 'codes') return <CodesView block={b} highlight={highlight} onItemAction={onItemAction} onPatch={onPatch} />
   if (b.type === 'phones') return <PhonesView block={b} highlight={highlight} onItemAction={onItemAction} onPatch={onPatch} />
@@ -195,7 +214,7 @@ function CodesView({ block, highlight, onItemAction, onPatch }: { block: Block; 
   }
   return (
     <div id={`b-${block.id}`} className={`min-w-0 overflow-hidden [overflow-wrap:anywhere] rounded-xl p-3 sm:p-4 bg-black/[.02] dark:bg-white/[.03] border border-black/5 dark:border-white/10 ${highlight ? 'hl-flash' : ''}`}
-      style={{ textAlign: block.style?.align, background: block.style?.bg || undefined, color: block.style?.color || undefined, ...(block.style?.border ? { border: `${block.style.borderWidth ?? 2}px solid ${block.style.border}` } : {}), ...(block.style?.radius != null ? { borderRadius: block.style.radius } : {}) }}>
+      style={frameStyle(block.style)}>
       {E ? <InlineText value={block.content} placeholder="+ כותרת לרשימה" className="font-bold text-lg mb-3" onSave={(content) => onPatch!({ content })} />
         : block.content && <div className="font-bold text-lg mb-3 break-words" dir="auto">{block.content}</div>}
       <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 240px), 1fr))' }}>
@@ -383,7 +402,7 @@ function PhonesView({ block, highlight, onItemAction, onPatch }: { block: Block;
   const copy = async (num: string) => { const ok = await copyText(num.trim()); toast(ok ? `המספר ${num.trim()} הועתק ✓` : 'ההעתקה נכשלה', ok ? 'ok' : 'err') }
   return (
     <div id={`b-${block.id}`} className={`h-full min-w-0 overflow-hidden rounded-xl p-4 sm:p-5 bg-black/[.02] dark:bg-white/[.03] border border-black/5 dark:border-white/5 ${highlight ? 'hl-flash' : ''}`}
-      style={{ textAlign: st.align, background: st.bg || undefined, color: st.color || undefined, ...(st.border ? { border: `${st.borderWidth ?? 2}px solid ${st.border}` } : {}), ...(st.radius != null ? { borderRadius: st.radius } : {}) }}>
+      style={frameStyle(st)}>
       {E ? <InlineText value={block.content} placeholder="+ כותרת (לא חובה)" className="font-bold mb-2" onSave={(content) => onPatch!({ content })} />
         : block.content && <div className="font-bold mb-2 break-words" dir="auto">{block.content}</div>}
       <div className="space-y-2">
