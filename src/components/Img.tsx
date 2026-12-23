@@ -165,7 +165,7 @@ export function AlignButtons({ value, onChange, label, light }: { value?: Align;
       {label && <span className="text-xs opacity-80 ml-1">{label}</span>}
       {ALIGNS.map(([a, Icon, t]) => (
         <button key={a} type="button" title={`יישור ${t}`} aria-label={`יישור ${label ? label + ' ' : ''}${t}`} aria-pressed={value === a} onClick={() => onChange(value === a ? undefined : a)}
-          className={`h-9 w-9 rounded-md flex items-center justify-center ${light ? (value === a ? 'bg-[var(--on-primary)] text-[var(--primary)]' : 'hover:bg-white/20') : value === a ? 'bg-[var(--primary)] text-[var(--on-primary)]' : 'hover:bg-black/10 dark:hover:bg-white/10'}`}><Icon size={17} /></button>
+          className={`h-9 w-9 rounded-md flex items-center justify-center ${light ? (value === a ? 'bg-[var(--on-primary)] text-[var(--primary)]' : 'hover:bg-black/20') : value === a ? 'bg-[var(--primary)] text-[var(--on-primary)]' : 'hover:bg-black/10 dark:hover:bg-white/10'}`}><Icon size={17} /></button>
       ))}
     </span>
   )

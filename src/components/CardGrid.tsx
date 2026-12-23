@@ -6,6 +6,7 @@
  *  – ידית שינוי גודל בפינת הכרטיסייה (מצב עריכה)
  */
 import { useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import {
   DndContext, DragOverlay, PointerSensor, TouchSensor, useDraggable, useDroppable, useSensor, useSensors, pointerWithin,
   type DragEndEvent, type DragMoveEvent, type DragStartEvent,
@@ -23,9 +24,10 @@ import { InlineText } from './Inline'
 import { AlignButtons } from './Img'
 import { childrenOf, pathTo } from '../lib/tree'
 import { duplicateOps, moveOps, reorderOps, softDeleteOps, updateNodeOp } from '../lib/ops'
-import { useCols } from './hooks'
+import { useCols, useWidth } from './hooks'
 import { legible, textOn } from '../lib/contrast'
 import { useCardColor } from './surface'
+import { revealElement } from '../lib/util'
 import { askConfirm } from './Dialogs'
 
 type Zone = 'before' | 'after' | 'into'
@@ -202,6 +204,7 @@ function Card({ node, cols, gridRef, editMode, dragging, target, onEdit, onMove,
   const drag = useDraggable({ id: node.id, disabled: !editMode })
   const drop = useDroppable({ id: node.id, disabled: !editMode })
   const [menu, setMenu] = useState(false)
+  const phone = useWidth() < 640
   const [imgDrop, setImgDrop] = useState(false)
   const [preview, setPreview] = useState<{ c: number; r: number } | null>(null)
   const colSpan = Math.min(preview?.c ?? node.style.colSpan ?? 1, cols)
@@ -237,8 +240,31 @@ function Card({ node, cols, gridRef, editMode, dragging, target, onEdit, onMove,
   const fav = prefs.favorites.includes(node.id)
   const act = async (fn: () => Promise<unknown> | void) => { setMenu(false); await fn() }
 
+  // בפלאפון התפריט נפתח כחלון תחתון ברוחב המסך (ליד הכרטיסייה הוא נחתך מחוץ למסך)
+  const menuItems = (
+    <>
+      <MenuItem icon={<Pencil size={16} />} label="עריכת תוכן" on={() => act(() => onEdit(node.id, 'content'))} />
+      <MenuItem icon={<Palette size={16} />} label="עיצוב וגודל" on={() => act(() => onEdit(node.id, 'design'))} />
+      <MenuItem icon={<Pencil size={16} />} label="שם, אייקון ותגיות" on={() => act(() => onEdit(node.id, 'details'))} />
+      <div className="px-3 py-1.5"><AlignButtons label="יישור" value={node.style.align} onChange={(align) => act(async () => { await change([updateNodeOp(node, { ...node, style: { ...node.style, align } })], `יישור "${node.title}"`, 'design') })} /></div>
+      <MenuItem icon={<FolderInput size={16} />} label="העברה לקטגוריה…" on={() => act(() => onMove(node.id))} />
+      <MenuItem icon={node.style.showContent ? <EyeOff size={16} /> : <Eye size={16} />} label={node.style.showContent ? 'הסתרת התוכן מהכרטיס' : 'הצגת התוכן על הכרטיס'} on={() => act(() => change([updateNodeOp(node, { ...node, style: { ...node.style, showContent: !node.style.showContent } })], `${node.style.showContent ? 'הסתרת' : 'הצגת'} התוכן על הכרטיס "${node.title}"`, 'design'))} />
+      <MenuItem icon={<ClipboardCopy size={16} />} label="העתקה (להדבקה בקטגוריה אחרת)" on={() => act(() => { setClip(node.id); toast(`"${node.title}" הועתק ✓ היכנסו לקטגוריה הרצויה ולחצו על "הדבקה" בפס שלמטה במסך`, 'info') })} />
+      <MenuItem icon={<Copy size={16} />} label="שכפול" on={() => act(async () => {
+        const ops = duplicateOps(nodes, node.id, actor!.email)
+        const r = await change(ops, `שכפול "${node.title}"`, 'duplicate')
+        if (r !== 'error' && isAdmin) revealElement(`c-${ops[0].id}`)
+      })} />
+      <MenuItem icon={<Pin size={16} />} label={node.pinned ? 'ביטול נעיצה' : 'נעיצה לכולם'} on={() => act(() => change([updateNodeOp(node, { ...node, pinned: !node.pinned })], `${node.pinned ? 'ביטול נעיצת' : 'נעיצת'} "${node.title}"`, 'pin'))} />
+      <MenuItem icon={<Star size={16} />} label={fav ? 'הסרה ממועדפים' : 'הוספה למועדפים'} on={() => act(() => setPrefs({ favorites: fav ? prefs.favorites.filter((f) => f !== node.id) : [...prefs.favorites, node.id] }))} />
+      <MenuItem danger icon={<Trash2 size={16} />} label="מחיקה" on={() => act(async () => {
+        if (await askConfirm(`למחוק את "${node.title}"?`, { message: 'גם כל מה שבתוכה יימחק. אפשר לשחזר מסל המחזור.', okText: 'כן, למחוק', danger: true })) await change(softDeleteOps(nodes, node.id), `מחיקת "${node.title}"`, 'delete')
+      })} />
+    </>
+  )
+
   return (
-    <div ref={(el) => { drop.setNodeRef(el); drag.setNodeRef(el) }}
+    <div id={`c-${node.id}`} ref={(el) => { drop.setNodeRef(el); drag.setNodeRef(el) }}
       className={`relative group min-w-0 transition-[outline] ${dragging ? 'opacity-30' : ''} ${target === 'into' ? 'outline-4 outline-dashed outline-[var(--primary)] outline-offset-2 rounded-[var(--radius)]' : ''}`}
       style={{ gridColumn: `span ${colSpan}`, gridRow: `span ${rowSpan}` }}
       onDragOver={(e) => { if (editMode && e.dataTransfer.types.includes('Files')) { e.preventDefault(); setImgDrop(true) } }}
@@ -274,26 +300,22 @@ function Card({ node, cols, gridRef, editMode, dragging, target, onEdit, onMove,
           {preview && <div className="absolute inset-0 flex items-center justify-center text-lg font-bold bg-black/30 text-white rounded-[var(--radius)] pointer-events-none">{preview.c}×{preview.r}</div>}
         </>
       )}
-      {menu && (
+      {menu && (phone ? createPortal(
+        <>
+          <div className="fixed inset-0 z-50 bg-black/40" onClick={() => setMenu(false)} />
+          <div className="fixed inset-x-2 bottom-2 z-50 max-h-[85dvh] overflow-y-auto overscroll-contain panel shadow-2xl p-2 safe-bottom border border-black/10 dark:border-white/10">
+            <div className="px-3 py-2 font-semibold truncate">{node.title}</div>
+            {menuItems}
+          </div>
+        </>, document.body,
+      ) : (
         <>
           <div className="fixed inset-0 z-40" onClick={() => setMenu(false)} />
           <div className="absolute top-11 left-1.5 z-50 w-52 panel shadow-2xl p-1 text-sm border border-black/10 dark:border-white/10">
-            <MenuItem icon={<Pencil size={16} />} label="עריכת תוכן" on={() => act(() => onEdit(node.id, 'content'))} />
-            <MenuItem icon={<Palette size={16} />} label="עיצוב וגודל" on={() => act(() => onEdit(node.id, 'design'))} />
-            <MenuItem icon={<Pencil size={16} />} label="שם, אייקון ותגיות" on={() => act(() => onEdit(node.id, 'details'))} />
-            <div className="px-3 py-1.5"><AlignButtons label="יישור" value={node.style.align} onChange={(align) => act(async () => { await change([updateNodeOp(node, { ...node, style: { ...node.style, align } })], `יישור "${node.title}"`, 'design') })} /></div>
-            <MenuItem icon={<FolderInput size={16} />} label="העברה לקטגוריה…" on={() => act(() => onMove(node.id))} />
-            <MenuItem icon={node.style.showContent ? <EyeOff size={16} /> : <Eye size={16} />} label={node.style.showContent ? 'הסתרת התוכן מהכרטיס' : 'הצגת התוכן על הכרטיס'} on={() => act(() => change([updateNodeOp(node, { ...node, style: { ...node.style, showContent: !node.style.showContent } })], `${node.style.showContent ? 'הסתרת' : 'הצגת'} התוכן על הכרטיס "${node.title}"`, 'design'))} />
-            <MenuItem icon={<ClipboardCopy size={16} />} label="העתקה (להדבקה בקטגוריה אחרת)" on={() => act(() => { setClip(node.id); toast(`"${node.title}" הועתק ✓ היכנסו לקטגוריה הרצויה ולחצו על "הדבקה" בפס שלמטה במסך`, 'info') })} />
-            <MenuItem icon={<Copy size={16} />} label="שכפול" on={() => act(() => change(duplicateOps(nodes, node.id, actor!.email), `שכפול "${node.title}"`, 'duplicate'))} />
-            <MenuItem icon={<Pin size={16} />} label={node.pinned ? 'ביטול נעיצה' : 'נעיצה לכולם'} on={() => act(() => change([updateNodeOp(node, { ...node, pinned: !node.pinned })], `${node.pinned ? 'ביטול נעיצת' : 'נעיצת'} "${node.title}"`, 'pin'))} />
-            <MenuItem icon={<Star size={16} />} label={fav ? 'הסרה ממועדפים' : 'הוספה למועדפים'} on={() => act(() => setPrefs({ favorites: fav ? prefs.favorites.filter((f) => f !== node.id) : [...prefs.favorites, node.id] }))} />
-            <MenuItem danger icon={<Trash2 size={16} />} label="מחיקה" on={() => act(async () => {
-              if (await askConfirm(`למחוק את "${node.title}"?`, { message: 'גם כל מה שבתוכה יימחק. אפשר לשחזר מסל המחזור.', okText: 'כן, למחוק', danger: true })) await change(softDeleteOps(nodes, node.id), `מחיקת "${node.title}"`, 'delete')
-            })} />
+            {menuItems}
           </div>
         </>
-      )}
+      ))}
     </div>
   )
 }

@@ -1,11 +1,12 @@
 /** הצגת בלוק תוכן בודד, כולל התנהגות לחיצה עצמאית (העתקה / פתיחה / כלום) */
 import { useState } from 'react'
-import { Copy, ExternalLink, Phone, Eye, EyeOff, Info, StickyNote, Pencil, Trash2 } from 'lucide-react'
+import { ChevronDown, Copy, ExternalLink, Phone, Eye, EyeOff, Info, StickyNote, Pencil, Trash2 } from 'lucide-react'
 import type { Block, CodeItem } from '../lib/types'
 import { copyText, htmlToText, isSafeUrl, youtubeEmbed } from '../lib/util'
 import { useStore } from '../state/store'
 import { TagChip } from './ui'
 import { useNavigate } from 'react-router-dom'
+import { frameStyle } from '../lib/blocks'
 import { isImageRef } from '../lib/images'
 import { ImageAdd, Img, RichHtml } from './Img'
 import Guide, { type BlockPatch } from './Guide'
@@ -43,15 +44,14 @@ function plain(b: Block) {
 
 
 /** צבעי הפריט אחרי בדיקת קריאות, והרקע שעליו יושב התוכן שלו */
-function useBlockStyle(b: Block) {
+function useBlockStyle(b: Block, closed = false) {
   const { theme } = useStore()
   const card = useBackdrop()
   const st = b.style || {}
-  const base = b.type === 'code' ? '#0f172a' : card
+  const base = b.type === 'code' && !closed ? '#0f172a' : card
   const wrapStyle: React.CSSProperties & Record<`--${string}`, string> = {
-    background: st.bg || undefined, color: textOn(st.color, st.bg, base), textAlign: st.align,
+    ...frameStyle(b.style), color: textOn(st.color, st.bg, base),
     ...(st.bg ? { '--primary-text': legible(theme.primary, st.bg) } : {}),
-    ...(st.border ? { border: `${st.borderWidth ?? 2}px solid ${st.border}` } : {}), ...(st.radius != null ? { borderRadius: st.radius } : {}),
   }
   return { wrapStyle, surface: st.bg || base, itemColor: st.color ? legible(st.color, card, ROOMY) : undefined, own: st.bg || st.color ? '' : undefined }
 }
@@ -59,7 +59,27 @@ function useBlockStyle(b: Block) {
 export type ItemAction = (kind: 'edit' | 'add' | 'dup' | 'del', itemId?: string) => void
 
 /** onPatch – עריכה חיה במקום (מנהל במצב עריכה): כל שינוי נשמר מיד */
-export default function BlockView({ block, highlight, onItemAction, onPatch }: { block: Block; highlight?: boolean; onItemAction?: ItemAction; onPatch?: (p: BlockPatch) => void }) {
+export default function BlockView(props: { block: Block; highlight?: boolean; onItemAction?: ItemAction; onPatch?: (p: BlockPatch) => void }) {
+  const { block: b, highlight, onPatch } = props
+  const [open, setOpen] = useState(false)
+  const { wrapStyle } = useBlockStyle(b, true)
+  if (!b.collapsed || onPatch) return <OpenBlock {...props} />
+  // פריט סגור: רק כותרת, והתוכן נפתח מתחתיה. תוצאת חיפוש שמובילה אליו פותחת אותו
+  const shown = open || !!highlight
+  const name = b.title || (b.type === 'codes' || b.type === 'phones' ? b.content : plain(b).trim().split('\n')[0].slice(0, 60)) || BLOCK_LABELS[b.type]
+  return (
+    <div className="min-w-0 self-start">
+      <button type="button" aria-expanded={shown} onClick={(e) => { e.stopPropagation(); setOpen(!shown) }}
+        className={`w-full flex items-center gap-2 p-4 font-bold bg-black/[.04] dark:bg-white/[.06] border border-black/10 dark:border-white/10 rounded-xl ${shown ? 'mb-2' : ''}`} style={{ ...wrapStyle, textAlign: undefined }}>
+        <span className="flex-1 min-w-0 break-words" style={{ textAlign: b.style?.align ?? 'start' }} dir="auto">{BLOCK_ICONS[b.type]} {name}</span>
+        <ChevronDown size={20} className={`shrink-0 transition-transform ${shown ? 'rotate-180' : ''}`} />
+      </button>
+      {shown && <OpenBlock {...props} />}
+    </div>
+  )
+}
+
+function OpenBlock({ block, highlight, onItemAction, onPatch }: { block: Block; highlight?: boolean; onItemAction?: ItemAction; onPatch?: (p: BlockPatch) => void }) {
   const { toast } = useStore()
   const nav = useNavigate()
   const b = block
@@ -219,7 +239,7 @@ function CodesView({ block, highlight, onItemAction, onPatch }: { block: Block; 
         : block.content && <div className="font-bold text-lg mb-3 break-words" dir="auto">{block.content}</div>}
       <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 240px), 1fr))' }}>
         {items.map((it) => (
-          <div key={it.id} className="relative rounded-xl border border-black/10 dark:border-white/10 on-card p-3 flex flex-col gap-2 min-w-0 min-h-28" style={{ color: itemColor }}>
+          <div key={it.id} id={`i-${it.id}`} className="relative rounded-xl border border-black/10 dark:border-white/10 on-card p-3 flex flex-col gap-2 min-w-0 min-h-28" style={{ color: itemColor }}>
 
             {(it.title || onItemAction || E) && (
               <div className="flex items-start gap-2">

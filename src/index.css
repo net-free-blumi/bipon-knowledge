@@ -44,9 +44,9 @@ button:not(:disabled), [role="button"], [role="link"], a[href], select, summary,
 .has-bg-image .on-page { background: color-mix(in srgb, var(--card) 92%, transparent); color: var(--card-fg); --primary-text: var(--primary-on-card); border-radius:.75rem; padding:.3rem .75rem; width: fit-content; max-width:100%; }
 .has-bg-image .on-page.btn { padding:.5rem .9rem; }
 
-/* שדות עריכה במקום מקבלים את היישור של מה שהם נמצאים בו */
+/* שדות עריכה במקום מקבלים את הפונט, הצבע והיישור של מה שהם נמצאים בו */
 @layer base {
-  textarea.inline-edit { text-align: inherit; }
+  textarea.inline-edit { font: inherit; color: inherit; text-align: inherit; }
   /* הרשימה שנפתחת מצוירת ע"י הדפדפן: בלי צבעים מפורשים היא יוצאת לבן על לבן במצב כהה */
   option, optgroup { background-color: var(--field); color: var(--field-fg); }
   ::placeholder { color: inherit; opacity: .75; }

@@ -1,4 +1,5 @@
 import { useEffect, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { X } from 'lucide-react'
 import { useStore } from '../state/store'
 import { hashColor, normTag } from '../lib/util'
@@ -17,7 +18,8 @@ export function Modal({ open, onClose, title, children, wide, footer }: {
     return () => { window.removeEventListener('keydown', onKey); document.body.style.overflow = prev }
   }, [open, onClose])
   if (!open) return null
-  return (
+  // ישירות תחת body, כדי ששום דבר בדף לא יופיע מעל החלון
+  return createPortal(
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/40 backdrop-blur-[2px]" onMouseDown={onClose}>
       <div
         className={`panel w-full ${wide ? 'sm:max-w-4xl' : 'sm:max-w-lg'} max-h-[92dvh] flex flex-col shadow-2xl rounded-b-none sm:rounded-b-[var(--radius)]`}
@@ -31,7 +33,8 @@ export function Modal({ open, onClose, title, children, wide, footer }: {
         <div className="overflow-y-auto p-4 flex-1">{children}</div>
         {footer && <div className="px-4 py-3 border-t border-black/10 dark:border-white/10 flex flex-wrap gap-2 justify-end safe-bottom">{footer}</div>}
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }
 

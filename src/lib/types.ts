@@ -78,8 +78,10 @@ export interface Block {
   steps?: GuideStep[]
   /** false = מדריך בלי מספור שלבים */
   numbered?: boolean
+  /** מוצגת רק הכותרת, והתוכן נפתח בלחיצה */
+  collapsed?: boolean
   /** עיצוב עצמאי לבלוק (אופציונלי) */
-  style?: { bg?: string; color?: string; align?: Align; dir?: 'rtl' | 'ltr' | 'auto'; border?: string; borderWidth?: number; radius?: number }
+  style?: { bg?: string; color?: string; align?: Align; dir?: 'rtl' | 'ltr' | 'auto'; border?: string; borderWidth?: number; radius?: number; /** רוחב בגריד */ span?: 1 | 2 | 'full'; /** גודל התוכן, 1 = רגיל */ zoom?: number; shadow?: 'md' | 'lg' | 'none' }
   /** כפתור "העתקה" גלוי בתחתית הפריט (מעתיק רק את התוכן). ברירת מחדל: מופעל בפריטים להעתקה */
   showCopy?: boolean
   /** שמות מותאמים לשדות הקבועים (למשל "כתובת" → "אתר") */

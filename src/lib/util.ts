@@ -97,3 +97,16 @@ export const normTag = (t: string) => t.replace(/^#/, '').trim().toLowerCase()
 export function clean<T>(obj: T): T {
   return JSON.parse(JSON.stringify(obj)) as T
 }
+
+/** אחרי שכפול: גוללים אל העותק החדש ומהבהבים סביבו (בפלאפון העותק נוצר מתחת למסך ולא רואים אותו) */
+export function revealElement(domId: string, timeoutMs = 5000) {
+  const until = Date.now() + timeoutMs
+  const tick = () => {
+    const el = document.getElementById(domId)
+    if (!el) { if (Date.now() < until) window.setTimeout(tick, 100); return }
+    el.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    el.classList.add('hl-flash')
+    window.setTimeout(() => el.classList.remove('hl-flash'), 2300)
+  }
+  tick()
+}
