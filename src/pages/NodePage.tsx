@@ -23,7 +23,7 @@ import { commitOps } from '../lib/data'
 import { buildSeed } from '../lib/seed'
 import { setPresenceWhere } from '../lib/realtime'
 import type { Block, BlockType, KNode } from '../lib/types'
-import { timeAgo, uid } from '../lib/util'
+import { revealElement, timeAgo, uid } from '../lib/util'
 import { copyToOps, duplicateOps, updateNodeOp } from '../lib/ops'
 import { setBlockClip, setClip, useBlockClip, useClip } from '../lib/clip'
 import { askConfirm, showAlert } from '../components/Dialogs'
@@ -106,7 +106,7 @@ export default function NodePage() {
     const setItems = (next: typeof items, summary: string) => blocksChange((bs) => bs.map((x) => (x.id === b.id ? { ...x, items: next } : x)), summary)
     if (kind === 'edit') setCodeEdit({ blockId: b.id, itemId: itemId! })
     else if (kind === 'add') setCodeEdit({ blockId: b.id, itemId: null })
-    else if (kind === 'dup') { const i = items.findIndex((x) => x.id === itemId); const c = [...items]; c.splice(i + 1, 0, { ...items[i], id: uid() }); void setItems(c, `שכפול קוד ב"${node.title}"`) }
+    else if (kind === 'dup') { const i = items.findIndex((x) => x.id === itemId); const c = [...items]; const copy = { ...items[i], id: uid() }; c.splice(i + 1, 0, copy); void setItems(c, `שכפול קוד ב"${node.title}"`); if (isAdmin) revealElement(`i-${copy.id}`) }
     else void askConfirm('למחוק את הקוד הזה?', { okText: 'כן, למחוק', danger: true }).then((ok) => { if (ok) void setItems(items.filter((x) => x.id !== itemId), `מחיקת קוד מ"${node.title}"`) })
   }
   const tileEdit = (id: string, handle?: Record<string, unknown>) => {
@@ -126,7 +126,12 @@ export default function NodePage() {
             <button type="button" className={`${btn} ${hasCopyBtn(b) ? 'bg-white/25' : ''}`} title={hasCopyBtn(b) ? 'יש כפתור "העתקה" בפריט – לחצו כדי להסתיר' : 'הוספת כפתור "העתקה" לפריט'}
               onClick={() => void patchBlock(id)({ showCopy: !hasCopyBtn(b) })}><ClipboardCopy size={17} />{hasCopyBtn(b) ? 'כפתור העתקה ✓' : 'כפתור העתקה'}</button>
           )}
-          <button type="button" className={btn} title="שכפול – עותק ממש אחריו" onClick={() => void blocksChange((bs) => { const c = [...bs]; c.splice(bs.findIndex((x) => x.id === id) + 1, 0, freshCopy(b)); return c }, `שכפול פריט ב"${node.title}"`)}><Copy size={17} />שכפול</button>
+          <button type="button" className={btn} title="שכפול – עותק ממש אחריו" onClick={() => {
+            const copyId = uid()
+            // מעתיקים מהמצב העדכני (bs) כדי לא לאבד טקסט שהרגע נכתב
+            void blocksChange((bs) => { const j = bs.findIndex((x) => x.id === id); return j < 0 ? bs : [...bs.slice(0, j + 1), { ...freshCopy(bs[j]), id: copyId }, ...bs.slice(j + 1)] }, `שכפול פריט ב"${node.title}"`)
+            if (isAdmin) revealElement(`b-${copyId}`)
+          }}><Copy size={17} />שכפול</button>
           <button type="button" className={btn} title="העתקה – כדי להדביק בכרטיסייה אחרת" onClick={() => { setBlockClip({ block: structuredClone(b), private: !!node.private, from: node.title }); toast('הפריט הועתק ✓ היכנסו לכרטיסייה הרצויה ולחצו על "הדבקה" בפס שלמטה במסך') }}><ClipboardCopy size={17} />העתקה</button>
           <button type="button" className={btn} title="הזזה אחורה" disabled={i === 0} style={{ opacity: i === 0 ? .4 : 1 }} onClick={() => move(-1)}><ChevronRight size={17} />הזזה</button>
           <button type="button" className={btn} title="הזזה קדימה" disabled={i === bs.length - 1} style={{ opacity: i === bs.length - 1 ? .4 : 1 }} onClick={() => move(1)}><ChevronLeft size={17} />הזזה</button>
