@@ -130,8 +130,9 @@ export default function NodePage() {
     const btn = 'flex flex-col items-center justify-center gap-0.5 h-12 min-w-11 px-1.5 rounded-lg hover:bg-white/20 active:scale-95 transition text-[10.5px] leading-none'
     const move = (dir: -1 | 1) => void blocksChange((bs) => { const j = bs.findIndex((x) => x.id === id); return arrayMove(bs, j, Math.max(0, Math.min(bs.length - 1, j + dir))) }, `הזזת פריט ב"${node.title}"`)
     return (
-      <>
-        <div className="absolute top-0 right-2 max-w-[calc(100%-1rem)] z-10 flex items-center gap-0.5 rounded-xl bg-[var(--primary)] text-white shadow-lg px-1 overflow-x-auto no-scrollbar" onClick={(e) => e.stopPropagation()}>
+      <div className="relative z-10 mb-2 flex">
+        {/* יורד שורה כשאין מקום, כדי שכל הכפתורים ייראו גם בריבוע צר */}
+        <div className="flex flex-wrap items-center gap-0.5 rounded-xl bg-[var(--primary)] text-white shadow-lg px-1" onClick={(e) => e.stopPropagation()}>
           {handle && <button type="button" className={`${btn} cursor-grab touch-none`} title="גררו כדי להזיז למקום אחר" {...handle}><GripVertical size={17} />גרירה</button>}
           {live && <button type="button" className={btn} title="צבע, רקע, מסגרת" onClick={() => setStyling(styling === id ? null : id)}><Palette size={17} />עיצוב</button>}
           <button type="button" className={btn} onClick={() => setBlockEdit(id)} title={live ? 'סוג הפריט, תגיות ועוד הגדרות' : 'עריכת הפריט הזה'}>{live ? <><Settings2 size={17} />הגדרות</> : <><Pencil size={17} />עריכה</>}</button>
@@ -152,7 +153,7 @@ export default function NodePage() {
           <button type="button" className={`${btn} hover:!bg-red-500`} title="מחיקה" onClick={() => void askConfirm('למחוק את הפריט הזה?', { okText: 'כן, למחוק', danger: true }).then((ok) => { if (ok) void blocksChange((bs) => bs.filter((x) => x.id !== id), `מחיקת פריט מ"${node.title}"`) })}><Trash2 size={17} />מחיקה</button>
         </div>
         {styling === id && <TileStyle block={b} onClose={() => setStyling(null)} onSave={(style) => { setStyling(null); void patchBlock(id)((x) => (style.align !== x.style?.align ? { ...alignBlock(x, style.align), style } : { style })) }} />}
-      </>
+      </div>
     )
   }
   const blockClip = useBlockClip()
@@ -281,13 +282,15 @@ export default function NodePage() {
                   style={node.style.blockLayout === 'list' ? undefined : { gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 300px), 1fr))' }}>
                   {node.blocks.map((b) => (
                     <SortableTile key={b.id} id={b.id} disabled={!editMode}
-                      className={`relative min-w-0 ${editMode ? 'pt-14' : ''} ${b.type === 'heading' || node.style.blockLayout === 'list' ? '' : 'min-h-44'}`}
+                      className={`relative min-w-0 flex flex-col ${b.type === 'heading' || node.style.blockLayout === 'list' ? '' : 'min-h-44'}`}
                       style={node.style.blockLayout !== 'list' && (b.type === 'heading' || b.type === 'guide' || b.type === 'codes' || b.type === 'table' || b.type === 'video') ? { gridColumn: '1 / -1' } : undefined}
                       onImages={live && b.type !== 'guide' ? (files) => void addImages(files, b) : undefined}>
                       {(handle) => <>
                         {tileEdit(b.id, handle)}
+                        <div className="grid flex-1 min-w-0">
                         <BlockView block={b} highlight={hl === b.id} onPatch={live ? patchBlock(b.id) : undefined}
                           onItemAction={editMode && (b.type === 'codes' || b.type === 'phones') ? codeAction(b) : undefined} />
+                        </div>
                       </>}
                     </SortableTile>
                   ))}
@@ -396,7 +399,7 @@ function TileStyle({ block, onSave, onClose, className, title }: { block?: Block
   const [st, setSt] = useState<NonNullable<Block['style']>>({ ...(block?.style || {}) })
   const set = (p: Partial<NonNullable<Block['style']>>) => setSt((x) => ({ ...x, ...p }))
   return (
-    <div className={`${className ?? 'absolute top-14 right-2'} z-30 w-[min(340px,calc(100vw-2rem))] panel shadow-2xl ring-1 ring-black/10 dark:ring-white/10 p-4 space-y-3`} onClick={(e) => e.stopPropagation()}>
+    <div className={`${className ?? 'absolute top-full mt-1 right-0'} z-30 w-[min(340px,calc(100vw-2rem))] panel shadow-2xl ring-1 ring-black/10 dark:ring-white/10 p-4 space-y-3`} onClick={(e) => e.stopPropagation()}>
       {title && <div className="font-semibold">{title}</div>}
       <div className="rounded-lg p-3 text-sm font-medium" style={{ background: st.bg || undefined, color: st.color || undefined, border: st.border ? `${st.borderWidth ?? 2}px solid ${st.border}` : '1px dashed rgb(128 128 128 / .4)', borderRadius: st.radius ?? 12 }}>תצוגה מקדימה</div>
       <AlignButtons label="יישור" value={st.align} onChange={(align) => set({ align })} />
