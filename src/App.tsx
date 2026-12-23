@@ -4,7 +4,7 @@ import { AuthProvider, useAuth } from './state/auth'
 import { StoreProvider, useStore } from './state/store'
 import { isConfigured } from './lib/firebase'
 import TopBar from './components/TopBar'
-import { Aurora, Credit } from './components/Fx'
+import { Aurora, Credit, Loader, PressLight, RouteFx } from './components/Fx'
 import { PhoneLinks } from './components/Phone'
 import { Toasts } from './components/ui'
 import { DialogHost } from './components/Dialogs'
@@ -37,11 +37,13 @@ function Shell() {
     <StoreProvider>
       <ThemeApplier />
       <PhoneLinks />
+      <RouteFx />
+      <PressLight />
       <Aurora />
       <div className="min-h-dvh text-[var(--page-fg)]">
         <TopBar />
         <main className="max-w-[1800px] mx-auto px-3 sm:px-5 py-4 pb-24">
-          <Suspense fallback={<div className="p-10 text-center opacity-75">טוען…</div>}>
+          <Suspense fallback={<div className="py-16"><Loader text="רגע, נטען" /></div>}>
             <Routes>
               <Route path="/" element={<NodePage />} />
               <Route path="/n/:id" element={<NodePage />} />

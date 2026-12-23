@@ -61,7 +61,7 @@ export function Img({ url, alt = '', className = '', style, zoomable }: { url: s
   const missing = useImages(isRef ? [url] : [])
   const src = isRef ? peekImage(url) : url
   if (missing.has(url)) return <span className="text-sm opacity-75">🖼️ התמונה לא נטענה. נסו לרענן את הדף</span>
-  if (!src) return <span className="inline-block w-full max-w-60 h-36 rounded-lg animate-pulse bg-black/10 dark:bg-white/10" aria-label="טוען תמונה" />
+  if (!src) return <span className="inline-block w-full max-w-60 h-36 rounded-lg skeleton" aria-label="טוען תמונה" />
   return <img src={src} alt={alt} loading="lazy" decoding="async" className={`${zoomable ? 'cursor-zoom-in' : ''} ${className}`} style={style}
     onClick={zoomable ? (e) => { e.stopPropagation(); zoom(src) } : undefined} />
 }

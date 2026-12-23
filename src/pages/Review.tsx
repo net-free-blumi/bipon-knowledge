@@ -78,14 +78,18 @@ export default function Review() {
         {pending.length === 0 && <Empty icon="🎉" text="אין הצעות ממתינות" />}
         {pending.map((p) => (
           <article key={p.id} className="panel p-4 shadow-sm space-y-3">
-            <header className="flex items-center gap-2 flex-wrap">
+            <header className="flex flex-col sm:flex-row sm:items-center gap-3">
+              <div className="flex items-start gap-3 flex-1 min-w-0">
               <Avatar src={p.authorPhoto} name={p.authorName} size={34} />
-              <div className="flex-1 min-w-0"><div className="font-semibold">{p.summary}</div>
-                <div className="text-xs opacity-75">{p.authorName} · {formatTime(p.createdAt)} · {p.ops.length} שינויים</div></div>
+              <div className="flex-1 min-w-0"><div className="font-semibold break-words">{p.summary}</div>
+                <div className="text-xs opacity-75">{p.authorName} · {formatTime(p.createdAt)} · {p.ops.length === 1 ? 'שינוי אחד' : `${p.ops.length} שינויים`}</div></div>
+              </div>
+              <div className="grid grid-flow-col auto-cols-fr sm:flex gap-2 shrink-0">
               {isAdmin ? <>
                 <button className="btn btn-primary" disabled={busy === p.id} onClick={() => approve(p)}><Check size={18} />אישור</button>
                 <button className="btn btn-soft" disabled={busy === p.id} onClick={() => reject(p)}><X size={18} />דחייה</button>
               </> : <button className="btn btn-soft" onClick={() => void cancelProposal(p)}>ביטול ההצעה</button>}
+              </div>
             </header>
             <div className="space-y-2">{p.ops.slice(0, 30).map((op, i) => <OpDiff key={i} op={op} />)}
               {p.ops.length > 30 && <div className="text-sm opacity-75">ועוד {p.ops.length - 30} שינויים…</div>}</div>
@@ -98,9 +102,9 @@ export default function Review() {
         {done.map((p) => (
           <div key={p.id} className="panel px-4 py-3 shadow-sm flex items-center gap-2 text-sm flex-wrap">
             <span className="shrink-0">{STATUS[p.status]}</span>
-            <span className="flex-1 min-w-0 truncate">{p.summary}</span>
-            <span className="opacity-75 text-xs">{p.authorName} · {formatTime(p.reviewedAt ?? p.createdAt)}</span>
-            {p.reviewerNote && <div className="w-full text-xs opacity-80">הערת המנהל: {p.reviewerNote}</div>}
+            <span className="basis-full sm:basis-0 sm:flex-1 min-w-0 break-words max-sm:order-1">{p.summary}</span>
+            <span className="opacity-75 text-xs max-sm:ms-auto">{p.authorName} · {formatTime(p.reviewedAt ?? p.createdAt)}</span>
+            {p.reviewerNote && <div className="w-full text-xs opacity-80 max-sm:order-2">הערת המנהל: {p.reviewerNote}</div>}
           </div>
         ))}
       </section>

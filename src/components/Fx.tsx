@@ -1,5 +1,7 @@
 /** אפקטים ואנימציות. כולם נעצרים כשמכבים אנימציות (המחלקה calm על html) */
-import { useEffect, useRef, useState, type CSSProperties } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
+import { flushSync } from 'react-dom'
+import { useLocation, useNavigationType, type NavigateFunction } from 'react-router-dom'
 import { Phone } from 'lucide-react'
 import type { Block } from '../lib/types'
 import { mix, onColor } from '../lib/contrast'
@@ -24,6 +26,115 @@ export function Orbit({ color, radius, width = 2 }: { color: string; radius?: nu
   const ref = useRef<HTMLSpanElement>(null)
   useEffect(() => (ref.current ? watch(ref.current) : undefined), [])
   return <span ref={ref} aria-hidden className="orbit" style={{ '--orbit': color, '--orbit-width': `${width}px`, borderRadius: radius } as CSSProperties} />
+}
+
+/** הילה שנושמת סביב הריבוע, וברק שעובר עליו פעם אחת כשהוא נכנס למסך */
+export function Glow({ color, radius }: { color: string; radius?: number | string }) {
+  const style = { '--orbit': color, borderRadius: radius } as CSSProperties
+  return <><span aria-hidden className="glow" style={style} /><span aria-hidden className="sheen" style={style} /></>
+}
+
+/* ---------- כניסה בגלילה ----------
+   אלמנט עם rise wait מחכה שיגיעו אליו. מה שנכנס יחד למסך מקבל השהיה מדורגת */
+let revealer: IntersectionObserver | null = null
+export const reveal = (el: HTMLElement | null) => {
+  if (!el || el.hasAttribute('data-in')) return
+  revealer ??= new IntersectionObserver((entries) => {
+    let i = 0
+    for (const { target, isIntersecting } of entries) {
+      if (!isIntersecting) continue
+      ;(target as HTMLElement).style.setProperty('--i', String(i++))
+      target.setAttribute('data-in', '')
+      revealer!.unobserve(target)
+    }
+  })
+  revealer.observe(el)
+}
+
+/* ---------- מעברים בין דפים ---------- */
+const calm = () => document.documentElement.classList.contains('calm')
+let arrived: (() => void) | null = null
+
+/** הכרטיסייה שנלחצה גדלה והופכת לדף שלה. בדפדפן שלא תומך: מעבר רגיל */
+export function morphTo(card: HTMLElement | null, to: string, nav: NavigateFunction) {
+  if (!card || calm() || !document.startViewTransition) { nav(to); return }
+  let hero: HTMLElement | null = null
+  card.style.viewTransitionName = 'hero'
+  const t = document.startViewTransition(async () => {
+    // מחכים שהדף החדש יצויר. אם משהו נתקע לא משאירים מסך קפוא
+    const ready = new Promise<void>((ok) => { arrived = ok; window.setTimeout(ok, 500) })
+    nav(to)
+    await ready
+    arrived = null
+    card.style.viewTransitionName = ''
+    hero = document.getElementById('page-hero')
+    if (hero) { hero.style.viewTransitionName = 'hero'; hero.style.animation = 'none' }
+  })
+  t.ready.catch(() => undefined)
+  void t.finished.finally(() => { card.style.viewTransitionName = ''; if (hero) hero.style.viewTransitionName = '' })
+}
+
+/** בכל מעבר לדף חדש: מתחילים מלמעלה, והתוכן נכנס בתנועה */
+export function RouteFx() {
+  const { pathname, search } = useLocation()
+  const type = useNavigationType()
+  const last = useRef(pathname)
+  useLayoutEffect(() => {
+    if (last.current === pathname) return
+    last.current = pathname
+    if (type !== 'POP' && !new URLSearchParams(search).has('b')) window.scrollTo(0, 0)
+    if (arrived) arrived()
+    else if (!calm()) document.querySelector('main')?.animate([{ opacity: 0, translate: type === 'POP' ? '-36px 0' : '36px 0' }, {}], { duration: 520, easing: 'cubic-bezier(.16,1,.3,1)' })
+  }, [pathname, search, type])
+  return null
+}
+
+/** החלפת מצב כהה/בהיר: הצבעים החדשים נפתחים כעיגול מהכפתור */
+export function themeSwap(from: HTMLElement, apply: () => void) {
+  if (calm() || !document.startViewTransition) { apply(); return }
+  const r = from.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2
+  const root = document.documentElement
+  root.classList.add('vt-theme')
+  const t = document.startViewTransition(() => flushSync(apply))
+  void t.ready.then(() => root.animate(
+    { clipPath: [`circle(0 at ${x}px ${y}px)`, `circle(${Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y))}px at ${x}px ${y}px)`] },
+    { duration: 700, easing: 'cubic-bezier(.4,0,.2,1)', pseudoElement: '::view-transition-new(root)' },
+  )).catch(() => undefined)
+  void t.finished.finally(() => root.classList.remove('vt-theme'))
+}
+
+/** גל אור מתחת לאצבע בכל לחיצה על כפתור, קישור או כרטיסייה */
+export function PressLight() {
+  useEffect(() => {
+    const on = (e: PointerEvent) => {
+      if (calm() || !(e.target instanceof Element) || !e.target.closest('button:not(:disabled), a, [role="button"], [role="link"]')) return
+      const el = document.createElement('span')
+      el.className = 'press-light'
+      el.style.left = `${e.clientX}px`
+      el.style.top = `${e.clientY}px`
+      document.body.append(el)
+      el.addEventListener('animationend', () => el.remove())
+    }
+    window.addEventListener('pointerdown', on, { passive: true })
+    return () => window.removeEventListener('pointerdown', on)
+  }, [])
+  return null
+}
+
+/** טעינה: טבעות אור מסתובבות סביב הסמל. אותו עיצוב מופיע גם ב-index.html, לפני שהאתר עצמו נטען */
+export function Loader({ text = 'טוען את המאגר' }: { text?: string }) {
+  return (
+    <div className="loader" role="status">
+      <div className="loader-rings" aria-hidden><i /><i /><i /><b>📱</b></div>
+      <div className="loader-text">{text}</div>
+      <div className="loader-bar" aria-hidden />
+    </div>
+  )
+}
+
+/** כותרת שנכנסת מילה אחרי מילה */
+export function Words({ text }: { text: string }) {
+  return <>{text.split(' ').map((w, i) => <span key={`${i}${w}`} className="word" style={{ '--i': i } as CSSProperties}><span>{w}</span>{' '}</span>)}</>
 }
 
 const TYPE_COLORS: Partial<Record<Block['type'], string>> = { note: '#f59e0b', info: '#0ea5e9', code: '#10b981', codes: '#10b981', phones: '#22c55e', link: '#8b5cf6', guide: '#ec4899', copy: '#6366f1', image: '#f97316', video: '#ef4444', table: '#14b8a6' }

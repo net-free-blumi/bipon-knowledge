@@ -3,10 +3,11 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNod
 import { DndContext, closestCenter, PointerSensor, TouchSensor, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core'
 import { SortableContext, arrayMove, rectSortingStrategy, verticalListSortingStrategy, useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
+import { createPortal } from 'react-dom'
 import { InlineText } from '../components/Inline'
 import { BLOCK_ICONS, BLOCK_LABELS, hasCopyBtn } from '../components/BlockView'
 import TileMore, { type TileAction } from '../components/TileMore'
-import { CountUp, Orbit, Rotating, accentOf, typeColor } from '../components/Fx'
+import { CountUp, Glow, Orbit, Rotating, Words, accentOf, morphTo, reveal, typeColor } from '../components/Fx'
 import { openSearchPanel } from '../components/TopBar'
 import NodePicker from '../components/NodePicker'
 import { RICH_TYPES, WIDE_TYPES, alignBlock, copyBlock, newBlock } from '../lib/blocks'
@@ -18,7 +19,7 @@ import { useStore } from '../state/store'
 import { useAuth } from '../state/auth'
 import { childrenOf, isVisible, pathTo } from '../lib/tree'
 import CardGrid from '../components/CardGrid'
-import { usePackedGrid } from '../components/hooks'
+import { usePackedGrid, useWidth } from '../components/hooks'
 import BlockView from '../components/BlockView'
 import NodeEditor, { SingleBlockEditor, SingleCodeEditor } from '../components/NodeEditor'
 import MoveDialog from '../components/MoveDialog'
@@ -72,9 +73,9 @@ function HomeHero() {
   const h = new Date().getHours()
   const hello = h >= 5 && h < 12 ? 'בוקר טוב' : h >= 12 && h < 18 ? 'צהריים טובים' : 'ערב טוב'
   return (
-    <section className="rise panel shadow-sm p-4 sm:px-6 flex flex-col gap-4">
+    <section className="hero rise panel shadow-sm p-4 sm:px-6 flex flex-col gap-4">
       <div className="min-w-0">
-        <h1 className="page-title break-words">{hello}{actor?.name ? `, ${actor.name.split(' ')[0]}` : ''} <span aria-hidden className="wave">👋</span></h1>
+        <h1 className="page-title break-words"><Words text={`${hello}${actor?.name ? `, ${actor.name.split(' ')[0]}` : ''}`} /> <span aria-hidden className="wave">👋</span></h1>
         <p className="text-sm opacity-80 mt-1">{total.length ? <><CountUp value={total.length} /> כרטיסיות ו-<CountUp value={items} /> פריטי מידע במאגר</> : 'כאן יופיע כל המידע של העסק'}</p>
       </div>
       <button type="button" onClick={openSearchPanel} className="relative input sm:hidden !min-h-12 flex items-center gap-3 text-start hover:border-[var(--primary-text)] transition-colors">
@@ -297,14 +298,14 @@ export default function NodePage() {
       )}
 
       {node && (
-        <section key={node.id} {...pageDrop.handlers} className={`rise panel p-4 sm:p-6 shadow-sm ${pageDrop.over ? 'ring-4 ring-[var(--primary)]' : node.private ? 'ring-4 ring-amber-400' : ''}`}>
+        <section key={node.id} id="page-hero" {...pageDrop.handlers} className={`rise panel p-3 sm:p-6 shadow-sm ${pageDrop.over ? 'ring-4 ring-[var(--primary)]' : node.private ? 'ring-4 ring-amber-400' : ''}`}>
           {node.private && <AdminOnlyBanner text="הכרטיסייה הזו נמצאת באזור הנעול. רק מנהלים רואים אותה ואת כל מה שבתוכה." />}
           <div className="flex flex-wrap items-start gap-3">
             <div className="text-4xl sm:text-5xl leading-none"><NodeIcon node={node} size={52} /></div>
             <div className="flex-1 min-w-0" style={{ textAlign: node.style.align }}>
               {live
                 ? <h1 className="text-2xl sm:text-3xl font-bold"><InlineText value={node.title} placeholder="שם הכרטיסייה" onSave={(t) => { if (t.trim()) void mutateNode((n) => ({ ...n, title: t.trim() }), `שינוי שם ל"${t.trim()}"`) }} /></h1>
-                : <h1 className="text-2xl sm:text-3xl font-bold break-words">{node.title}</h1>}
+                : <h1 className="text-2xl sm:text-3xl font-bold break-words"><Words text={node.title} /></h1>}
               {node.tags.length > 0 && <div className="flex flex-wrap gap-1.5 mt-2" style={{ justifyContent: node.style.align === 'center' ? 'center' : node.style.align === 'left' ? 'flex-end' : undefined }}>{node.tags.map((t) => <TagChip key={t} tag={t} onClick={() => nav(`/tags/${encodeURIComponent(t)}`)} />)}</div>}
               <div className="text-xs opacity-75 mt-2">עודכן {timeAgo(node.updatedAt)} ע״י {nameOf(node.updatedBy)}</div>
             </div>
@@ -315,7 +316,7 @@ export default function NodePage() {
               </button>
               {live && <AlignButtons label="כותרת" value={node.style.align} onChange={(align) => void mutateNode((n) => ({ ...n, style: { ...n.style, align } }), `יישור הכותרת של "${node.title}"`)} />}
               {editMode && <>
-                <button className="btn btn-primary" onClick={() => setEditor({ id: node.id, tab: 'content' })} disabled={!!lockedByOther}><Pencil size={17} />הגדרות הכרטיסייה (שם, אייקון, עיצוב)</button>
+                <button className="btn btn-primary" onClick={() => setEditor({ id: node.id, tab: 'content' })} disabled={!!lockedByOther}><Pencil size={17} />הגדרות הכרטיסייה<span className="max-sm:hidden"> (שם, אייקון, עיצוב)</span></button>
                 <button className="btn btn-soft" title="יוצר עותק מדויק ממש מתחת, ופותח אותו לעריכה" onClick={async () => {
                   const ops = duplicateOps(nodes, node.id, actor!.email)
                   const r = await change(ops, `שכפול "${node.title}"`, 'duplicate')
@@ -340,14 +341,15 @@ export default function NodePage() {
               <SortableContext items={node.blocks.map((b) => b.id)} strategy={node.style.blockLayout === 'list' ? verticalListSortingStrategy : rectSortingStrategy}>
                 <div ref={tilesRef} className={node.style.blockLayout === 'list' ? `mt-5 ${editMode ? 'space-y-5' : 'space-y-3'}` : 'mt-5 grid pack-grid gap-x-3'}
                   style={node.style.blockLayout === 'list' ? undefined : { gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 300px), 1fr))' }}>
-                  {node.blocks.map((b, i) => (
+                  {node.blocks.map((b) => (
                     <SortableTile key={b.id} id={b.id} disabled={!editMode}
-                      className={`rise relative min-w-0 flex flex-col ${node.style.blockLayout !== 'list' && b.style?.span === 2 ? 'md:col-span-2' : ''}`}
-                      style={{ '--i': i, ...(node.style.blockLayout !== 'list' && (b.style?.span ?? (WIDE_TYPES.includes(b.type) ? 'full' : 1)) === 'full' ? { gridColumn: '1 / -1' } : {}) } as CSSProperties}
+                      className={`rise wait relative min-w-0 flex flex-col ${node.style.blockLayout !== 'list' && b.style?.span === 2 ? 'md:col-span-2' : ''}`}
+                      style={{ ...(node.style.blockLayout !== 'list' && (b.style?.span ?? (WIDE_TYPES.includes(b.type) ? 'full' : 1)) === 'full' ? { gridColumn: '1 / -1' } : {}) } as CSSProperties}
                       onImages={live && b.type !== 'guide' ? (files) => void addImages(files, b) : undefined}>
                       {(handle) => <>
                         {tileEdit(b.id, handle)}
                         <div className="relative grid flex-1 min-w-0">
+                        <Glow color={accentOf(b.style, typeColor(b, theme.primary))} radius={b.style?.radius ?? '.75rem'} />
                         <BlockView block={b} highlight={hl === b.id} onPatch={live ? patchBlock(b.id) : undefined}
                           onItemAction={editMode && (b.type === 'codes' || b.type === 'phones') ? codeAction(b) : undefined} />
                         <Orbit color={accentOf(b.style, typeColor(b, theme.primary))} radius={b.style?.radius ?? '.75rem'} width={b.style?.border ? Math.max(2, b.style.borderWidth ?? 2) : 2} />
@@ -398,7 +400,7 @@ export default function NodePage() {
           <h2 className="on-page font-semibold mb-2">📌 נעוצים</h2>
           <div className="flex gap-2 overflow-x-auto scrollbar-thin pb-1">
             {pinned.map((p) => (
-              <Link key={p.id} to={`/n/${p.id}`} className="panel shrink-0 px-4 py-2.5 shadow-sm flex items-center gap-2 hover:ring-2 ring-[var(--primary)]/40">
+              <Link key={p.id} to={`/n/${p.id}`} onClick={(e) => { if (e.ctrlKey || e.metaKey || e.shiftKey) return; e.preventDefault(); morphTo(e.currentTarget, `/n/${p.id}`, nav) }} className="panel shrink-0 px-4 py-2.5 shadow-sm flex items-center gap-2 hover:ring-2 ring-[var(--primary)]/40">
                 <span className="text-xl">{p.icon}</span><span className="font-medium whitespace-nowrap">{p.title}</span>
               </Link>
             ))}
@@ -451,7 +453,7 @@ function SortableTile({ id, disabled, className, style, onImages, children }: { 
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id, disabled })
   const { over, handlers } = useImageDrop((files) => onImages?.(files), !!onImages)
   return (
-    <div ref={setNodeRef} {...handlers} className={`${className} ${over ? 'ring-4 ring-[var(--primary)] rounded-xl' : ''}`} style={{ ...style, transform: CSS.Translate.toString(transform), transition, zIndex: isDragging ? 30 : undefined, opacity: isDragging ? .85 : undefined }}>
+    <div ref={(el) => { setNodeRef(el); reveal(el) }} {...handlers} className={`${className} ${over ? 'ring-4 ring-[var(--primary)] rounded-xl' : ''}`} style={{ ...style, transform: CSS.Translate.toString(transform), transition, zIndex: isDragging ? 30 : undefined, opacity: isDragging ? .85 : undefined }}>
       {children(disabled ? undefined : { ...attributes, ...listeners })}
     </div>
   )
@@ -464,7 +466,19 @@ const PALETTES = [
 ] as const
 
 /** עיצוב ריבוע: רקע, צבע טקסט, מסגרת, עובי ועיגול פינות – נשמר בלחיצה על "שמירה" */
-function TileStyle({ block, onSave, onClose, className, title }: { block?: Block; onSave: (st: NonNullable<Block['style']>) => void; onClose: () => void; className?: string; title?: string }) {
+function TileStyle(p: TileStyleProps) {
+  // בפלאפון החלון נפתח מלמטה ברוחב המסך, אחרת הוא נחתך
+  return useWidth() < 640 ? createPortal(
+    <>
+      <div className="fixed inset-0 z-50 bg-black/40 fade-in" onClick={p.onClose} />
+      <TileStyleForm {...p} className="fixed inset-x-2 bottom-2 !w-auto max-h-[85dvh] overflow-y-auto overscroll-contain dialog-in !z-50" />
+    </>, document.body,
+  ) : <TileStyleForm {...p} />
+}
+
+interface TileStyleProps { block?: Block; onSave: (st: NonNullable<Block['style']>) => void; onClose: () => void; className?: string; title?: string }
+
+function TileStyleForm({ block, onSave, onClose, className, title }: TileStyleProps) {
   const [st, setSt] = useState<NonNullable<Block['style']>>({ ...(block?.style || {}) })
   const card = useBackdrop()
   const shown = textOn(st.color, st.bg, block?.type === 'code' && !st.bg ? '#0f172a' : card)

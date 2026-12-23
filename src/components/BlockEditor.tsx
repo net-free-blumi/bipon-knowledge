@@ -62,7 +62,7 @@ export default function BlockEditor({ block, onChange, onDelete, onDuplicate, on
           <Guide block={block} eager onPatch={(p) => onChange((b) => ({ ...b, ...(typeof p === 'function' ? p(b) : p) }))} />
         ) : isRich ? (
           <div style={{ textAlign: st.align }}>
-          <Suspense fallback={<div className="h-24 animate-pulse rounded-xl bg-black/5" />}>
+          <Suspense fallback={<div className="h-24 rounded-xl skeleton" />}>
             <RichText key={st.align ?? 'auto'} value={block.content} onChange={(content) => set({ content })} />
           </Suspense>
           </div>

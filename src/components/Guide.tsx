@@ -115,11 +115,11 @@ function Step({ step: s, n, blockAlign, dir, edit, eager }: { step: GuideStep; n
           <AlignButtons label="טקסט" value={s.align ?? blockAlign} onChange={(align) => edit.patch({ align })} />
           {s.images.length > 0 && <>
             <AlignButtons label="תמונה" value={imgAlign} onChange={(a) => edit.patch({ imgAlign: a })} />
-            <select aria-label="מיקום התמונה" className="input !w-auto !min-h-9 !py-1 text-sm" value={pos} onChange={(e) => edit.patch({ imgPos: e.target.value as GuideStep['imgPos'] })}>
+            <select aria-label="מיקום התמונה" className="input sm:!w-auto max-sm:flex-[1_1_8rem] max-sm:min-w-0 !min-h-9 !py-1 text-sm" value={pos} onChange={(e) => edit.patch({ imgPos: e.target.value as GuideStep['imgPos'] })}>
               <option value="bottom">תמונה מתחת לטקסט</option><option value="top">תמונה מעל הטקסט</option>
               <option value="right">תמונה מימין לטקסט</option><option value="left">תמונה משמאל לטקסט</option>
             </select>
-            <select aria-label="גודל התמונה" className="input !w-auto !min-h-9 !py-1 text-sm" value={s.imgSize ?? 'm'} onChange={(e) => edit.patch({ imgSize: e.target.value as GuideStep['imgSize'] })}>
+            <select aria-label="גודל התמונה" className="input sm:!w-auto max-sm:flex-[1_1_8rem] max-sm:min-w-0 !min-h-9 !py-1 text-sm" value={s.imgSize ?? 'm'} onChange={(e) => edit.patch({ imgSize: e.target.value as GuideStep['imgSize'] })}>
               <option value="s">תמונה קטנה</option><option value="m">תמונה בינונית</option><option value="l">תמונה גדולה</option><option value="full">כל הרוחב</option>
             </select>
           </>}

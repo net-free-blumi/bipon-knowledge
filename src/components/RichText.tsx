@@ -124,24 +124,24 @@ function Toolbar({ editor, onFiles }: { editor: Editor; onFiles: (files: File[])
       <Btn title="כותרת גדולה" on={() => c().toggleHeading({ level: 2 }).run()} active={editor.isActive('heading', { level: 2 })}><Heading1 size={16} /></Btn>
       <Btn title="כותרת קטנה" on={() => c().toggleHeading({ level: 3 }).run()} active={editor.isActive('heading', { level: 3 })}><Heading2 size={16} /></Btn>
       <Btn title="פסקה" on={() => c().setParagraph().run()}><Pilcrow size={16} /></Btn>
-      <select className="h-8 rounded-md bg-transparent text-sm border border-black/10 dark:border-white/10" title="גודל פונט"
+      <select className="h-8 min-w-20 rounded-md bg-transparent text-sm border border-black/10 dark:border-white/10" title="גודל פונט"
         onChange={(e) => (e.target.value ? c().setFontSize(e.target.value).run() : c().unsetFontSize().run())} value="">
         {SIZES.map((s) => <option key={s} value={s}>{s || 'גודל'}</option>)}
       </select>
-      <select className="h-8 rounded-md bg-transparent text-sm border border-black/10 dark:border-white/10" title="סוג פונט"
+      <select className="h-8 min-w-20 rounded-md bg-transparent text-sm border border-black/10 dark:border-white/10" title="סוג פונט"
         onChange={(e) => (e.target.value ? c().setFontFamily(e.target.value).run() : c().unsetFontFamily().run())} value="">
         {FONTS.map((s) => <option key={s} value={s}>{s || 'פונט'}</option>)}
       </select>
-      <div className="flex items-center gap-0.5 px-1" title="צבע טקסט">
+      <div className="flex flex-wrap items-center gap-1 sm:gap-0.5 px-1" title="צבע טקסט">
         <span className="text-xs opacity-75">A</span>
         {COLORS.slice(0, 7).map((col) => (
-          <button key={col} type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => c().setColor(col).run()} className="w-5 h-5 rounded-full border border-black/20" style={{ background: col }} aria-label={`צבע ${col}`} />
+          <button key={col} type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => c().setColor(col).run()} className="w-8 h-8 sm:w-5 sm:h-5 rounded-full border border-black/20" style={{ background: col }} aria-label={`צבע ${col}`} />
         ))}
       </div>
-      <div className="flex items-center gap-0.5 px-1" title="צבע רקע">
+      <div className="flex flex-wrap items-center gap-1 sm:gap-0.5 px-1" title="צבע רקע">
         <span className="text-xs opacity-75">▇</span>
         {['#fef08a', '#bbf7d0', '#bfdbfe', '#fecaca', '#e9d5ff'].map((col) => (
-          <button key={col} type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => c().setBackgroundColor(col).run()} className="w-5 h-5 rounded border border-black/20" style={{ background: col }} aria-label={`רקע ${col}`} />
+          <button key={col} type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => c().setBackgroundColor(col).run()} className="w-8 h-8 sm:w-5 sm:h-5 rounded border border-black/20" style={{ background: col }} aria-label={`רקע ${col}`} />
         ))}
       </div>
       <Btn title="ניקוי עיצוב" on={() => c().unsetAllMarks().unsetBackgroundColor().run()}><Eraser size={16} /></Btn>

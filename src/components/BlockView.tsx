@@ -192,7 +192,7 @@ function OpenBlock({ block, highlight, onItemAction, onPatch }: { block: Block; 
 
   return (
     <Surface.Provider value={surface}>
-    <div id={`b-${b.id}`} data-own-color={own} className={`group relative h-full min-w-0 overflow-hidden [overflow-wrap:anywhere] rounded-xl p-4 sm:p-5 ${box} ${clickable ? 'cursor-pointer active:scale-[.99] transition' : ''} ${highlight ? 'hl-flash' : ''}`}
+    <div id={`b-${b.id}`} data-own-color={own} className={`group relative h-full min-w-0 overflow-hidden [overflow-wrap:anywhere] rounded-xl p-3.5 sm:p-5 ${box} ${clickable ? 'cursor-pointer active:scale-[.99] transition' : ''} ${highlight ? 'hl-flash' : ''}`}
       style={wrapStyle} onClick={clickable ? onClick : undefined} role={clickable ? 'button' : undefined} tabIndex={clickable ? 0 : undefined}
       onKeyDown={(e) => clickable && (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), onClick())}>
       {E ? <InlineText value={b.title || ''} placeholder="+ כותרת (לא חובה)" className="font-bold mb-1.5" onSave={(title) => onPatch!({ title: title.trim() || undefined })} />
@@ -299,9 +299,9 @@ function InfoRow({ label, value, shown, copyLabel, ltr, extra }: { label?: strin
   const { toast } = useStore()
   const copy = async () => { const ok = await copyText(value); toast(ok ? `${copyLabel} הועתק ✓` : 'ההעתקה נכשלה', ok ? 'ok' : 'err') }
   return (
-    <div className="flex items-center gap-2 rounded-lg bg-black/5 dark:bg-white/5 ps-3 pe-1.5 py-1.5" onClick={(e) => e.stopPropagation()}>
-      {label && <span className="text-xs opacity-80 shrink-0 max-w-[40%] truncate">{label}</span>}
-      <span dir={ltr ? 'ltr' : 'auto'} className={`text-sm flex-1 min-w-0 ${ltr ? 'font-mono truncate text-left' : 'whitespace-pre-wrap break-words'}`}>{shown === value ? <PhoneText text={shown} /> : shown}</span>
+    <div className="flex flex-wrap sm:flex-nowrap items-center gap-x-2 rounded-lg bg-black/5 dark:bg-white/5 ps-3 pe-1.5 py-1.5" onClick={(e) => e.stopPropagation()}>
+      {label && <span className="text-xs opacity-80 shrink-0 max-sm:basis-full sm:max-w-[40%] truncate">{label}</span>}
+      <span dir={ltr ? 'ltr' : 'auto'} className={`text-sm flex-1 min-w-0 ${ltr ? 'font-mono text-right sm:text-left max-sm:break-all sm:truncate' : 'whitespace-pre-wrap break-words'}`}>{shown === value ? <PhoneText text={shown} /> : shown}</span>
       {extra}
       {copyLabel && (
         <button type="button" className="chip-btn" onClick={() => void copy()}><Copy size={13} />העתקה</button>
@@ -330,7 +330,7 @@ function EditInner({ b, onPatch }: { b: Block; onPatch: (p: BlockPatch) => void 
     <InlineText value={b.labels?.[k] || def} className={cls} onSave={(v) => { const t = v.trim(); onPatch({ labels: { ...b.labels, [k]: t && t !== def ? t : undefined } }) }} />
   )
   const urlField = (ph: string) => (
-    <div className="flex items-center gap-2 rounded-lg bg-black/5 dark:bg-white/5 px-2.5 py-1.5 mt-2">
+    <div className="flex max-sm:flex-col sm:items-center gap-x-2 gap-y-1 rounded-lg bg-black/5 dark:bg-white/5 px-2.5 py-1.5 mt-2">
       <div className="shrink-0 w-20">{lbl('url', 'קישור')}</div>
       <InlineText value={b.url || ''} ltr placeholder={ph} className="font-mono text-sm" onSave={(url) => onPatch({ url: url.trim() })} />
     </div>
@@ -354,7 +354,7 @@ function EditInner({ b, onPatch }: { b: Block; onPatch: (p: BlockPatch) => void 
             <InlineText value={b.content} multiline placeholder="שם הקישור (שורות נוספות יוצגו מתחת)" onSave={(content) => onPatch({ content })} />
           </div>
           {urlField('https://…')}
-          <div className="grid grid-cols-2 gap-1.5 mt-1.5">
+          <div className="grid sm:grid-cols-2 gap-1.5 mt-1.5">
             <div className="rounded-lg bg-black/5 dark:bg-white/5 px-2.5 py-1.5">{lbl('username', 'שם משתמש', 'text-[11px] opacity-75')}
               <InlineText value={b.username || ''} ltr placeholder="—" className="font-mono text-sm" onSave={(v) => onPatch({ username: v.trim() || undefined })} /></div>
             <div className="rounded-lg bg-black/5 dark:bg-white/5 px-2.5 py-1.5">{lbl('password', 'סיסמה', 'text-[11px] opacity-75')}
@@ -400,7 +400,7 @@ function RowsEdit({ b, onPatch }: { b: Block; onPatch: (p: BlockPatch) => void }
     <div className="mt-2 space-y-1.5" onClick={(e) => e.stopPropagation()}>
       {rows.map((r) => (
         <div key={r.id} className="flex items-center gap-2 rounded-lg bg-black/5 dark:bg-white/5 px-2.5 py-1.5">
-          <InlineText value={r.label || ''} placeholder="תווית" className="text-xs opacity-80 !w-24 shrink-0" onSave={(label) => set(rows.map((x) => (x.id === r.id ? { ...x, label: label.trim() || undefined } : x)))} />
+          <InlineText value={r.label || ''} placeholder="תווית" className="text-xs opacity-80 !w-20 sm:!w-24 shrink-0" onSave={(label) => set(rows.map((x) => (x.id === r.id ? { ...x, label: label.trim() || undefined } : x)))} />
           <InlineText value={r.value} multiline placeholder="תוכן השורה" className="text-sm flex-1 min-w-0" onSave={(value) => set(rows.map((x) => (x.id === r.id ? { ...x, value } : x)))} />
           <button type="button" title={r.copy ? 'יש כפתור העתקה – לחצו כדי שיהיה רק תצוגה' : 'רק תצוגה – לחצו כדי להוסיף כפתור העתקה'}
             className={`shrink-0 h-7 w-7 flex items-center justify-center rounded-md ${r.copy ? 'bg-[var(--primary)] text-[var(--on-primary)]' : 'bg-black/10 dark:bg-white/10 opacity-60'}`}
@@ -432,8 +432,10 @@ function PhonesView({ block, highlight, onItemAction, onPatch }: { block: Block;
         {items.map((it) => E ? (
           <div key={it.id} className="flex items-center gap-2 rounded-lg bg-black/5 dark:bg-white/5 px-3 py-2">
             <Phone size={17} className="shrink-0 tint text-emerald-800 dark:text-emerald-300" />
-            <InlineText value={it.title} placeholder="שם" className="font-medium flex-1 min-w-0" onSave={(title) => upd(it.id, { title })} />
-            <InlineText value={it.code} ltr placeholder="050-0000000" className="font-mono !w-36 shrink-0" onSave={(code) => upd(it.id, { code: code.trim() })} />
+            <div className="flex-1 min-w-0 flex flex-wrap items-center gap-x-3 gap-y-1">
+            <InlineText value={it.title} placeholder="שם" className="font-medium min-w-0 flex-[1_1_7rem]" onSave={(title) => upd(it.id, { title })} />
+            <InlineText value={it.code} ltr placeholder="050-0000000" className="font-mono min-w-0 flex-[1_1_9rem]" onSave={(code) => upd(it.id, { code: code.trim() })} />
+            </div>
             <button type="button" title="מחיקה" className="shrink-0 h-8 w-8 flex items-center justify-center rounded-md hover:bg-red-600 hover:text-white opacity-80"
               onClick={() => onPatch!({ items: items.filter((x) => x.id !== it.id) })}><Trash2 size={15} /></button>
           </div>

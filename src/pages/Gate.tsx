@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 /** מסכי כניסה: התחברות, ממתין לאישור, חסום, חסר הגדרות */
 import { useAuth } from '../state/auth'
-import { Aurora, Credit } from '../components/Fx'
+import { Aurora, Credit, Loader } from '../components/Fx'
 import { APP_NAME, ADMIN_EMAIL } from '../lib/config'
 
 function Shell({ children }: { children: React.ReactNode }) {
@@ -62,8 +62,7 @@ export function Loading({ full = true }: { full?: boolean }) {
   useEffect(() => { const t = window.setTimeout(() => setSlow(true), 6000); return () => window.clearTimeout(t) }, [])
   return (
     <div className={`${full ? 'min-h-dvh' : 'py-16'} flex flex-col items-center justify-center gap-4 p-6 text-center`}>
-      <div className="text-4xl animate-pulse">📱</div>
-      <div className="text-sm opacity-75">טוען…</div>
+      <Loader />
       {slow && (
         <div className="text-sm space-y-2 max-w-xs">
           <p className="opacity-80">החיבור לשרת איטי כרגע.</p>

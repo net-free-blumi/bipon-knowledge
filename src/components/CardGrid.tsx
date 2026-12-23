@@ -27,7 +27,7 @@ import { duplicateOps, moveOps, reorderOps, softDeleteOps, updateNodeOp } from '
 import { useCols, usePackedGrid, useWidth } from './hooks'
 import { legible, textOn } from '../lib/contrast'
 import { useCardColor } from './surface'
-import { Orbit, accentOf, cardColorOf, tilt } from './Fx'
+import { Glow, Orbit, accentOf, cardColorOf, morphTo, reveal, tilt } from './Fx'
 import { revealElement } from '../lib/util'
 import { askConfirm } from './Dialogs'
 
@@ -130,8 +130,8 @@ export default function CardGrid({ parentId, onEdit, onMove, columns }: {
         </div>
       )}
       <div ref={gridRef} className={`grid ${packed ? 'pack-grid' : ''}`} style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, gap: theme.gap, gridAutoRows: `minmax(${theme.cardMinHeight}px, auto)`, gridAutoFlow: 'dense' }}>
-        {items.map((n, i) => (
-          <Card key={n.id} index={i} node={n} cols={cols} packed={packed} gridRef={gridRef} editMode={editMode} dragging={activeId === n.id}
+        {items.map((n) => (
+          <Card key={n.id} node={n} cols={cols} packed={packed} gridRef={gridRef} editMode={editMode} dragging={activeId === n.id}
             target={target?.id === n.id ? target.zone : null} onEdit={onEdit} onMove={onMove} onResize={resize} />
         ))}
       </div>
@@ -199,8 +199,8 @@ function CardFace({ node, overlay, accent, onRename }: { node: KNode; overlay?: 
   )
 }
 
-function Card({ index, node, cols, packed, gridRef, editMode, dragging, target, onEdit, onMove, onResize }: {
-  index: number; node: KNode; cols: number; packed: boolean; gridRef: React.RefObject<HTMLDivElement | null>; editMode: boolean; dragging: boolean; target: Zone | null
+function Card({ node, cols, packed, gridRef, editMode, dragging, target, onEdit, onMove, onResize }: {
+  node: KNode; cols: number; packed: boolean; gridRef: React.RefObject<HTMLDivElement | null>; editMode: boolean; dragging: boolean; target: Zone | null
   onEdit: (id: string, tab?: 'content' | 'details' | 'design') => void; onMove: (id: string) => void
   onResize: (n: KNode, c: number, r: number) => void
 }) {
@@ -273,9 +273,9 @@ function Card({ index, node, cols, packed, gridRef, editMode, dragging, target, 
   )
 
   return (
-    <div id={`c-${node.id}`} ref={(el) => { drop.setNodeRef(el); drag.setNodeRef(el) }}
-      className={`rise relative group min-w-0 ${packed ? 'flex' : ''} transition-[outline] ${dragging ? 'opacity-30' : ''} ${target === 'into' ? 'outline-4 outline-dashed outline-[var(--primary)] outline-offset-2 rounded-[var(--radius)]' : ''}`}
-      style={{ ['--i' as string]: index, gridColumn: `span ${colSpan}`, ...(packed ? { minHeight: rowSpan * theme.cardMinHeight + (rowSpan - 1) * theme.gap } : { gridRow: `span ${rowSpan}` }) } as CSSProperties}
+    <div id={`c-${node.id}`} ref={(el) => { drop.setNodeRef(el); drag.setNodeRef(el); reveal(el) }}
+      className={`rise wait relative group min-w-0 ${packed ? 'flex' : ''} transition-[outline] ${dragging ? 'opacity-30' : ''} ${target === 'into' ? 'outline-4 outline-dashed outline-[var(--primary)] outline-offset-2 rounded-[var(--radius)]' : ''}`}
+      style={{ gridColumn: `span ${colSpan}`, ...(packed ? { minHeight: rowSpan * theme.cardMinHeight + (rowSpan - 1) * theme.gap } : { gridRow: `span ${rowSpan}` }) } as CSSProperties}
       onDragOver={(e) => { if (editMode && e.dataTransfer.types.includes('Files')) { e.preventDefault(); setImgDrop(true) } }}
       onDragLeave={() => setImgDrop(false)}
       onDrop={async (e) => {
@@ -296,7 +296,8 @@ function Card({ index, node, cols, packed, gridRef, editMode, dragging, target, 
       {target === 'after' && <div className="absolute -left-2 top-0 bottom-0 w-1 rounded bg-[var(--primary)] z-10" />}
       <div role="link" tabIndex={0} className={`block w-full min-w-0 ${packed ? '' : 'h-full'} text-start relative rounded-[var(--radius)] cursor-pointer ${node.style.showContent || editMode ? '' : 'tilt'} focus-visible:outline-2 focus-visible:outline-[var(--primary)]`}
         {...(node.style.showContent || editMode ? {} : tilt)} style={{ borderRadius: node.style.radius, '--accent': accent } as CSSProperties}
-        onClick={() => nav(`/n/${node.id}`)} onKeyDown={(e) => { if (e.key === 'Enter' && e.target === e.currentTarget) nav(`/n/${node.id}`) }}>
+        onClick={(e) => (editMode ? nav(`/n/${node.id}`) : morphTo(e.currentTarget, `/n/${node.id}`, nav))} onKeyDown={(e) => { if (e.key === 'Enter' && e.target === e.currentTarget) nav(`/n/${node.id}`) }}>
+        <Glow color={accent} radius={node.style.radius ?? theme.radius} />
         <CardFace node={node} accent={accent} onRename={editMode && isAdmin ? (t) => void change([updateNodeOp(node, { ...node, title: t })], `שינוי שם ל"${t}"`, 'edit') : undefined} />
         <Orbit color={accentOf(node.style, accent)} radius={node.style.radius ?? theme.radius} width={node.style.border ? 3 : 2.5} />
       </div>
