@@ -2,14 +2,18 @@
 import type { Block, ChangeOp, KNode } from '../lib/types'
 import { useStore } from '../state/store'
 import { htmlToText } from '../lib/util'
+import { blockPlain } from '../lib/exporter'
+import { isImageRef } from '../lib/images'
 import { BLOCK_ICONS, BLOCK_LABELS } from './BlockView'
 
 const ACTION: Record<string, string> = { create: '➕ יצירה', update: '✏️ עריכה', delete: '🗑️ מחיקה', restore: '♻️ שחזור' }
-const COL: Record<string, string> = { nodes: 'כרטיסייה', privateNodes: '🔒 כרטיסייה נעולה', tags: 'תגית', settings: 'הגדרות עיצוב' }
+const COL: Record<string, string> = { images: 'תמונה', nodes: 'כרטיסייה', privateNodes: '🔒 כרטיסייה נעולה', tags: 'תגית', settings: 'הגדרות עיצוב' }
 
-const blockText = (b: Block) => b.type === 'codes' || b.type === 'phones'
+const blockText = (b: Block) => b.type === 'guide'
+  ? `${b.title ? `${b.title}\n` : ''}${blockPlain(b)}\n🖼️ ${(b.steps ?? []).reduce((n, s) => n + s.images.length, 0)} תמונות`
+  : b.type === 'codes' || b.type === 'phones'
   ? `${b.content} ${(b.items ?? []).map((i) => `[${i.title}] ${i.code} – ${i.note}`).join(' | ')}`
-  : (['code', 'copy', 'heading', 'select'].includes(b.type) ? b.content : htmlToText(b.content)) + (b.url ? ` (${b.url})` : '')
+  : (['code', 'copy', 'heading', 'select'].includes(b.type) ? b.content : htmlToText(b.content)) + (b.url ? (isImageRef(b.url) ? ' 🖼️' : ` (${b.url})`) : '')
 
 function Row({ label, before, after }: { label: string; before: string; after: string }) {
   if (before === after) return null
@@ -17,8 +21,8 @@ function Row({ label, before, after }: { label: string; before: string; after: s
     <div className="grid grid-cols-[90px_1fr] gap-2 text-sm py-1">
       <div className="opacity-60">{label}</div>
       <div className="min-w-0 space-y-1">
-        {before && <div className="rounded-md bg-red-50 dark:bg-red-500/10 text-red-800 dark:text-red-300 px-2 py-0.5 line-through decoration-red-400/60 break-words" dir="auto">{before}</div>}
-        {after && <div className="rounded-md bg-emerald-50 dark:bg-emerald-500/10 text-emerald-800 dark:text-emerald-300 px-2 py-0.5 break-words" dir="auto">{after}</div>}
+        {before && <div className="rounded-md bg-red-50 dark:bg-red-500/10 text-red-800 dark:text-red-300 px-2 py-0.5 line-through decoration-red-400/60 break-words whitespace-pre-line" dir="auto">{before}</div>}
+        {after && <div className="rounded-md bg-emerald-50 dark:bg-emerald-500/10 text-emerald-800 dark:text-emerald-300 px-2 py-0.5 break-words whitespace-pre-line" dir="auto">{after}</div>}
       </div>
     </div>
   )
@@ -35,6 +39,16 @@ export function OpDiff({ op }: { op: ChangeOp }) {
   if ((op.col === 'nodes' || op.col === 'privateNodes') && op.action === 'update') {
     if (a.deleted && !b.deleted) action = ACTION.delete
     else if (!a.deleted && b.deleted) action = ACTION.restore
+  }
+
+  if (op.col === 'images') {
+    const data = (op.after as { data?: string } | null)?.data
+    return (
+      <div className="rounded-xl border border-black/10 dark:border-white/10 p-3">
+        <div className="font-medium mb-1">🖼️ תמונה חדשה</div>
+        {data?.startsWith('data:image/') && <img src={data} alt="" className="max-h-60 max-w-full rounded-lg" />}
+      </div>
+    )
   }
 
   const rows: React.ReactNode[] = []

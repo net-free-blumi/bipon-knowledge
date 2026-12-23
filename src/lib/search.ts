@@ -6,6 +6,7 @@
  * 4. התאמת תת-מחרוזת – לקודים כמו "*#06#" שאינם מילים.
  * האינדקס נבנה מחדש רק כשהתוכן משתנה. מתאים לאלפי כרטיסיות; להרחבה לעשרות אלפים ראו docs/ARCHITECTURE.md.
  */
+import { isImageRef } from './images'
 import MiniSearch from 'minisearch'
 import type { KNode, BlockType } from './types'
 import { htmlToText } from './util'
@@ -59,8 +60,10 @@ export function buildDocs(map: NodeMap): SearchDoc[] {
     for (const bl of n.blocks || []) {
       const text = bl.type === 'codes' || bl.type === 'phones'
         ? `${bl.content} ${(bl.items ?? []).map((i) => `${i.title} ${i.code} ${i.note}`).join(' ')}`
+        : bl.type === 'guide'
+          ? (bl.steps ?? []).map((s) => [s.title, htmlToText(s.text), ...s.images.map((i) => i.caption)].filter(Boolean).join(' ')).join(' ')
         : ['code', 'copy', 'heading', 'select', 'link', 'image', 'video'].includes(bl.type)
-          ? `${bl.content} ${bl.url ?? ''}`
+          ? `${bl.content} ${isImageRef(bl.url) ? '' : bl.url ?? ''}`
           : htmlToText(bl.content)
       const rowsText = (bl.rows ?? []).map((r) => `${r.label ?? ''} ${r.value}`).join(' ')
       const fullText = [bl.title, text, rowsText].filter(Boolean).join(' ')

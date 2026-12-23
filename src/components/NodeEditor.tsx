@@ -20,7 +20,8 @@ import { TagInput } from './TagInput'
 import { askConfirm } from './Dialogs'
 import { useNavigate } from 'react-router-dom'
 import { setBlockClip, useBlockClip } from '../lib/clip'
-import BlockEditor, { defaultClick } from './BlockEditor'
+import BlockEditor from './BlockEditor'
+import { copyBlock, newBlock } from '../lib/blocks'
 import { BLOCK_ICONS, BLOCK_LABELS } from './BlockView'
 
 type Tab = 'content' | 'details' | 'design'
@@ -70,22 +71,14 @@ export default function NodeEditor({ nodeId, parentId, onClose, initialTab = 'co
   const set = (p: Partial<KNode>) => setDraft((d) => ({ ...d, ...p }))
   const setStyle = (p: Partial<KNode['style']>) => setDraft((d) => ({ ...d, style: { ...d.style, ...p } }))
   const blockClip = useBlockClip()
-  const freshCopy = (b: Block): Block => ({
-    ...structuredClone(b), id: uid(),
-    ...(b.items ? { items: b.items.map((x) => ({ ...x, id: uid() })) } : {}),
-    ...(b.rows ? { rows: b.rows.map((x) => ({ ...x, id: uid() })) } : {}),
-  })
   const pasteBlock = () => {
     if (!blockClip) return
     if (blockClip.private && !draft.private) { toast('אי אפשר להדביק פריט מהאזור של המנהלים בכרטיסייה שכל העובדים רואים', 'err'); return }
-    setBlocks((bs) => [...bs, freshCopy(blockClip.block)])
+    setBlocks((bs) => [...bs, copyBlock(blockClip.block)])
     toast('הפריט הודבק למטה ✓ (לא לשכוח ללחוץ שמירה)')
   }
   const setBlocks = (fn: (b: Block[]) => Block[]) => setDraft((d) => ({ ...d, blocks: fn(d.blocks) }))
-  const addBlock = (type: BlockType) => setBlocks((b) => [...b, {
-    id: uid(), type, content: '', tags: [], onClick: defaultClick(type),
-    ...(type === 'codes' || type === 'phones' ? { items: [{ id: uid(), title: '', code: '', note: '' }] } : {}),
-  }])
+  const addBlock = (type: BlockType) => setBlocks((b) => [...b, newBlock(type)])
 
   const onDragEnd = (e: DragEndEvent) => {
     if (!e.over || e.active.id === e.over.id) return
@@ -164,9 +157,9 @@ export default function NodeEditor({ nodeId, parentId, onClose, initialTab = 'co
               <SortableContext items={draft.blocks.map((b) => b.id)} strategy={verticalListSortingStrategy}>
                 {draft.blocks.map((b, i) => (
                   <BlockEditor key={b.id} block={b} isPrivate={!!draft.private} first={i === 0} last={i === draft.blocks.length - 1}
-                    onChange={(nb) => setBlocks((bs) => bs.map((x) => (x.id === b.id ? nb : x)))}
+                    onChange={(u) => setBlocks((bs) => bs.map((x) => (x.id === b.id ? (typeof u === 'function' ? u(x) : u) : x)))}
                     onDelete={() => setBlocks((bs) => bs.filter((x) => x.id !== b.id))}
-                    onDuplicate={() => setBlocks((bs) => { const c = [...bs]; c.splice(i + 1, 0, freshCopy(b)); return c })}
+                    onDuplicate={() => setBlocks((bs) => { const c = [...bs]; c.splice(i + 1, 0, copyBlock(b)); return c })}
                     onCopy={() => { setBlockClip({ block: structuredClone(b), private: !!draft.private, from: draft.title }); toast('הפריט הועתק ✓ אפשר להדביק אותו בעורך של כל כרטיסייה') }}
                     onMove={(dir) => setBlocks((bs) => arrayMove(bs, i, i + dir))} />
                 ))}
@@ -252,7 +245,7 @@ function BulkColors({ blocks, onApply }: { blocks: Block[]; onApply: (fn: (b: Bl
   const [color, setColor] = useState<string | undefined>()
   const count = blocks.filter((b) => scope === 'all' || b.type === scope).length
   const apply = (p: { bg?: string; color?: string }) => onApply((b) => (scope === 'all' || b.type === scope ? { ...b, style: { ...(b.style || {}), ...p } } : b))
-  const names: Record<string, string> = { link: 'קישורים', text: 'טקסטים', note: 'הערות', info: 'בלוקי מידע', code: 'קודים', copy: 'טקסט להעתקה', codes: 'רשימות קודים', heading: 'כותרות', image: 'תמונות', video: 'סרטונים', table: 'טבלאות', select: 'טקסט לבחירה' }
+  const names: Record<string, string> = { link: 'קישורים', text: 'טקסטים', note: 'הערות', info: 'בלוקי מידע', code: 'קודים', copy: 'טקסט להעתקה', codes: 'רשימות קודים', heading: 'כותרות', image: 'תמונות', video: 'סרטונים', table: 'טבלאות', guide: 'מדריכים', select: 'טקסט לבחירה' }
   return (
     <details className="text-sm rounded-xl border border-[var(--primary)]/40 px-3 py-2">
       <summary className="cursor-pointer font-medium select-none">🎨 צבע לכמה פריטים בבת אחת</summary>
@@ -319,11 +312,6 @@ export function SingleBlockEditor({ node, blockId, onClose }: { node: KNode; blo
     if (JSON.stringify(block) === JSON.stringify(orig)) { onClose(); return }
     void commit(node.blocks.map((b) => (b.id === blockId ? block : b)), `עריכת פריט ב"${node.title}"`)
   }
-  const copyLike = (b: Block): Block => ({
-    ...structuredClone(b), id: uid(),
-    ...(b.items ? { items: b.items.map((x) => ({ ...x, id: uid() })) } : {}),
-    ...(b.rows ? { rows: b.rows.map((x) => ({ ...x, id: uid() })) } : {}),
-  })
   return (
     <Modal open onClose={onClose} title={<span>✏️ עריכת פריט – {node.title}</span>}
       footer={<>
@@ -334,12 +322,12 @@ export function SingleBlockEditor({ node, blockId, onClose }: { node: KNode; blo
       <DndContext sensors={sensors}>
         <SortableContext items={[block.id]} strategy={verticalListSortingStrategy}>
           <BlockEditor block={block} isPrivate={!!node.private} first={idx === 0} last={idx === node.blocks.length - 1}
-            onChange={setBlock}
+            onChange={(u) => setBlock((b) => (typeof u === 'function' ? b && u(b) : u))}
             onDelete={() => {
               void askConfirm('למחוק את הפריט הזה?', { okText: 'כן, למחוק', danger: true })
                 .then((ok) => { if (ok) void commit(node.blocks.filter((b) => b.id !== blockId), `מחיקת פריט מ"${node.title}"`) })
             }}
-            onDuplicate={() => { const c = [...node.blocks]; c.splice(idx + 1, 0, copyLike(block)); void commit(c.map((b) => (b.id === blockId ? block : b)), `שכפול פריט ב"${node.title}"`) }}
+            onDuplicate={() => { const c = [...node.blocks]; c.splice(idx + 1, 0, copyBlock(block)); void commit(c.map((b) => (b.id === blockId ? block : b)), `שכפול פריט ב"${node.title}"`) }}
             onCopy={() => { setBlockClip({ block: structuredClone(block), private: !!node.private, from: node.title }); toast('הפריט הועתק ✓ אפשר להדביק אותו בעורך של כל כרטיסייה') }}
             onMove={(dir) => { void commit(arrayMove(node.blocks.map((b) => (b.id === blockId ? block : b)), idx, idx + dir), `הזזת פריט ב"${node.title}"`) }} />
         </SortableContext>

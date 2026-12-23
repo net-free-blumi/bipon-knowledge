@@ -3,24 +3,22 @@ import { ChevronDown, ChevronUp, ClipboardCopy, Copy, GripVertical, Trash2 } fro
 import { useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import type { Block, BlockType, ClickAction, CodeItem, ExtraRow } from '../lib/types'
-import { uid } from '../lib/util'
+import { isSafeUrl, uid } from '../lib/util'
+import { RICH_TYPES, alignBlock, changeType } from '../lib/blocks'
+import { isImageRef } from '../lib/images'
+import { AlignButtons, ImageAdd, Img } from './Img'
+import Guide from './Guide'
 import { BLOCK_ICONS, BLOCK_LABELS } from './BlockView'
 import { TagInput } from './TagInput'
 import { ColorField } from './ui'
 
 const RichText = lazy(() => import('./RichText'))
 
-export const RICH_TYPES: BlockType[] = ['text', 'note', 'info', 'table']
-
-export function defaultClick(type: BlockType): ClickAction {
-  return type === 'code' || type === 'copy' ? 'copy' : type === 'link' ? 'open' : 'none'
-}
-
 export default function BlockEditor({ block, onChange, onDelete, onDuplicate, onCopy, onMove, first, last, isPrivate }: {
   isPrivate?: boolean
   onCopy: () => void
   block: Block
-  onChange: (b: Block) => void
+  onChange: (u: Block | ((b: Block) => Block)) => void
   onDelete: () => void
   onDuplicate: () => void
   onMove: (dir: -1 | 1) => void
@@ -38,10 +36,7 @@ export default function BlockEditor({ block, onChange, onDelete, onDuplicate, on
       <div className="flex flex-wrap items-center gap-1 p-2 border-b border-black/5 dark:border-white/5">
         <button className="icon-btn cursor-grab touch-none !w-8 !h-8" {...attributes} {...listeners} aria-label="גרירה"><GripVertical size={18} /></button>
         <select className="input !w-auto !min-h-9 !py-1" value={block.type}
-          onChange={(e) => {
-            const type = e.target.value as BlockType
-            set({ type, onClick: defaultClick(type) })
-          }}>
+          onChange={(e) => set(changeType(block, e.target.value as BlockType))}>
           {(Object.keys(BLOCK_LABELS) as BlockType[]).map((t) => <option key={t} value={t}>{BLOCK_ICONS[t]} {BLOCK_LABELS[t]}</option>)}
         </select>
         <select className="input !w-auto !min-h-9 !py-1" value={block.onClick} onChange={(e) => set({ onClick: e.target.value as ClickAction })} title="מה קורה בלחיצה">
@@ -49,6 +44,7 @@ export default function BlockEditor({ block, onChange, onDelete, onDuplicate, on
           <option value="copy">לחיצה: העתקה</option>
           <option value="open">לחיצה: פתיחת קישור</option>
         </select>
+        <AlignButtons value={st.align} onChange={(a) => onChange((b) => ({ ...b, ...alignBlock(b, a) }))} />
         <div className="flex-1" />
         <button className="icon-btn !w-8 !h-8" disabled={first} onClick={() => onMove(-1)} aria-label="למעלה"><ChevronUp size={18} /></button>
         <button className="icon-btn !w-8 !h-8" disabled={last} onClick={() => onMove(1)} aria-label="למטה"><ChevronDown size={18} /></button>
@@ -62,18 +58,28 @@ export default function BlockEditor({ block, onChange, onDelete, onDuplicate, on
         )}
         {block.type === 'codes' || block.type === 'phones' ? (
           <CodesEditor block={block} onChange={onChange} phone={block.type === 'phones'} />
+        ) : block.type === 'guide' ? (
+          <Guide block={block} eager onPatch={(p) => onChange((b) => ({ ...b, ...(typeof p === 'function' ? p(b) : p) }))} />
         ) : isRich ? (
+          <div style={{ textAlign: st.align }}>
           <Suspense fallback={<div className="h-24 animate-pulse rounded-xl bg-black/5" />}>
-            <RichText value={block.content} onChange={(content) => set({ content })} />
+            <RichText key={st.align ?? 'auto'} value={block.content} onChange={(content) => set({ content })} />
           </Suspense>
+          </div>
         ) : block.type === 'code' ? (
           <textarea dir="ltr" className="input font-mono min-h-24 text-left" value={block.content} placeholder="הקוד כאן…" onChange={(e) => set({ content: e.target.value })} />
         ) : block.type === 'heading' ? (
           <input className="input text-lg font-bold" value={block.content} placeholder="כותרת" onChange={(e) => set({ content: e.target.value })} />
         ) : (
           <>
-            {(block.type === 'link' || block.type === 'image' || block.type === 'video') && (
-              <input dir="ltr" className="input text-left" value={block.url || ''} placeholder={block.type === 'video' ? 'קישור YouTube או קובץ וידאו https://…' : 'https://…'} onChange={(e) => set({ url: e.target.value })} />
+            {block.type === 'image' && (
+              <>
+                {isSafeUrl(block.url) && <div style={{ textAlign: st.align ?? 'center' }}><Img url={block.url!} className="inline-block max-w-full max-h-60 rounded-lg" /></div>}
+                <ImageAdd multiple={false} label={block.url ? 'החלפת התמונה' : 'בחירת תמונה'} onAdd={([url]) => onChange((b) => ({ ...b, url }))} />
+              </>
+            )}
+            {!isImageRef(block.url) && (block.type === 'link' || block.type === 'image' || block.type === 'video') && (
+              <input dir="ltr" className="input text-left" value={block.url || ''} placeholder={block.type === 'video' ? 'קישור YouTube או קובץ וידאו https://…' : block.type === 'image' ? 'או קישור לתמונה https://…' : 'https://…'} onChange={(e) => set({ url: e.target.value })} />
             )}
             {block.type === 'link' && (
               <div className="grid sm:grid-cols-2 gap-2">
@@ -94,11 +100,6 @@ export default function BlockEditor({ block, onChange, onDelete, onDuplicate, on
             <div className="sm:col-span-2"><TagInput value={block.tags} onChange={(tags) => set({ tags })} /></div>
             <ColorField label="רקע הבלוק" value={st.bg} onChange={(bg) => set({ style: { ...st, bg } })} />
             <ColorField label="צבע טקסט" value={st.color} onChange={(color) => set({ style: { ...st, color } })} />
-            <label className="block"><div className="mb-1 opacity-80">יישור</div>
-              <select className="input" value={st.align || ''} onChange={(e) => set({ style: { ...st, align: (e.target.value || undefined) as never } })}>
-                <option value="">אוטומטי</option><option value="right">ימין</option><option value="center">מרכז</option><option value="left">שמאל</option>
-              </select>
-            </label>
             <label className="block"><div className="mb-1 opacity-80">כיוון כתיבה</div>
               <select className="input" value={st.dir || 'auto'} onChange={(e) => set({ style: { ...st, dir: e.target.value as never } })}>
                 <option value="auto">אוטומטי</option><option value="rtl">עברית (ימין לשמאל)</option><option value="ltr">English (LTR)</option>
