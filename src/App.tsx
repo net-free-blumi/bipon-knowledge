@@ -4,6 +4,8 @@ import { AuthProvider, useAuth } from './state/auth'
 import { StoreProvider, useStore } from './state/store'
 import { isConfigured } from './lib/firebase'
 import TopBar from './components/TopBar'
+import { Aurora, Credit } from './components/Fx'
+import { PhoneLinks } from './components/Phone'
 import { Toasts } from './components/ui'
 import { DialogHost } from './components/Dialogs'
 import { LightboxHost } from './components/Img'
@@ -24,7 +26,8 @@ const Online = lazy(() => import('./pages/Misc').then((m) => ({ default: m.Onlin
 
 /** מחיל את העיצוב הכללי + מצב כהה כמשתני CSS */
 function ThemeApplier() {
-  const { theme, dark } = useStore()
+  const { theme, dark, motion } = useStore()
+  useEffect(() => { document.documentElement.classList.toggle('calm', !motion) }, [motion])
   useEffect(() => { applyTheme(theme, dark) }, [theme, dark])
   return null
 }
@@ -33,6 +36,8 @@ function Shell() {
   return (
     <StoreProvider>
       <ThemeApplier />
+      <PhoneLinks />
+      <Aurora />
       <div className="min-h-dvh text-[var(--page-fg)]">
         <TopBar />
         <main className="max-w-[1800px] mx-auto px-3 sm:px-5 py-4 pb-24">
@@ -55,6 +60,7 @@ function Shell() {
             </Routes>
           </Suspense>
         </main>
+        <Credit />
         <Toasts />
         <DialogHost />
         <LightboxHost />

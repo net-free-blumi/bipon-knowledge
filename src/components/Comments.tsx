@@ -8,6 +8,7 @@ import { useStore } from '../state/store'
 import { askConfirm } from './Dialogs'
 import type { Comment } from '../lib/types'
 import { Avatar } from './ui'
+import { PhoneText } from './Phone'
 import { timeAgo } from '../lib/util'
 
 /** תגובות על כרטיסייה. תגובות אינן משנות תוכן ולכן עולות מיד (ללא אישור). */
@@ -42,7 +43,7 @@ export default function Comments({ nodeId }: { nodeId: string }) {
             <div className="flex-1 min-w-0 rounded-xl bg-black/5 dark:bg-white/5 px-3 py-2">
               <div className="text-xs opacity-75 flex justify-between gap-2"><span>{c.authorName} · {timeAgo(c.at)}</span>
                 {(c.authorUid === actor?.uid || isAdmin) && <button className="opacity-80 hover:opacity-100 hover:text-red-500" title="מחיקת התגובה" onClick={() => void askConfirm('למחוק את התגובה?', { okText: 'כן, למחוק', danger: true }).then((ok) => { if (ok) deleteComment(c.id).catch(() => toast('המחיקה נכשלה', 'err')) })} aria-label="מחיקה"><Trash2 size={15} /></button>}</div>
-              <div className="whitespace-pre-wrap break-words text-sm" dir="auto">{c.text}</div>
+              <div className="whitespace-pre-wrap break-words text-sm" dir="auto"><PhoneText text={c.text} /></div>
             </div>
           </div>
         ))}

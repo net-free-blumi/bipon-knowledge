@@ -1,5 +1,5 @@
 /** חיפוש מתקדם: תוצאות בזמן הקלדה, הדגשה, קטע רלוונטי, סינון לפי תגית/קטגוריה/סוג */
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Search, X } from 'lucide-react'
 import { useStore } from '../state/store'
@@ -7,6 +7,7 @@ import { childrenOf } from '../lib/tree'
 import { markText, type SearchHit, type SearchResult } from '../lib/search'
 import { BLOCK_ICONS, BLOCK_LABELS } from './BlockView'
 import { TagChip } from './ui'
+import { Orbit } from './Fx'
 import type { BlockType } from '../lib/types'
 
 function Highlight({ text, terms }: { text: string; terms: string[] }) {
@@ -46,10 +47,11 @@ export default function SearchPanel({ onClose }: { onClose: () => void }) {
   }
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-[2px] flex justify-center items-start sm:pt-16" onMouseDown={onClose}>
-      <div className="panel w-full sm:max-w-2xl h-[100dvh] sm:h-auto sm:max-h-[80vh] flex flex-col shadow-2xl sm:rounded-[var(--radius)] rounded-none" onMouseDown={(e) => e.stopPropagation()}>
+    <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-[2px] flex justify-center items-start sm:pt-16 fade-in" onMouseDown={onClose}>
+      <div className="drop-in relative panel w-full sm:max-w-2xl h-[100dvh] sm:h-auto sm:max-h-[80vh] flex flex-col shadow-2xl sm:rounded-[var(--radius)] rounded-none" onMouseDown={(e) => e.stopPropagation()}>
+        <Orbit color="var(--primary)" width={3} />
         <div className="flex items-center gap-2 p-3 border-b border-black/10 dark:border-white/10">
-          <Search size={20} className="opacity-75 shrink-0" />
+          <span key={q ? 'on' : 'off'} className={`shrink-0 text-primary ${q ? 'pop-in' : '[animation:bob_1.6s_ease-in-out_infinite]'}`}><Search size={20} /></span>
           <input ref={inputRef} value={q} onChange={(e) => { setQ(e.target.value); setSel(0) }}
             onKeyDown={(e) => {
               if (e.key === 'ArrowDown') { e.preventDefault(); setSel((s) => Math.min(s + 1, hits.length - 1)) }
@@ -77,7 +79,7 @@ export default function SearchPanel({ onClose }: { onClose: () => void }) {
             <div className="p-4">
               <div className="text-sm opacity-80 mb-2">תגיות פופולריות</div>
               <div className="flex flex-wrap gap-1.5">
-                {popular.map(([t, c]) => <TagChip key={t} tag={t} count={c} onClick={() => setTagF([...tagF, t])} />)}
+                {popular.map(([t, c], i) => <span key={t} className="rise" style={{ '--i': i } as CSSProperties}><TagChip tag={t} count={c} onClick={() => setTagF([...tagF, t])} /></span>)}
                 {!popular.length && [...tags.values()].slice(0, 12).map((t) => <TagChip key={t.id} tag={t.id} onClick={() => setTagF([t.id])} />)}
               </div>
               <div className="text-xs opacity-75 mt-4">טיפ: Ctrl+K או / פותחים את החיפוש מכל מקום. החיפוש מבין גם מילים נרדפות (למשל "קוד בדיקת מכשיר" ימצא IMEI).</div>
@@ -93,8 +95,8 @@ export default function SearchPanel({ onClose }: { onClose: () => void }) {
             // כמה תוצאות מאותה כרטיסייה: הכותרת מופיעה פעם אחת, והפריטים מתחתיה
             const sub = i > 0 && hits[i - 1].nodeId === h.nodeId
             return (
-              <button key={h.id} ref={i === sel ? selRef : undefined} onClick={() => open(h)} onMouseEnter={() => setSel(i)}
-                className={`w-full text-right px-4 block ${sub ? 'pb-3 pt-1 ps-10' : `py-3 ${i ? 'border-t border-black/10 dark:border-white/10' : ''}`} ${i === sel ? 'bg-[var(--primary)]/10' : ''}`}>
+              <button key={h.id} ref={i === sel ? selRef : undefined} onClick={() => open(h)} onMouseEnter={() => setSel(i)} style={{ '--i': i } as CSSProperties}
+                className={`rise w-full transition-colors text-right px-4 block ${sub ? 'pb-3 pt-1 ps-10' : `py-3 ${i ? 'border-t border-black/10 dark:border-white/10' : ''}`} ${i === sel ? 'bg-[var(--primary)]/10' : ''}`}>
                 {!sub && <>
                   <div className="text-xs opacity-75 mb-0.5 truncate">{h.path || 'דף הבית'}</div>
                   <div className="font-semibold">{nodes.get(h.nodeId)?.icon} <Highlight text={h.title} terms={h.terms} /></div>

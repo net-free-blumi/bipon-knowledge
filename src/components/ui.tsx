@@ -20,9 +20,9 @@ export function Modal({ open, onClose, title, children, wide, footer }: {
   if (!open) return null
   // ישירות תחת body, כדי ששום דבר בדף לא יופיע מעל החלון
   return createPortal(
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/40 backdrop-blur-[2px]" onMouseDown={onClose}>
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/40 backdrop-blur-[2px] fade-in" onMouseDown={onClose}>
       <div
-        className={`panel w-full ${wide ? 'sm:max-w-4xl' : 'sm:max-w-lg'} max-h-[92dvh] flex flex-col shadow-2xl rounded-b-none sm:rounded-b-[var(--radius)]`}
+        className={`dialog-in panel w-full ${wide ? 'sm:max-w-4xl' : 'sm:max-w-lg'} max-h-[92dvh] flex flex-col shadow-2xl rounded-b-none sm:rounded-b-[var(--radius)]`}
         onMouseDown={(e) => e.stopPropagation()}
         role="dialog" aria-modal="true" aria-label={typeof title === 'string' ? title : undefined}
       >
@@ -41,9 +41,9 @@ export function Modal({ open, onClose, title, children, wide, footer }: {
 export function Toasts() {
   const { toasts } = useStore()
   return (
-    <div className="fixed bottom-4 inset-x-0 z-[60] flex flex-col items-center gap-2 pointer-events-none safe-bottom">
+    <div className="fixed bottom-14 inset-x-0 z-[60] flex flex-col items-center gap-2 pointer-events-none safe-bottom">
       {toasts.map((t) => (
-        <div key={t.id} className={`px-4 py-2 rounded-xl shadow-lg text-white text-sm font-medium ${t.kind === 'err' ? 'bg-red-600' : t.kind === 'info' ? 'bg-sky-700' : 'bg-emerald-700'}`}>
+        <div key={t.id} className={`pop-in px-4 py-2 rounded-xl shadow-lg text-white text-sm font-medium ${t.kind === 'err' ? 'bg-red-600' : t.kind === 'info' ? 'bg-sky-700' : 'bg-emerald-700'}`}>
           {t.text}
         </div>
       ))}
@@ -124,7 +124,7 @@ export function ColorField({ label, value, onChange }: { label: string; value?: 
 /** כותרת אחידה לכל עמוד: אייקון, שם, ומשפט הסבר */
 export function PageTitle({ icon, children, sub }: { icon: ReactNode; children: ReactNode; sub?: ReactNode }) {
   return (
-    <div className="on-page flex items-center gap-3">
+    <div className="on-page rise flex items-center gap-3">
       <span aria-hidden className="shrink-0 w-11 h-11 rounded-xl bg-[var(--primary)]/12 text-primary flex items-center justify-center">{icon}</span>
       <div className="min-w-0"><h1 className="page-title">{children}</h1>{sub && <p className="text-sm opacity-80">{sub}</p>}</div>
     </div>
@@ -154,7 +154,7 @@ export function Range({ label, value, min, max, step = 1, onChange, unit = '' }:
 export function Empty({ icon, text, children }: { icon: string; text: string; children?: ReactNode }) {
   return (
     <div className="on-page !mx-auto text-center !py-12">
-      <div aria-hidden className="mx-auto mb-4 w-20 h-20 rounded-full bg-[var(--primary)]/10 flex items-center justify-center text-4xl">{icon}</div>
+      <div aria-hidden className="mx-auto mb-4 w-20 h-20 rounded-full bg-[var(--primary)]/10 flex items-center justify-center text-4xl"><span className="[animation:bob_2.4s_ease-in-out_infinite]">{icon}</span></div>
       <div className="mb-4">{text}</div>
       {children}
     </div>

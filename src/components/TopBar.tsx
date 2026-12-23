@@ -3,11 +3,12 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import {
   ArrowRight, ArrowLeft, Home, Search, Eye, PenLine, Star, History, Users, Bell, Moon, Sun, LogOut, Palette, Tags, Trash2,
-  ShieldCheck, Download, CloudOff, Check, Loader2, AlertTriangle, Inbox, Menu,
+  ShieldCheck, Download, CloudOff, Check, Loader2, AlertTriangle, Inbox, Menu, Sparkles,
 } from 'lucide-react'
 import { useStore } from '../state/store'
 import { useAuth } from '../state/auth'
 import { Avatar } from './ui'
+import { Orbit } from './Fx'
 import SearchPanel from './SearchPanel'
 import { markProposalSeen } from '../lib/data'
 import { timeAgo } from '../lib/util'
@@ -18,7 +19,7 @@ const OPEN_SEARCH = 'kb-open-search'
 export const openSearchPanel = () => window.dispatchEvent(new Event(OPEN_SEARCH))
 
 export default function TopBar() {
-  const { editMode, setEditMode, presence, pending, myUpdates, saveState, connected, pendingSync, prefs, setPrefs, dark } = useStore()
+  const { editMode, setEditMode, presence, pending, myUpdates, saveState, connected, pendingSync, prefs, setPrefs, dark, motion } = useStore()
   const { actor, isAdmin, isViewer, logout } = useAuth()
   const nav = useNavigate()
   const loc = useLocation()
@@ -52,8 +53,9 @@ export default function TopBar() {
           <Link to="/" className="icon-btn" aria-label="בית" title="דף הבית"><Home size={20} /></Link>
           <Link to="/" className="font-bold text-primary hidden md:block mx-1 whitespace-nowrap">{APP_NAME}</Link>
 
-          <button onClick={() => setSearchOpen(true)} aria-label="חיפוש" className="flex-1 min-w-10 mx-1 flex justify-center sm:justify-start items-center gap-2 h-10 px-2 sm:px-3 rounded-xl bg-black/5 dark:bg-white/10 text-sm hover:bg-black/10 dark:hover:bg-white/15 max-w-xl">
+          <button onClick={() => setSearchOpen(true)} aria-label="חיפוש" className="relative flex-1 min-w-10 mx-1 flex justify-center sm:justify-start items-center gap-2 h-10 px-2 sm:px-3 rounded-xl bg-black/5 dark:bg-white/10 text-sm hover:bg-black/10 dark:hover:bg-white/15 max-w-xl">
             <Search size={18} className="shrink-0" /><span className="truncate hidden min-[430px]:inline">חיפוש…</span>
+            <Orbit color="var(--primary)" radius=".75rem" />
             <kbd className="hidden lg:inline mr-auto text-xs border rounded px-1">Ctrl K</kbd>
           </button>
 
@@ -158,13 +160,14 @@ export default function TopBar() {
                 <MItem to="/diag" icon={<CloudOff size={17} />} label="בדיקת חיבור" />
                 <MItem to="/export" icon={<Download size={17} />} label="ייצוא המידע (Excel / PDF / Word)" />
                 <button onClick={() => setPrefs({ dark: !dark })} className="w-full flex items-center gap-2 px-3 py-2.5 hover:bg-black/5 dark:hover:bg-white/10">{dark ? <Sun size={17} /> : <Moon size={17} />}{dark ? 'מצב בהיר' : 'מצב כהה'}</button>
+                <button onClick={() => setPrefs({ motion: !motion })} aria-pressed={motion} className="w-full flex items-center gap-2 px-3 py-2.5 hover:bg-black/5 dark:hover:bg-white/10"><Sparkles size={17} />{motion ? 'כיבוי האנימציות (רק אצלי)' : 'הפעלת האנימציות'}</button>
                 {prefs.dark !== null && <button onClick={() => setPrefs({ dark: null })} className="w-full px-3 py-1.5 text-xs opacity-75 text-right hover:bg-black/5">לפי הגדרות המכשיר</button>}
                 <button onClick={() => void logout()} className="w-full flex items-center gap-2 px-3 py-2.5 hover:bg-black/5 dark:hover:bg-white/10 text-danger border-t border-black/5 dark:border-white/10"><LogOut size={17} />התנתקות</button>
               </Dropdown>
             )}
           </div>
         </div>
-        {editMode && <div className="h-1 bg-[var(--primary)]" />}
+        {editMode ? <div className="h-1 bg-[var(--primary)]" /> : <span aria-hidden className="flow-line absolute bottom-0 inset-x-0" />}
         {!connected && <div className="text-center text-xs bg-red-600 text-white py-1">אין חיבור לשרת – אפשר להמשיך לצפות, השינויים יישלחו כשהחיבור יחזור · <Link to="/diag" className="underline font-semibold">בדיקת חיבור</Link></div>}
       </header>
       {searchOpen && <SearchPanel onClose={() => setSearchOpen(false)} />}
@@ -181,7 +184,7 @@ function Dropdown({ children, onClose }: { children: React.ReactNode; onClose: (
   return (
     <>
       <div className="fixed inset-0 z-40" onClick={onClose} />
-      <div className="absolute left-0 top-12 z-50 w-72 max-w-[calc(100vw-1rem)] max-h-[75vh] overflow-y-auto panel shadow-2xl border border-black/10 dark:border-white/10 text-sm py-1">{children}</div>
+      <div className="absolute left-0 top-12 z-50 w-72 max-w-[calc(100vw-1rem)] max-h-[75vh] overflow-y-auto drop-in panel shadow-2xl border border-black/10 dark:border-white/10 text-sm py-1">{children}</div>
     </>
   )
 }

@@ -6,6 +6,7 @@ import { CSS } from '@dnd-kit/utilities'
 import { InlineText } from '../components/Inline'
 import { BLOCK_ICONS, BLOCK_LABELS, hasCopyBtn } from '../components/BlockView'
 import TileMore, { type TileAction } from '../components/TileMore'
+import { CountUp, Orbit, Rotating, accentOf, typeColor } from '../components/Fx'
 import { openSearchPanel } from '../components/TopBar'
 import NodePicker from '../components/NodePicker'
 import { RICH_TYPES, WIDE_TYPES, alignBlock, copyBlock, newBlock } from '../lib/blocks'
@@ -71,13 +72,14 @@ function HomeHero() {
   const h = new Date().getHours()
   const hello = h >= 5 && h < 12 ? 'בוקר טוב' : h >= 12 && h < 18 ? 'צהריים טובים' : 'ערב טוב'
   return (
-    <section className="panel shadow-sm p-4 sm:px-6 flex flex-col gap-4">
+    <section className="rise panel shadow-sm p-4 sm:px-6 flex flex-col gap-4">
       <div className="min-w-0">
-        <h1 className="page-title break-words">{hello}{actor?.name ? `, ${actor.name.split(' ')[0]}` : ''}</h1>
-        <p className="text-sm opacity-80 mt-1">{total.length ? `${total.length} כרטיסיות ו-${items} פריטי מידע במאגר` : 'כאן יופיע כל המידע של העסק'}</p>
+        <h1 className="page-title break-words">{hello}{actor?.name ? `, ${actor.name.split(' ')[0]}` : ''} <span aria-hidden className="wave">👋</span></h1>
+        <p className="text-sm opacity-80 mt-1">{total.length ? <><CountUp value={total.length} /> כרטיסיות ו-<CountUp value={items} /> פריטי מידע במאגר</> : 'כאן יופיע כל המידע של העסק'}</p>
       </div>
-      <button type="button" onClick={openSearchPanel} className="input sm:hidden !min-h-12 flex items-center gap-3 text-start hover:border-[var(--primary-text)] transition-colors">
-        <Search size={20} className="shrink-0 text-primary" /><span className="truncate opacity-80">מה מחפשים? קוד, דגם, טלפון…</span>
+      <button type="button" onClick={openSearchPanel} className="relative input sm:hidden !min-h-12 flex items-center gap-3 text-start hover:border-[var(--primary-text)] transition-colors">
+        <Search size={20} className="shrink-0 text-primary" /><span className="truncate opacity-80">מה מחפשים? <Rotating words={['קוד…', 'דגם…', 'טלפון…', 'מדריך…', 'מחיר…']} /></span>
+        <Orbit color="var(--primary)" radius=".75rem" width={2.5} />
       </button>
     </section>
   )
@@ -89,7 +91,7 @@ export default function NodePage() {
   const [params] = useSearchParams()
   const hl = params.get('b')
   const nav = useNavigate()
-  const { nodes, ready, editMode, prefs, setPrefs, locks, pending, change, toast } = useStore()
+  const { nodes, ready, editMode, prefs, setPrefs, locks, pending, change, toast, theme } = useStore()
   const clipId = useClip()
   const clipNode = clipId ? nodes.get(clipId) : undefined
   const { isAdmin, isViewer, actor, nameOf } = useAuth()
@@ -295,7 +297,7 @@ export default function NodePage() {
       )}
 
       {node && (
-        <section {...pageDrop.handlers} className={`panel p-4 sm:p-6 shadow-sm ${pageDrop.over ? 'ring-4 ring-[var(--primary)]' : node.private ? 'ring-4 ring-amber-400' : ''}`}>
+        <section key={node.id} {...pageDrop.handlers} className={`rise panel p-4 sm:p-6 shadow-sm ${pageDrop.over ? 'ring-4 ring-[var(--primary)]' : node.private ? 'ring-4 ring-amber-400' : ''}`}>
           {node.private && <AdminOnlyBanner text="הכרטיסייה הזו נמצאת באזור הנעול. רק מנהלים רואים אותה ואת כל מה שבתוכה." />}
           <div className="flex flex-wrap items-start gap-3">
             <div className="text-4xl sm:text-5xl leading-none"><NodeIcon node={node} size={52} /></div>
@@ -338,16 +340,17 @@ export default function NodePage() {
               <SortableContext items={node.blocks.map((b) => b.id)} strategy={node.style.blockLayout === 'list' ? verticalListSortingStrategy : rectSortingStrategy}>
                 <div ref={tilesRef} className={node.style.blockLayout === 'list' ? `mt-5 ${editMode ? 'space-y-5' : 'space-y-3'}` : 'mt-5 grid pack-grid gap-x-3'}
                   style={node.style.blockLayout === 'list' ? undefined : { gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 300px), 1fr))' }}>
-                  {node.blocks.map((b) => (
+                  {node.blocks.map((b, i) => (
                     <SortableTile key={b.id} id={b.id} disabled={!editMode}
-                      className={`relative min-w-0 flex flex-col ${node.style.blockLayout !== 'list' && b.style?.span === 2 ? 'md:col-span-2' : ''}`}
-                      style={node.style.blockLayout !== 'list' && (b.style?.span ?? (WIDE_TYPES.includes(b.type) ? 'full' : 1)) === 'full' ? { gridColumn: '1 / -1' } : undefined}
+                      className={`rise relative min-w-0 flex flex-col ${node.style.blockLayout !== 'list' && b.style?.span === 2 ? 'md:col-span-2' : ''}`}
+                      style={{ '--i': i, ...(node.style.blockLayout !== 'list' && (b.style?.span ?? (WIDE_TYPES.includes(b.type) ? 'full' : 1)) === 'full' ? { gridColumn: '1 / -1' } : {}) } as CSSProperties}
                       onImages={live && b.type !== 'guide' ? (files) => void addImages(files, b) : undefined}>
                       {(handle) => <>
                         {tileEdit(b.id, handle)}
-                        <div className="grid flex-1 min-w-0">
+                        <div className="relative grid flex-1 min-w-0">
                         <BlockView block={b} highlight={hl === b.id} onPatch={live ? patchBlock(b.id) : undefined}
                           onItemAction={editMode && (b.type === 'codes' || b.type === 'phones') ? codeAction(b) : undefined} />
+                        <Orbit color={accentOf(b.style, typeColor(b, theme.primary))} radius={b.style?.radius ?? '.75rem'} width={b.style?.border ? Math.max(2, b.style.borderWidth ?? 2) : 2} />
                         </div>
                       </>}
                     </SortableTile>

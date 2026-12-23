@@ -245,6 +245,8 @@ export interface UserPrefs {
   dark: boolean | null
   columns: number
   compact: boolean
+  /** אנימציות באתר. ריק = לפי הגדרת המכשיר */
+  motion?: boolean | null
 }
 
 export interface Comment {

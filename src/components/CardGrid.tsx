@@ -5,7 +5,7 @@
  *  – גרירה לפס "העבר אל" שמופיע למעלה בזמן גרירה → העברה לרמה עליונה יותר
  *  – ידית שינוי גודל בפינת הכרטיסייה (מצב עריכה)
  */
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type CSSProperties } from 'react'
 import { createPortal } from 'react-dom'
 import {
   DndContext, DragOverlay, PointerSensor, TouchSensor, useDraggable, useDroppable, useSensor, useSensors, pointerWithin,
@@ -27,6 +27,7 @@ import { duplicateOps, moveOps, reorderOps, softDeleteOps, updateNodeOp } from '
 import { useCols, usePackedGrid, useWidth } from './hooks'
 import { legible, textOn } from '../lib/contrast'
 import { useCardColor } from './surface'
+import { Orbit, accentOf, cardColorOf, tilt } from './Fx'
 import { revealElement } from '../lib/util'
 import { askConfirm } from './Dialogs'
 
@@ -129,8 +130,8 @@ export default function CardGrid({ parentId, onEdit, onMove, columns }: {
         </div>
       )}
       <div ref={gridRef} className={`grid ${packed ? 'pack-grid' : ''}`} style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, gap: theme.gap, gridAutoRows: `minmax(${theme.cardMinHeight}px, auto)`, gridAutoFlow: 'dense' }}>
-        {items.map((n) => (
-          <Card key={n.id} node={n} cols={cols} packed={packed} gridRef={gridRef} editMode={editMode} dragging={activeId === n.id}
+        {items.map((n, i) => (
+          <Card key={n.id} index={i} node={n} cols={cols} packed={packed} gridRef={gridRef} editMode={editMode} dragging={activeId === n.id}
             target={target?.id === n.id ? target.zone : null} onEdit={onEdit} onMove={onMove} onResize={resize} />
         ))}
       </div>
@@ -144,7 +145,7 @@ function CrumbDrop({ id, label, active }: { id: string; label: string; active: b
   return <div ref={setNodeRef} className={`px-3 py-2 rounded-lg text-sm font-medium border-2 ${active ? 'border-[var(--primary)] bg-[var(--primary)] text-[var(--on-primary)]' : 'border-black/10 dark:border-white/10'}`}>{label}</div>
 }
 
-function CardFace({ node, overlay, onRename }: { node: KNode; overlay?: boolean; onRename?: (t: string) => void }) {
+function CardFace({ node, overlay, accent, onRename }: { node: KNode; overlay?: boolean; accent?: string; onRename?: (t: string) => void }) {
   const { nodes, theme, locks, prefs } = useStore()
   const st = node.style
   const kids = childrenOf(nodes, node.id).length
@@ -173,7 +174,7 @@ function CardFace({ node, overlay, onRename }: { node: KNode; overlay?: boolean;
       {node.private && (
         <div className="absolute top-0 inset-x-0 bg-amber-400 text-amber-950 text-[11px] font-bold text-center py-0.5">🔒 מנהלים בלבד – עובדים לא רואים</div>
       )}
-      <div className={`text-3xl leading-none mb-3 relative w-14 h-14 rounded-2xl flex items-center justify-center shrink-0 ${node.private ? 'mt-4' : ''} ${st.bgImage ? 'bg-black/55 backdrop-blur-sm shadow-lg ring-1 ring-white/20' : st.bg ? 'bg-[color-mix(in_srgb,currentColor_14%,transparent)]' : 'bg-[var(--primary)]/10 dark:bg-white/10'}`}><NodeIcon node={node} size={40} /></div>
+      <div style={accent && !st.bg && !st.bgImage ? { background: `color-mix(in srgb, ${accent} 18%, transparent)` } : undefined} className={`card-icon text-3xl leading-none mb-3 relative w-14 h-14 rounded-2xl flex items-center justify-center shrink-0 ${node.private ? 'mt-4' : ''} ${st.bgImage ? 'bg-black/55 backdrop-blur-sm shadow-lg ring-1 ring-white/20' : st.bg ? 'bg-[color-mix(in_srgb,currentColor_14%,transparent)]' : 'bg-[var(--primary)]/10 dark:bg-white/10'}`}><NodeIcon node={node} size={40} /></div>
       <div className="min-w-0 w-full" style={st.bgImage ? { textShadow: '0 1px 3px rgb(0 0 0 / .9)' } : undefined}>
         {onRename
           ? <div className="font-semibold leading-tight" style={{ fontSize: st.titleSize ?? 18 }} onClick={(e) => e.stopPropagation()} onPointerDown={(e) => e.stopPropagation()}>
@@ -198,8 +199,8 @@ function CardFace({ node, overlay, onRename }: { node: KNode; overlay?: boolean;
   )
 }
 
-function Card({ node, cols, packed, gridRef, editMode, dragging, target, onEdit, onMove, onResize }: {
-  node: KNode; cols: number; packed: boolean; gridRef: React.RefObject<HTMLDivElement | null>; editMode: boolean; dragging: boolean; target: Zone | null
+function Card({ index, node, cols, packed, gridRef, editMode, dragging, target, onEdit, onMove, onResize }: {
+  index: number; node: KNode; cols: number; packed: boolean; gridRef: React.RefObject<HTMLDivElement | null>; editMode: boolean; dragging: boolean; target: Zone | null
   onEdit: (id: string, tab?: 'content' | 'details' | 'design') => void; onMove: (id: string) => void
   onResize: (n: KNode, c: number, r: number) => void
 }) {
@@ -210,6 +211,7 @@ function Card({ node, cols, packed, gridRef, editMode, dragging, target, onEdit,
   const drop = useDroppable({ id: node.id, disabled: !editMode })
   const [menu, setMenu] = useState(false)
   const phone = useWidth() < 640
+  const accent = node.style.border || node.style.bg || cardColorOf(node.id)
   const [imgDrop, setImgDrop] = useState(false)
   const [preview, setPreview] = useState<{ c: number; r: number } | null>(null)
   // בטלפון כרטיסייה שמציגה תוכן מקבלת את כל הרוחב, אחרת התוכן נדחס
@@ -272,8 +274,8 @@ function Card({ node, cols, packed, gridRef, editMode, dragging, target, onEdit,
 
   return (
     <div id={`c-${node.id}`} ref={(el) => { drop.setNodeRef(el); drag.setNodeRef(el) }}
-      className={`relative group min-w-0 ${packed ? 'flex' : ''} transition-[outline] ${dragging ? 'opacity-30' : ''} ${target === 'into' ? 'outline-4 outline-dashed outline-[var(--primary)] outline-offset-2 rounded-[var(--radius)]' : ''}`}
-      style={{ gridColumn: `span ${colSpan}`, ...(packed ? { minHeight: rowSpan * theme.cardMinHeight + (rowSpan - 1) * theme.gap } : { gridRow: `span ${rowSpan}` }) }}
+      className={`rise relative group min-w-0 ${packed ? 'flex' : ''} transition-[outline] ${dragging ? 'opacity-30' : ''} ${target === 'into' ? 'outline-4 outline-dashed outline-[var(--primary)] outline-offset-2 rounded-[var(--radius)]' : ''}`}
+      style={{ ['--i' as string]: index, gridColumn: `span ${colSpan}`, ...(packed ? { minHeight: rowSpan * theme.cardMinHeight + (rowSpan - 1) * theme.gap } : { gridRow: `span ${rowSpan}` }) } as CSSProperties}
       onDragOver={(e) => { if (editMode && e.dataTransfer.types.includes('Files')) { e.preventDefault(); setImgDrop(true) } }}
       onDragLeave={() => setImgDrop(false)}
       onDrop={async (e) => {
@@ -292,9 +294,11 @@ function Card({ node, cols, packed, gridRef, editMode, dragging, target, onEdit,
       {imgDrop && <div className="absolute inset-0 z-20 rounded-[var(--radius)] border-4 border-dashed border-[var(--primary)] bg-[var(--primary)]/20 flex flex-col items-center justify-center text-sm font-bold text-white pointer-events-none" style={{ textShadow: '0 1px 3px #000' }}><span>⬆ למעלה = אייקון</span><span>באמצע/למטה = רקע</span></div>}
       {target === 'before' && <div className="absolute -right-2 top-0 bottom-0 w-1 rounded bg-[var(--primary)] z-10" />}
       {target === 'after' && <div className="absolute -left-2 top-0 bottom-0 w-1 rounded bg-[var(--primary)] z-10" />}
-      <div role="link" tabIndex={0} className={`block w-full min-w-0 ${packed ? '' : 'h-full'} text-start rounded-[var(--radius)] cursor-pointer ${node.style.showContent ? '' : 'hover:-translate-y-0.5 hover:shadow-lg'} transition-[transform,box-shadow] focus-visible:outline-2 focus-visible:outline-[var(--primary)]`}
+      <div role="link" tabIndex={0} className={`block w-full min-w-0 ${packed ? '' : 'h-full'} text-start relative rounded-[var(--radius)] cursor-pointer ${node.style.showContent || editMode ? '' : 'tilt'} focus-visible:outline-2 focus-visible:outline-[var(--primary)]`}
+        {...(node.style.showContent || editMode ? {} : tilt)} style={{ borderRadius: node.style.radius, '--accent': accent } as CSSProperties}
         onClick={() => nav(`/n/${node.id}`)} onKeyDown={(e) => { if (e.key === 'Enter' && e.target === e.currentTarget) nav(`/n/${node.id}`) }}>
-        <CardFace node={node} onRename={editMode && isAdmin ? (t) => void change([updateNodeOp(node, { ...node, title: t })], `שינוי שם ל"${t}"`, 'edit') : undefined} />
+        <CardFace node={node} accent={accent} onRename={editMode && isAdmin ? (t) => void change([updateNodeOp(node, { ...node, title: t })], `שינוי שם ל"${t}"`, 'edit') : undefined} />
+        <Orbit color={accentOf(node.style, accent)} radius={node.style.radius ?? theme.radius} width={node.style.border ? 3 : 2.5} />
       </div>
       {editMode && (
         <>
@@ -310,7 +314,7 @@ function Card({ node, cols, packed, gridRef, editMode, dragging, target, onEdit,
       {menu && (phone ? createPortal(
         <>
           <div className="fixed inset-0 z-50 bg-black/40" onClick={() => setMenu(false)} />
-          <div className="fixed inset-x-2 bottom-2 z-50 max-h-[85dvh] overflow-y-auto overscroll-contain panel shadow-2xl p-2 safe-bottom border border-black/10 dark:border-white/10">
+          <div className="fixed inset-x-2 bottom-2 z-50 max-h-[85dvh] overflow-y-auto overscroll-contain dialog-in panel shadow-2xl p-2 safe-bottom border border-black/10 dark:border-white/10">
             <div className="px-3 py-2 font-semibold truncate">{node.title}</div>
             {menuItems}
           </div>
@@ -318,7 +322,7 @@ function Card({ node, cols, packed, gridRef, editMode, dragging, target, onEdit,
       ) : (
         <>
           <div className="fixed inset-0 z-40" onClick={() => setMenu(false)} />
-          <div className="absolute top-11 left-1.5 z-50 w-52 panel shadow-2xl p-1 text-sm border border-black/10 dark:border-white/10">
+          <div className="absolute top-11 left-1.5 z-50 w-52 drop-in panel shadow-2xl p-1 text-sm border border-black/10 dark:border-white/10">
             {menuItems}
           </div>
         </>

@@ -14,6 +14,8 @@ import { InlineRich, InlineText } from './Inline'
 import { Surface, useBackdrop } from './surface'
 import { ROOMY, legible, textOn } from '../lib/contrast'
 import { uid } from '../lib/util'
+import { telHref } from '../lib/phone'
+import { PhoneText } from './Phone'
 
 export const BLOCK_LABELS: Record<Block['type'], string> = {
   guide: 'מדריך עם שלבים ותמונות',
@@ -109,13 +111,13 @@ function OpenBlock({ block, highlight, onItemAction, onPatch }: { block: Block; 
       )
       break
     case 'copy':
-      inner = <div dir={st.dir || 'auto'} className="text-base font-medium whitespace-pre-wrap break-words">{b.content}</div>
+      inner = <div dir={st.dir || 'auto'} className="text-base font-medium whitespace-pre-wrap break-words"><PhoneText text={b.content} /></div>
       break
     case 'select':
-      inner = <div dir={st.dir || 'auto'} className="whitespace-pre-wrap break-words select-text cursor-text">{b.content}</div>
+      inner = <div dir={st.dir || 'auto'} className="whitespace-pre-wrap break-words select-text cursor-text"><PhoneText text={b.content} /></div>
       break
     case 'heading':
-      inner = <h2 dir={st.dir || 'auto'} className="text-xl sm:text-2xl font-bold break-words">{b.content}</h2>
+      inner = <h2 dir={st.dir || 'auto'} className="text-xl sm:text-2xl font-bold break-words"><PhoneText text={b.content} /></h2>
       break
     case 'link': {
       const ok = isSafeUrl(b.url)
@@ -134,7 +136,7 @@ function OpenBlock({ block, highlight, onItemAction, onPatch }: { block: Block; 
               <ExternalLink size={17} className="shrink-0 mt-1" /><span className="min-w-0 [overflow-wrap:anywhere]">{label}</span>
             </a>
           ) : <span className="opacity-75 whitespace-pre-wrap">{b.url ? 'קישור לא תקין' : label}</span>}
-          {notes && <div dir="auto" className="mt-1.5 text-sm opacity-80 whitespace-pre-wrap break-words">{notes}</div>}
+          {notes && <div dir="auto" className="mt-1.5 text-sm opacity-80 whitespace-pre-wrap break-words"><PhoneText text={notes} /></div>}
           {ok && (
             <div className="mt-2 space-y-1.5">
               <InfoRow label={b.labels?.url || 'קישור'} value={b.url!} shown={hostOf(b.url!)} copyLabel={b.labels?.url || 'הקישור'} ltr />
@@ -299,7 +301,7 @@ function InfoRow({ label, value, shown, copyLabel, ltr, extra }: { label?: strin
   return (
     <div className="flex items-center gap-2 rounded-lg bg-black/5 dark:bg-white/5 ps-3 pe-1.5 py-1.5" onClick={(e) => e.stopPropagation()}>
       {label && <span className="text-xs opacity-80 shrink-0 max-w-[40%] truncate">{label}</span>}
-      <span dir={ltr ? 'ltr' : 'auto'} className={`text-sm flex-1 min-w-0 ${ltr ? 'font-mono truncate text-left' : 'whitespace-pre-wrap break-words'}`}>{shown}</span>
+      <span dir={ltr ? 'ltr' : 'auto'} className={`text-sm flex-1 min-w-0 ${ltr ? 'font-mono truncate text-left' : 'whitespace-pre-wrap break-words'}`}>{shown === value ? <PhoneText text={shown} /> : shown}</span>
       {extra}
       {copyLabel && (
         <button type="button" className="chip-btn" onClick={() => void copy()}><Copy size={13} />העתקה</button>
@@ -413,7 +415,7 @@ function RowsEdit({ b, onPatch }: { b: Block; onPatch: (p: BlockPatch) => void }
   )
 }
 
-/** רשימת טלפונים: לכל שורה שם + מספר. לחיצה על השורה מעתיקה את המספר */
+/** רשימת טלפונים: לכל שורה שם + מספר. לחיצה על השורה מחייגת בפלאפון (במחשב מעתיקה, ראו PhoneLinks), וכפתור נפרד מעתיק */
 function PhonesView({ block, highlight, onItemAction, onPatch }: { block: Block; highlight?: boolean; onItemAction?: ItemAction; onPatch?: (p: BlockPatch) => void }) {
   const { toast } = useStore()
   const items = block.items ?? []
@@ -436,18 +438,17 @@ function PhonesView({ block, highlight, onItemAction, onPatch }: { block: Block;
               onClick={() => onPatch!({ items: items.filter((x) => x.id !== it.id) })}><Trash2 size={15} /></button>
           </div>
         ) : (
-          <div key={it.id} role="button" tabIndex={0} title="לחצו להעתקת המספר" onClick={() => void copy(it.code)}
-            onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), void copy(it.code))}
-            className="group flex flex-wrap items-center gap-x-2.5 gap-y-1.5 rounded-lg bg-black/5 dark:bg-white/5 hover:bg-black/10 dark:hover:bg-white/10 px-3 py-2.5 active:scale-[.99] transition">
-            <span className="shrink-0 w-8 h-8 rounded-full bg-emerald-500/15 tint text-emerald-800 dark:text-emerald-300 flex items-center justify-center"><Phone size={16} /></span>
+          <div key={it.id} className="group relative flex flex-wrap items-center gap-x-2.5 gap-y-1.5 rounded-lg bg-black/5 dark:bg-white/5 hover:bg-black/10 dark:hover:bg-white/10 px-3 py-2.5 active:scale-[.99] transition">
+            <span className="shrink-0 w-8 h-8 rounded-full bg-emerald-500/15 tint text-emerald-800 dark:text-emerald-300 flex items-center justify-center"><Phone size={16} className="ring-bell" /></span>
             {/* כשאין מקום לשם ולמספר באותה שורה, המספר יורד שורה ולא דוחס את השם */}
             <span className={`flex-1 font-medium break-words ${it.title ? 'min-w-24' : 'min-w-0'}`} dir="auto">{it.title}</span>
             <span className="ms-auto min-w-0 flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
-              <span dir="ltr" className="font-mono text-base whitespace-nowrap">{it.code}</span>
-              <span className="chip-btn"><Copy size={13} />העתקה</span>
+              {/* הקישור נמתח על כל השורה, והכפתורים יושבים מעליו */}
+              <a href={telHref(it.code)} dir="ltr" onClick={(e) => e.stopPropagation()} aria-label={`חיוג אל ${it.title || it.code}`} className="font-mono text-base whitespace-nowrap after:absolute after:inset-0 after:rounded-lg">{it.code}</a>
+              <button type="button" className="chip-btn relative z-[1]" onClick={(e) => { e.stopPropagation(); void copy(it.code) }}><Copy size={13} />העתקה</button>
             </span>
             {onItemAction && (
-              <span className="shrink-0 flex gap-0.5" onClick={(e) => e.stopPropagation()}>
+              <span className="relative z-[1] shrink-0 flex gap-0.5" onClick={(e) => e.stopPropagation()}>
                 <button type="button" title="עריכה" onClick={() => onItemAction('edit', it.id)} className="h-7 w-7 flex items-center justify-center rounded hover:bg-black/10 dark:hover:bg-white/15"><Pencil size={13} /></button>
                 <button type="button" title="מחיקה" onClick={() => onItemAction('del', it.id)} className="h-7 w-7 flex items-center justify-center rounded hover:bg-red-600 hover:text-white"><Trash2 size={13} /></button>
               </span>
