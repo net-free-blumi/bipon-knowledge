@@ -119,7 +119,7 @@ public class MainActivity extends ComponentActivity {
         // מסך הפתיחה נשאר עד שהאתר מצייר משהו, ולכל היותר 4 שניות
         splash.setKeepOnScreenCondition(() -> !shown && SystemClock.uptimeMillis() - startedAt < 4000);
 
-        files = new WebFiles(this);
+        files = WebFiles.start(this);
         root = new FrameLayout(this);
         root.setBackgroundColor(getSharedPreferences("ui", MODE_PRIVATE).getInt("bar", ContextCompat.getColor(this, R.color.splash)));
         setContentView(root);
@@ -140,7 +140,6 @@ public class MainActivity extends ComponentActivity {
                 else moveTaskToBack(true);
             }
         });
-        new Thread(files::update, "web-update").start();
     }
 
     @Override

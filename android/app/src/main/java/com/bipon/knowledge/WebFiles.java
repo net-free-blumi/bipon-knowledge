@@ -43,7 +43,18 @@ final class WebFiles {
     private File active;
     private String version;
 
-    WebFiles(Context context) {
+    private static WebFiles instance;
+
+    /** אחד לכל הרצה של האפליקציה, גם אם המסך נבנה מחדש */
+    static WebFiles start(Context context) {
+        if (instance == null) {
+            instance = new WebFiles(context);
+            new Thread(instance::update, "web-update").start();
+        }
+        return instance;
+    }
+
+    private WebFiles(Context context) {
         ctx = context.getApplicationContext();
         prefs = ctx.getSharedPreferences("web", Context.MODE_PRIVATE);
         root = new File(ctx.getFilesDir(), "web");
@@ -60,7 +71,7 @@ final class WebFiles {
         }
         String v = prefs.getString("version", null);
         // הגרסה שהורדה נפתחה בפעם הקודמת ולא הגיעה למצב תקין
-        if (v != null && prefs.getInt("tries", 0) >= 2) {
+        if (v != null && prefs.getInt("tries", 0) >= 3) {
             Log.w(TAG, "web version " + v + " failed to start, back to the bundled one");
             prefs.edit().putString("bad", v).remove("version").remove("tries").commit();
             v = null;
@@ -133,8 +144,8 @@ final class WebFiles {
         }
     }
 
-    /** לא להריץ על ה-thread הראשי. מחזיר true אם ירדה גרסה חדשה */
-    synchronized boolean update() {
+    /** רץ ברקע. מחזיר true אם ירדה גרסה חדשה */
+    private boolean update() {
         try {
             JSONObject latest = new JSONObject(new String(fetch(new URL(UPDATE_URL), 64 * 1024), "UTF-8"));
             String v = latest.getString("version");
