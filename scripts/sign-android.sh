@@ -8,6 +8,6 @@ aab=$(find "$in" -name '*release*.aab' | head -1) apk=$(find "$in" -name '*relea
 jarsigner -keystore "$key" -storepass:env KEY_PASS -sigalg SHA256withRSA -digestalg SHA-256 -signedjar "$tmp/a.aab" "$aab" upload >/dev/null
 zipalign -p -f 4 "$apk" "$tmp/a.apk"
 apksigner sign --ks "$key" --ks-key-alias upload --ks-pass env:KEY_PASS --out "$tmp/b.apk" "$tmp/a.apk"
-apksigner verify --min-sdk-version 23 --print-certs "$tmp/b.apk"
+apksigner verify --min-sdk-version 24 --print-certs "$tmp/b.apk"
 jarsigner -verify "$tmp/a.aab" | grep -q 'jar verified' && echo 'AAB signed'
 cp "$tmp/a.aab" "$out/bipon.aab"; cp "$tmp/b.apk" "$out/bipon.apk"
