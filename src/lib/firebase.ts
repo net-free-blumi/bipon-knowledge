@@ -3,6 +3,7 @@ import { initializeApp } from 'firebase/app'
 import { initializeAuth, indexedDBLocalPersistence, browserLocalPersistence, browserPopupRedirectResolver, GoogleAuthProvider, connectAuthEmulator, signInWithCredential } from 'firebase/auth'
 import { doc as fsDoc, setDoc as fsSetDoc, getDoc as fsGetDoc, initializeFirestore, memoryLocalCache, connectFirestoreEmulator } from 'firebase/firestore'
 import { getDatabase, connectDatabaseEmulator, ref as dbRef, set as dbSet } from 'firebase/database'
+import { isNative } from './native'
 
 const env = import.meta.env
 /** דומיינים שבהם ההתחברות עוברת דרך האתר עצמו (אחרי שהכתובת אושרה ב-Google Cloud) */
@@ -24,7 +25,7 @@ export const isConfigured = Boolean(firebaseConfig.apiKey && firebaseConfig.proj
 export const app = isConfigured ? initializeApp(firebaseConfig) : (null as never)
 // שמירת ההתחברות נקבעת כבר באתחול (ולא setPersistence אחר כך – זה התנגש עם החזרה מגוגל ונתק משתמשים מיד)
 export const auth = isConfigured
-  ? initializeAuth(app, { persistence: [indexedDBLocalPersistence, browserLocalPersistence], popupRedirectResolver: browserPopupRedirectResolver })
+  ? initializeAuth(app, { persistence: [indexedDBLocalPersistence, browserLocalPersistence], ...(isNative ? {} : { popupRedirectResolver: browserPopupRedirectResolver }) })
   : (null as never)
 
 /** מצב פיתוח מקומי מול Firebase Emulators (לבדיקות בלבד) */

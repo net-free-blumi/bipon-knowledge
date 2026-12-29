@@ -38,7 +38,6 @@ for (const [d, k] of [['mdpi', 1], ['hdpi', 1.5], ['xhdpi', 2], ['xxhdpi', 3], [
   await shot('background', 108 * k, `${res}/mipmap-${d}/ic_launcher_background.png`)
   await shot('foreground', 108 * k, `${res}/mipmap-${d}/ic_launcher_foreground.png`)
   await shot('mono', 108 * k, `${res}/mipmap-${d}/ic_launcher_monochrome.png`)
-  await shot('rounded', 120 * k, `${res}/drawable-${d}/splash.png`)
 }
 if (process.argv[2]) await shot('square', 512, `${process.argv[2]}/icon-512.png`)
 await browser.close()

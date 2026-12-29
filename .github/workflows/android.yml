@@ -3,7 +3,8 @@ name: Android app
 on:
   workflow_dispatch:
   push:
-    paths: ['android/**', '.github/workflows/android.yml', 'scripts/android-smoke.sh']
+    branches-ignore: [main]
+    paths: ['android/**', '.github/workflows/android.yml', 'scripts/android-smoke.sh', 'scripts/app-bundle.mjs', 'src/lib/native.ts']
 permissions:
   contents: read
 concurrency:
@@ -16,6 +17,10 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 17, cache: gradle }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: node scripts/public-config.mjs && npm run build
       - run: ./gradlew --no-daemon bundleRelease assembleRelease assembleQa lintRelease
         working-directory: android
       - uses: actions/upload-artifact@v4

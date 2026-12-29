@@ -4,6 +4,7 @@
  *  – מסמך מלא (HTML) עם שער, תוכן עניינים והיררכיה – להדפסה/PDF ולפתיחה ב-Word
  *  – JSON מלא לגיבוי (data.ts → exportAll)
  */
+import { callNative, isNative, saveNative } from './native'
 import type { Block, KNode, Tag } from './types'
 import { childrenOf, pathTo, type NodeMap } from './tree'
 import { embedImages, isImageRef } from './images'
@@ -46,6 +47,7 @@ export const fileDate = () => new Date().toISOString().slice(0, 10)
 
 export function download(name: string, data: BlobPart, type: string) {
   const blob = new Blob([data], { type })
+  if (isNative) { void saveNative(name, blob); return }
   const a = document.createElement('a')
   a.href = URL.createObjectURL(blob)
   a.download = name
@@ -258,6 +260,10 @@ export async function exportWord(map: NodeMap, tags: Map<string, Tag>, rootId: s
 
 /** פותח את המסמך בחלון חדש ומפעיל הדפסה (שם בוחרים "שמירה כ-PDF") */
 export async function exportPdf(map: NodeMap, tags: Map<string, Tag>, rootId: string | null, title: string): Promise<boolean> {
+  if (isNative) {
+    await callNative('print', { title, html: await embedImages(buildDocumentHtml(map, tags, rootId, title)) })
+    return true
+  }
   // פותחים לפני שממתינים לתמונות, אחרת הדפדפן חוסם את החלון
   const w = window.open('', '_blank')
   if (!w) return false
