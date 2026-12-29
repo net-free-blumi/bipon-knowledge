@@ -1,10 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">ביפון</string>
-    <string name="host_name" translatable="false">bipon-1.vercel.app</string>
-    <string name="launch_url" translatable="false">https://bipon-1.vercel.app/</string>
-    <string name="asset_statements" translatable="false">[{\"relation\":[\"delegate_permission/common.handle_all_urls\"],\"target\":{\"namespace\":\"web\",\"site\":\"https://bipon-1.vercel.app\"}}]</string>
-    <string name="no_browser_title">חסר דפדפן במכשיר</string>
-    <string name="no_browser_text">כדי לפתוח את מאגר הידע צריך להתקין או להפעיל את Chrome (או דפדפן אחר), ואז לפתוח את האפליקציה שוב.</string>
-    <string name="close">סגירה</string>
+    <!-- מזהה ההתחברות של הפרויקט ב-Firebase (לא סודי, מופיע גם באתר) -->
+    <string name="google_client_id" translatable="false">964671125904-gdh0b9ovan77bahuda2vpl6ug851r2gr.apps.googleusercontent.com</string>
+    <string name="no_app_for_link">אין במכשיר אפליקציה שפותחת את הקישור הזה</string>
 </resources>

@@ -4,10 +4,11 @@
  * המסמך מנוטר בזמן אמת – הסרה/חסימה מנתקת את המשתמש מיד.
  */
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { getRedirectResult, onAuthStateChanged, signInWithPopup, signInWithRedirect, signOut, type User } from 'firebase/auth'
+import { getRedirectResult, GoogleAuthProvider, onAuthStateChanged, signInWithCredential, signInWithPopup, signInWithRedirect, signOut, type User } from 'firebase/auth'
 import { doc, onSnapshot } from 'firebase/firestore'
 import { auth, db, googleProvider } from '../lib/firebase'
 import { isAdminEmail } from '../lib/config'
+import { callNative, isNative } from '../lib/native'
 import type { AppUser } from '../lib/types'
 import { emailKey } from '../lib/util'
 import { setUserName, touchSelf, upsertUser, type Actor } from '../lib/data'
@@ -112,6 +113,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   // אחרי חזרה מגוגל (התחברות בהפניה) – אם הייתה תקלה, מציגים אותה במקום להיתקע בשקט
   useEffect(() => {
+    if (isNative) return // באפליקציה אין הפניות לדפדפן
     getRedirectResult(auth).then((r) => {
       // חזרנו מגוגל אבל לא התקבל משתמש – ההפניה "נבלעה" (קורה בחלק מהדפדפנים/טלפונים).
       // בפעם הבאה מנסים בחלון קופץ במקום הפניה, ומסבירים מה לעשות.
@@ -138,6 +140,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signIn = async (mode?: 'redirect') => {
     setError('')
+    if (isNative) {
+      // באפליקציה: חלון בחירת החשבון של Google במכשיר עצמו, בלי דפדפן
+      try {
+        const { idToken } = await callNative<{ idToken: string }>('signIn')
+        await signInWithCredential(auth, GoogleAuthProvider.credential(idToken))
+      } catch (e) {
+        const code = (e as { code?: string }).code || (e as Error).message
+        if (code === 'cancelled') return
+        console.error(e)
+        setError(/28444|developer console|reauth/i.test(code) ? 'הכניסה באפליקציה עוד לא הופעלה ב-Firebase. פנו למנהל.'
+          : /NoCredential|no credential/i.test(code) ? 'לא נמצא חשבון Google במכשיר. הוסיפו חשבון בהגדרות הטלפון ונסו שוב.'
+            : `ההתחברות נכשלה. בדקו את החיבור לאינטרנט ונסו שוב. (${code})`)
+      }
+      return
+    }
     try {
       // בטלפון: התחברות בהפניה (כל הדף עובר לגוגל וחוזר) – אמין יותר מחלון קופץ
       if (mode === 'redirect' || localStorage.getItem(USE_REDIRECT_KEY) || (/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) && !localStorage.getItem(POPUP_KEY))) {
@@ -176,6 +193,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const logout = async () => {
     await signOut(auth)
+    if (isNative) await callNative('signOut').catch(() => undefined)
     setAppUser(null)
   }
 

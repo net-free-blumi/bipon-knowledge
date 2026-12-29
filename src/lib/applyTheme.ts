@@ -1,3 +1,4 @@
+import { isNative, nativeColors } from './native'
 import type { ThemeSettings } from './types'
 import { cardBackdrop, legible, minCardOpacity, onButton, onColor, readableCard } from './contrast'
 
@@ -45,6 +46,7 @@ export function applyTheme(theme: ThemeSettings, dark: boolean) {
   p('--bg-blur', `${theme.bgBlur ?? 0}px`)
   p('--card-op', `${opacity}%`)
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme.primary)
+  if (isNative) nativeColors(card, !darkCard)
 }
 
 /** Firestore לא מאפשר מערך בתוך מערך – המילים הנרדפות נשמרות כשורת טקסט לכל קבוצה */

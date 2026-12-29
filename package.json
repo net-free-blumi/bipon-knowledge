@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build",
+    "build": "tsc -b && vite build && node scripts/app-bundle.mjs",
     "lint": "oxlint",
     "preview": "vite preview",
     "dev:emu": "vite --mode emulator",
@@ -35,6 +35,9 @@
     "react-router-dom": "^7.18.8"
   },
   "devDependencies": {
+    "@fontsource/assistant": "^6.0.0",
+    "@fontsource/heebo": "^6.0.0",
+    "@fontsource/rubik": "^6.0.0",
     "@tailwindcss/vite": "^4.3.5",
     "@types/dompurify": "^3.0.5",
     "@types/node": "^26.6.12",
