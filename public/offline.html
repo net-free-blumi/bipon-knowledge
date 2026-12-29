@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1e1b4b">
+<title>אין חיבור לאינטרנט</title>
+<style>
+  body { margin:0; min-height:100dvh; display:grid; place-items:center; padding:24px; box-sizing:border-box; font-family:Rubik,system-ui,sans-serif; background:#1e1b4b; color:#fff; text-align:center; }
+  h1 { font-size:24px; margin:0 0 8px; } p { font-size:17px; line-height:1.6; margin:0 0 24px; }
+  button { font:600 17px system-ui,sans-serif; min-height:48px; padding:0 28px; border:0; border-radius:14px; background:#fff; color:#312e81; }
+</style>
+</head>
+<body>
+<main>
+  <h1>אין חיבור לאינטרנט</h1>
+  <p>ברגע שהחיבור יחזור, המאגר ייפתח מעצמו.</p>
+  <button onclick="location.reload()">לנסות שוב</button>
+</main>
+<script>addEventListener('online', function () { location.reload() })</script>
+</body>
+</html>
