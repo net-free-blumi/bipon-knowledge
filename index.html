@@ -32,6 +32,13 @@
   </head>
   <body>
     <div id="root"><div class="boot"><div class="loader" role="status"><div class="loader-rings" aria-hidden="true"><i></i><i></i><i></i><b>📱</b></div><div class="loader-text">טוען את המאגר</div><div class="loader-bar" aria-hidden="true"></div></div></div></div>
+    <!-- דפדפן ישן מ-Chrome 111 לא מריץ את האתר: מסבירים מה לעשות במקום טעינה שלא נגמרת. ES5 בכוונה -->
+    <script>
+      if (!(window.CSS && CSS.supports && CSS.supports('color', 'color-mix(in oklab, red, blue)'))) {
+        document.querySelector('.boot').innerHTML = '<div style="max-width:320px;padding:24px;text-align:center;font-size:18px;line-height:1.6"><b>צריך לעדכן את הדפדפן</b><p>הגרסה של הדפדפן במכשיר ישנה מדי בשביל המאגר. עדכנו את Chrome ופתחו שוב.</p>' +
+          (/Android/.test(navigator.userAgent) ? '<a style="display:inline-block;padding:12px 24px;border-radius:14px;background:#4f46e5;color:#fff;text-decoration:none;font-weight:600" href="https://play.google.com/store/apps/details?id=com.android.chrome">עדכון Chrome</a>' : '') + '</div>'
+      }
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
