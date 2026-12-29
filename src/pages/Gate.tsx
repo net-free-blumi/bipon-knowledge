@@ -11,8 +11,8 @@ function Shell({ children }: { children: React.ReactNode }) {
       <Aurora />
       <Credit />
       <div className="pop-in bg-white text-slate-900 rounded-3xl shadow-2xl p-8 w-full max-w-sm text-center space-y-5">
-        <img src="/icons/icon-192.png" alt="" width={80} height={80} className="mx-auto w-20 h-20" />
-        <h1 className="text-2xl font-bold">{APP_NAME}</h1>
+        <img src="/icons/icon-192.png" alt="" width={96} height={96} className="mx-auto w-24 h-24" />
+        <h1 className="text-2xl font-bold">{APP_NAME} ביפון</h1>
         {children}
       </div>
     </div>

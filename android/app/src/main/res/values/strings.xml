@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">ביפון</string>
+    <string name="app_name">מאגר הידע ביפון</string>
     <!-- מזהה ההתחברות של הפרויקט ב-Firebase (לא סודי, מופיע גם באתר) -->
     <string name="google_client_id" translatable="false">964671125904-gdh0b9ovan77bahuda2vpl6ug851r2gr.apps.googleusercontent.com</string>
     <string name="no_app_for_link">אין במכשיר אפליקציה שפותחת את הקישור הזה</string>
