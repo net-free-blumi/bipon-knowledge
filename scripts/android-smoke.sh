@@ -8,9 +8,12 @@ adb shell dumpsys package com.android.chrome | grep versionName | head -1 | tee 
 adb shell dumpsys webviewupdate | grep -i current | tee -a shots/browser.txt
 adb install "$apk" || exit 1
 adb logcat -c
+adb logcat > shots/logcat-live.txt &
 timeout 60 adb shell am start -W -n $PKG/.MainActivity
-adb exec-out screencap -p > shots/1-start.png
-sleep 15; adb exec-out screencap -p > shots/2-loaded.png
+sleep 12
+echo '--- after launch'; grep -E ' Bipon *:|CONSOLE|FATAL|lowmemory|gralloc|GraphicsEnv|Fatal signal' shots/logcat-live.txt | tail -25; free -m | head -2
+adb get-state || { echo 'EMULATOR DIED'; tail -40 shots/logcat-live.txt; exit 1; }
+ adb exec-out screencap -p > shots/2-loaded.png
 adb shell settings put system accelerometer_rotation 0
 adb shell settings put system user_rotation 1; sleep 6; adb exec-out screencap -p > shots/3-rotated.png
 adb shell settings put system user_rotation 0; sleep 4

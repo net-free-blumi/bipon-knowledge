@@ -34,7 +34,7 @@ jobs:
   emulator:
     needs: build
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 8
     strategy:
       fail-fast: false
       matrix:
@@ -44,6 +44,9 @@ jobs:
           - { api: 34, profile: 'pixel_7_pro', name: large-phone }
           - { api: 36, profile: 'pixel_9', name: newest-android }
           - { api: 34, profile: 'pixel_tablet', name: tablet }
+          - { api: 34, profile: 'pixel_7_pro', name: gl-lavapipe, gpu: lavapipe }
+          - { api: 34, profile: 'pixel_7_pro', name: gl-swangle, gpu: swangle }
+          - { api: 34, profile: 'pixel_4', name: gl-guest, gpu: guest }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -61,7 +64,7 @@ jobs:
           arch: ${{ matrix.api < 28 && 'x86' || 'x86_64' }}
           profile: ${{ matrix.profile }}
           disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          emulator-options: -no-window -gpu ${{ matrix.gpu || 'swiftshader_indirect' }} -noaudio -no-boot-anim -camera-back none
           script: bash scripts/android-smoke.sh
       - uses: actions/upload-artifact@v4
         if: always()
