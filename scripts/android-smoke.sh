@@ -10,7 +10,7 @@ adb shell pm list packages | grep -i -E 'chrome|webview' | tee shots/browser.txt
 adb shell dumpsys package com.android.chrome | grep versionName | head -1 | tee -a shots/browser.txt
 adb install "$apk" || exit 1
 adb logcat -c
-adb shell am start -W -n $PKG/.LauncherActivity
+timeout 60 adb shell am start -W -n $PKG/.LauncherActivity
 sleep 4; adb exec-out screencap -p > shots/1-start.png
 sleep 25; adb exec-out screencap -p > shots/2-loaded.png
 adb shell settings put system accelerometer_rotation 0

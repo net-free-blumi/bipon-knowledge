@@ -29,7 +29,7 @@ jobs:
   emulator:
     needs: build
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 10
     strategy:
       fail-fast: false
       matrix:
@@ -51,6 +51,8 @@ jobs:
         with:
           api-level: ${{ matrix.api }}
           target: google_apis
+          cores: 4
+          ram-size: 4096M
           arch: ${{ matrix.api < 28 && 'x86' || 'x86_64' }}
           profile: ${{ matrix.profile }}
           disable-animations: true
