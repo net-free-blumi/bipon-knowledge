@@ -11,7 +11,7 @@ adb logcat -c
 adb logcat > shots/logcat-live.txt &
 timeout 60 adb shell am start -W -n $PKG/.MainActivity
 sleep 12
-echo '--- after launch'; grep -E ' Bipon *:|CONSOLE|FATAL|lowmemory|gralloc|GraphicsEnv|Fatal signal' shots/logcat-live.txt | tail -25; free -m | head -2
+echo '--- after launch'; grep -E ' Bipon *:|CONSOLE|FATAL|Fatal signal' shots/logcat-live.txt | tail -25; free -m | head -2
 adb get-state || { echo 'EMULATOR DIED'; tail -40 shots/logcat-live.txt; exit 1; }
  adb exec-out screencap -p > shots/2-loaded.png
 adb shell settings put system accelerometer_rotation 0
