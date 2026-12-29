@@ -1,14 +1,18 @@
 # אפליקציית האנדרואיד (גוגל פליי)
 
-האפליקציה (`android/`, מזהה `com.bipon.knowledge`) פותחת את `bipon-1.vercel.app` במסך מלא דרך Chrome (Trusted Web Activity). לכן:
-- כל עדכון באתר מופיע באפליקציה מיד, בלי להעלות גרסה חדשה לגוגל פליי.
-- הכניסה עם Google וחוקי האבטחה זהים לאתר. לא משתמשים ב-WebView, כי Google חוסמת בו כניסה.
-- צריך Chrome (או דפדפן אחר) במכשיר. אנדרואיד 7 ומעלה. האפליקציה לא מבקשת שום הרשאה.
+`android/`, מזהה `com.bipon.knowledge`. אפליקציה עצמאית: קבצי האתר (`dist/`) ארוזים בתוכה ונטענים מהמכשיר, בלי Chrome ובלי להוריד את האתר בכל פתיחה. התוכן עצמו מגיע בזמן אמת מ-Firebase, כמו באתר.
 
-## מסך מלא בלי שורת כתובת
-`public/.well-known/assetlinks.json` חייב לכלול את טביעות האצבע (SHA-256) של **כל** מפתחות החתימה שגוגל יצרה לאפליקציה
-(Play Console → Protected with Play → Play Store distribution → Manage Play app signing; יכולים להיות שלושה), בנוסף למפתח ההעלאה שכבר שם.
-בלי זה האפליקציה עובדת, אבל עם שורת כתובת למעלה.
+- **כניסה עם Google** דרך חלון החשבונות של המכשיר (Credential Manager). האסימון עובר ל-Firebase, וחוקי האבטחה זהים לאתר.
+- **עדכונים:** כל `npm run build` (גם ב-Vercel) יוצר `dist/app/latest.json` וקובץ ZIP (`scripts/app-bundle.mjs`). האפליקציה בודקת בכל פתיחה, מורידה ברקע, מאמתת SHA-256 ועוברת לגרסה החדשה בפתיחה הבאה. גרסה שלא עולה פעמיים נפסלת, וחוזרים לגרסה הארוזה.
+- **הגשר** (`src/lib/native.ts` ↔ `MainActivity.java`) פתוח רק לכתובת האתר ורק לדף הראשי. שינוי בגשר דורש להעלות את `MIN_NATIVE` ב-`scripts/app-bundle.mjs` ואת `versionCode`.
+- אנדרואיד 7 ומעלה. ההרשאה היחידה היא אינטרנט.
+
+## רישום ב-Firebase (בלעדיו הכניסה באפליקציה לא עובדת)
+Firebase → Project settings → Your apps → Android, package `com.bipon.knowledge`, ומוסיפים SHA-1 של **כל** מפתח שחותם על האפליקציה:
+- מפתח ההעלאה (לקובץ ה-APK הישיר): `87:BF:C1:DE:47:2C:AB:E6:72:71:AB:D5:5A:0F:40:D6:26:28:0F:6A`
+- המפתחות של גוגל פליי, אחרי ההעלאה הראשונה: Play Console → Protected with Play → Play Store distribution → Manage Play app signing (יכולים להיות שלושה).
+
+את ה-SHA-256 של אותם מפתחות מוסיפים ל-`public/.well-known/assetlinks.json`, כדי שקישורים לאתר ייפתחו באפליקציה.
 
 ## גרסה חדשה (רק כשמשנים משהו בתוך `android/`)
 1. מעלים את `versionCode` ב-1 ב-`android/app/build.gradle` ודוחפים.

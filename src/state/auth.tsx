@@ -150,7 +150,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (code === 'cancelled') return
         console.error(e)
         setError(/28444|developer console|reauth/i.test(code) ? 'הכניסה באפליקציה עוד לא הופעלה ב-Firebase. פנו למנהל.'
-          : /NO_CREDENTIAL|no credential/i.test(code) ? 'לא נמצא חשבון Google במכשיר. הוסיפו חשבון בהגדרות הטלפון ונסו שוב.'
+          : /NoCredential|no credential/i.test(code) ? 'לא נמצא חשבון Google במכשיר. הוסיפו חשבון בהגדרות הטלפון ונסו שוב.'
             : `ההתחברות נכשלה. בדקו את החיבור לאינטרנט ונסו שוב. (${code})`)
       }
       return

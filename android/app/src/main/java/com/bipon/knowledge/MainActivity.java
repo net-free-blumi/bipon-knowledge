@@ -257,11 +257,11 @@ public class MainActivity extends ComponentActivity {
                         }
                     }
                     @Override public void onError(@NonNull GetCredentialException e) {
-                        Log.w(TAG, "sign-in: " + e.getType() + " " + e.getMessage());
+                        Log.w(TAG, "sign-in: " + e.getClass().getSimpleName() + " " + e.getMessage());
                         // כשהאפליקציה לא רשומה ב-Firebase, Google מחזירה "ביטול" עם קוד 16 ולא שגיאה מפורשת
                         String m = String.valueOf(e.getMessage());
                         boolean cancelled = e instanceof GetCredentialCancellationException && !m.contains("reauth");
-                        reply.error(cancelled ? "cancelled" : e.getType() + ": " + m);
+                        reply.error(cancelled ? "cancelled" : e.getClass().getSimpleName() + ": " + m);
                     }
                 });
     }
