@@ -1,0 +1,38 @@
+plugins { id 'com.android.application' }
+
+// האפליקציה פותחת את האתר עצמו במסך מלא (Trusted Web Activity), כך שכל עדכון באתר מופיע בה מיד.
+// גרסה חדשה לגוגל פליי: להעלות את versionCode ב-1. ראו docs/ANDROID.md
+android {
+    namespace 'com.bipon.knowledge'
+    compileSdk 36
+    defaultConfig {
+        applicationId 'com.bipon.knowledge'
+        minSdk 24
+        targetSdk 36
+        versionCode 1
+        versionName '1.0.0'
+    }
+    buildTypes {
+        // לא נחתם כאן: החתימה נעשית מחוץ ל-GitHub, scripts/sign-android.sh
+        release {
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt')
+        }
+        // זהה ל-release, בחתימת בדיקה, לבדיקות על אמולטורים
+        qa {
+            initWith release
+            signingConfig signingConfigs.debug
+            matchingFallbacks = ['release']
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_11
+        targetCompatibility JavaVersion.VERSION_11
+    }
+    lint { abortOnError true; checkReleaseBuilds true; disable 'OldTargetApi', 'GradleDependency', 'AndroidGradlePluginVersion' }
+}
+
+dependencies {
+    implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.8.0'
+}

@@ -5,3 +5,12 @@ dist
 service-account*.json
 backups/
 *-debug.log
+
+# אנדרואיד. מפתח החתימה לא נכנס למאגר לעולם
+android/.gradle
+android/**/build
+android/local.properties
+*.jks
+*.keystore
+*.aab
+*.apk

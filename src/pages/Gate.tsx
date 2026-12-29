@@ -10,7 +10,7 @@ function Shell({ children }: { children: React.ReactNode }) {
       <Aurora />
       <Credit />
       <div className="pop-in bg-white text-slate-900 rounded-3xl shadow-2xl p-8 w-full max-w-sm text-center space-y-5">
-        <div aria-hidden className="mx-auto w-20 h-20 rounded-2xl bg-indigo-50 flex items-center justify-center text-4xl">📱</div>
+        <img src="/icons/icon-192.png" alt="" width={80} height={80} className="mx-auto w-20 h-20" />
         <h1 className="text-2xl font-bold">{APP_NAME}</h1>
         {children}
       </div>

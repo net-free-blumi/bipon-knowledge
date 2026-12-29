@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.bipon.knowledge",
+      "sha256_cert_fingerprints": [
+        "19:8E:28:11:42:24:87:EF:99:EF:B9:E0:86:68:8F:DA:16:2F:3C:CB:17:91:E6:D7:6A:3A:E0:B8:D3:65:90:E6"
+      ]
+    }
+  }
+]
