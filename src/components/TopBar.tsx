@@ -56,7 +56,7 @@ export default function TopBar() {
     <>
       <header className="topbar sticky top-0 z-40 bg-[var(--card)] text-[var(--card-fg)] [--primary-text:var(--primary-on-card)] border-b border-black/5 dark:border-white/10" style={{ paddingTop: 'env(safe-area-inset-top)' }}>
         <div className="max-w-[1800px] mx-auto flex items-center gap-1 px-2 sm:px-4 h-14">
-          <button className="icon-btn" onClick={() => nav(-1)} aria-label="אחורה" title="אחורה"><ArrowRight size={20} /></button>
+          <button className="icon-btn max-[319px]:hidden" onClick={() => nav(-1)} aria-label="אחורה" title="אחורה"><ArrowRight size={20} /></button>
           <button className="icon-btn hidden sm:inline-flex" onClick={() => nav(1)} aria-label="קדימה" title="קדימה"><ArrowLeft size={20} /></button>
           <Link to="/" className="icon-btn" aria-label="בית" title="דף הבית"><Home size={20} /></Link>
           <Link to="/" className="font-bold text-primary hidden md:block mx-1 whitespace-nowrap">{APP_NAME}</Link>
