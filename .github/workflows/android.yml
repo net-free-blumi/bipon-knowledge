@@ -59,3 +59,20 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: 'screens-${{ matrix.name }}', path: shots/, retention-days: 14 }
+  # טיוטת release (לא גלויה לציבור) עם הקבצים הלא חתומים וצילומי הבדיקה, כדי שאפשר יהיה להוריד ולחתום
+  draft-release:
+    needs: [build, emulator]
+    if: ${{ !cancelled() && needs.build.result == 'success' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { path: all }
+      - run: |
+          (cd all && zip -qr ../android-build.zip android-build && zip -qr ../screens.zip . -i 'screens-*')
+          tag="android-draft-${{ github.run_number }}"
+          gh release create "$tag" --draft --title "Android build ${{ github.run_number }}" --notes "Unsigned build and emulator screenshots from ${{ github.sha }}" android-build.zip screens.zip
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
