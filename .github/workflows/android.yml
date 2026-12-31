@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   push:
     branches-ignore: [main]
-    paths: ['android/**', '.github/workflows/android.yml', 'scripts/android-smoke.sh', 'scripts/app-bundle.mjs', 'src/lib/native.ts']
+    paths: ['android/**', '.github/workflows/android.yml', 'scripts/android-smoke.sh', 'scripts/app-bundle.mjs', 'src/lib/native.ts', 'src/lib/lock.ts']
 permissions:
   contents: read
 concurrency:
@@ -34,7 +34,7 @@ jobs:
   emulator:
     needs: build
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 11
     strategy:
       fail-fast: false
       matrix:

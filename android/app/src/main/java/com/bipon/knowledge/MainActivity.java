@@ -3,6 +3,7 @@ package com.bipon.knowledge;
 import android.annotation.SuppressLint;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.pm.ApplicationInfo;
 import android.graphics.Color;
 import android.net.Uri;
@@ -74,6 +75,7 @@ public class MainActivity extends ComponentActivity {
     private WebFiles files;
     private FrameLayout root;
     private WebView web;
+    private AppLock lock;
     private final Chrome chrome = new Chrome();
     private View fullscreen;
     private boolean shown;
@@ -117,11 +119,11 @@ public class MainActivity extends ComponentActivity {
         SplashScreen splash = SplashScreen.installSplashScreen(this);
         super.onCreate(state);
         // מסך הפתיחה נשאר עד שהאתר מצייר משהו, ולכל היותר 4 שניות
-        splash.setKeepOnScreenCondition(() -> !shown && SystemClock.uptimeMillis() - startedAt < 4000);
+        splash.setKeepOnScreenCondition(() -> !shown && !lock.locked() && SystemClock.uptimeMillis() - startedAt < 4000);
 
         files = WebFiles.start(this);
         root = new FrameLayout(this);
-        root.setBackgroundColor(getSharedPreferences("ui", MODE_PRIVATE).getInt("bar", ContextCompat.getColor(this, R.color.splash)));
+        paintBars();
         setContentView(root);
         WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
         // האתר יושב בין שורת הסטטוס לשורת הניווט, ומעל המקלדת
@@ -131,11 +133,22 @@ public class MainActivity extends ComponentActivity {
             return WindowInsetsCompat.CONSUMED;
         });
 
-        createWebView(startUrl(getIntent()));
+        createWebView();
+        lock = new AppLock(this, root, new AppLock.Host() {
+            @Override public void onLockChanged(boolean locked) {
+                if (locked && fullscreen != null) chrome.onHideCustomView();
+                coverWeb(locked);
+                paintBars();
+            }
+            // אם האתר עוד לא עלה, הוא יקבל את הבקשה ב-lockState
+            @Override public void onSignOutWanted() { web.evaluateJavascript("window.dispatchEvent(new Event('bipon-sign-out'))", null); }
+        });
+        lock.start();
 
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
             @Override public void handleOnBackPressed() {
-                if (fullscreen != null) chrome.onHideCustomView();
+                if (lock.locked()) moveTaskToBack(true);
+                else if (fullscreen != null) chrome.onHideCustomView();
                 else if (web.canGoBack()) web.goBack();
                 else moveTaskToBack(true);
             }
@@ -143,9 +156,21 @@ public class MainActivity extends ComponentActivity {
     }
 
     @Override
-    protected void onNewIntent(@NonNull Intent intent) {
-        super.onNewIntent(intent);
-        if (intent.getData() != null) web.loadUrl(startUrl(intent));
+    protected void onStart() {
+        super.onStart();
+        lock.onStart();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        lock.onResume();
+    }
+
+    @Override
+    protected void onStop() {
+        super.onStop();
+        lock.onStop();
     }
 
     @Override
@@ -158,15 +183,33 @@ public class MainActivity extends ComponentActivity {
         return u != null && "https".equals(u.getScheme()) && WebFiles.HOST.equals(u.getHost()) && u.getPort() == -1;
     }
 
-    private static String startUrl(Intent i) {
-        return i != null && ours(i.getData()) ? i.getData().toString() : HOME;
+    /** מתחת למסך הנעילה האטום האתר ממשיך לעלות, כדי שיהיה מוכן מיד אחרי האימות, אבל אי אפשר להגיע אליו עם מקלדת או קורא מסך */
+    private void coverWeb(boolean covered) {
+        if (covered) web.clearFocus();
+        web.setFocusable(!covered);
+        web.setFocusableInTouchMode(!covered);
+        web.setImportantForAccessibility(covered ? View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS : View.IMPORTANT_FOR_ACCESSIBILITY_AUTO);
+    }
+
+    /** צבע הרקע מאחורי שורת הסטטוס ושורת הניווט: של האתר, או של מסך הנעילה */
+    private void paintBars() {
+        SharedPreferences ui = getSharedPreferences("ui", MODE_PRIVATE);
+        int splash = ContextCompat.getColor(this, R.color.splash);
+        boolean locked = lock != null && lock.locked();
+        root.setBackgroundColor(locked ? splash : ui.getInt("bar", splash));
+        boolean lightBar = !locked && ui.getBoolean("light", false);
+        WindowInsetsControllerCompat c = WindowCompat.getInsetsController(getWindow(), root);
+        c.setAppearanceLightStatusBars(lightBar);
+        c.setAppearanceLightNavigationBars(lightBar);
     }
 
     @SuppressLint("SetJavaScriptEnabled")
-    private void createWebView(String url) {
+    private void createWebView() {
         web = new WebView(this);
         web.setBackgroundColor(Color.TRANSPARENT);
-        root.addView(web, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        // תמיד מתחת למסך הנעילה
+        coverWeb(lock != null && lock.locked());
+        root.addView(web, 0, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         WebView.setWebContentsDebuggingEnabled((getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0);
 
         WebSettings s = web.getSettings();
@@ -193,7 +236,7 @@ public class MainActivity extends ComponentActivity {
                 }
             });
         }
-        web.loadUrl(url);
+        web.loadUrl(HOME);
     }
 
     private void handle(String method, JSONObject args, Reply reply) throws JSONException {
@@ -203,19 +246,21 @@ public class MainActivity extends ComponentActivity {
                 Log.i(TAG, "ready in " + (SystemClock.uptimeMillis() - startedAt) + " ms, web " + files.version());
                 reply.ok(new JSONObject().put("native", BuildConfig.VERSION_CODE).put("web", files.version()));
                 break;
-            case "colors": {
-                int bar = Color.parseColor(args.getString("bar"));
-                getSharedPreferences("ui", MODE_PRIVATE).edit().putInt("bar", bar).apply();
-                root.setBackgroundColor(bar);
-                boolean lightBar = args.getBoolean("light");
-                WindowInsetsControllerCompat c = WindowCompat.getInsetsController(getWindow(), root);
-                c.setAppearanceLightStatusBars(lightBar);
-                c.setAppearanceLightNavigationBars(lightBar);
+            case "colors":
+                getSharedPreferences("ui", MODE_PRIVATE).edit().putInt("bar", Color.parseColor(args.getString("bar"))).putBoolean("light", args.getBoolean("light")).apply();
+                paintBars();
                 reply.ok(new JSONObject());
                 break;
-            }
+            case "lockState": reply.ok(lockState()); break;
+            case "setLock":
+                if (lock.locked()) { reply.error("locked"); break; }
+                if (!args.getBoolean("on")) { lock.reset(); reply.ok(lockState()); break; }
+                if (!lock.secure()) { reply.error("no-phone-lock"); break; }
+                lock.enable(() -> reply.ok(lockState()), () -> reply.error("cancelled"));
+                break;
             case "signIn": signIn(reply); break;
             case "signOut":
+                lock.reset();
                 CredentialManager.create(this).clearCredentialStateAsync(new ClearCredentialStateRequest(), new CancellationSignal(), ContextCompat.getMainExecutor(this),
                         new CredentialManagerCallback<Void, ClearCredentialException>() {
                             @Override public void onResult(Void v) { reply.ok(new JSONObject()); }
@@ -237,6 +282,14 @@ public class MainActivity extends ComponentActivity {
                 break;
             case "print": print(args.getString("html"), args.getString("title")); reply.ok(new JSONObject()); break;
             default: reply.error("unknown-method");
+        }
+    }
+
+    private JSONObject lockState() {
+        try {
+            return new JSONObject().put("on", lock.on()).put("secure", lock.secure()).put("signOut", lock.signOutWanted());
+        } catch (JSONException e) {
+            throw new IllegalStateException(e);
         }
     }
 
@@ -324,7 +377,7 @@ public class MainActivity extends ComponentActivity {
             // אנדרואיד סגר את רכיב התצוגה כדי לפנות זיכרון: פותחים מחדש במקום לקרוס
             root.removeView(v);
             v.destroy();
-            createWebView(HOME);
+            createWebView();
             return true;
         }
     }
@@ -347,7 +400,7 @@ public class MainActivity extends ComponentActivity {
         }
 
         @Override public void onShowCustomView(View view, CustomViewCallback cb) {
-            if (fullscreen != null) { cb.onCustomViewHidden(); return; }
+            if (fullscreen != null || lock.locked()) { cb.onCustomViewHidden(); return; }
             fullscreen = view;
             leave = cb;
             view.setBackgroundColor(Color.BLACK);
