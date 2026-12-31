@@ -9,6 +9,7 @@ import { doc, onSnapshot } from 'firebase/firestore'
 import { auth, db, googleProvider } from '../lib/firebase'
 import { isAdminEmail } from '../lib/config'
 import { callNative, isNative } from '../lib/native'
+import { forgetLockAsked, onLockSignOut } from '../lib/lock'
 import type { AppUser } from '../lib/types'
 import { emailKey } from '../lib/util'
 import { setUserName, touchSelf, upsertUser, type Actor } from '../lib/data'
@@ -193,9 +194,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const logout = async () => {
     await signOut(auth)
+    forgetLockAsked()
     if (isNative) await callNative('signOut').catch(() => undefined)
     setAppUser(null)
   }
+  const logoutRef = useRef(logout)
+  useEffect(() => onLockSignOut(() => void logoutRef.current()), [])
 
   return (
     <Ctx.Provider value={{ status, user, appUser, actor, isAdmin, isMainAdmin, isViewer, nameOf, signIn, logout, error }}>

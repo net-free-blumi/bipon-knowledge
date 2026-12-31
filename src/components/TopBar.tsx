@@ -9,6 +9,7 @@ import { useLive, useStore } from '../state/store'
 import { useAuth } from '../state/auth'
 import { Avatar } from './ui'
 import { Orbit, themeSwap } from './Fx'
+import { LockMenuItem } from './AppLock'
 import SearchPanel from './SearchPanel'
 import { markProposalSeen } from '../lib/data'
 import { timeAgo } from '../lib/util'
@@ -170,6 +171,7 @@ export default function TopBar() {
                 <button onClick={(e) => themeSwap(e.currentTarget, () => setPrefs({ dark: !dark }))} className="w-full flex items-center gap-2 px-3 py-2.5 hover:bg-black/5 dark:hover:bg-white/10">{dark ? <Sun size={17} /> : <Moon size={17} />}{dark ? 'מצב בהיר' : 'מצב כהה'}</button>
                 <button onClick={() => setPrefs({ motion: !motion })} aria-pressed={motion} className="w-full flex items-center gap-2 px-3 py-2.5 hover:bg-black/5 dark:hover:bg-white/10"><Sparkles size={17} />{motion ? 'כיבוי האנימציות (רק אצלי)' : 'הפעלת האנימציות'}</button>
                 {prefs.dark !== null && <button onClick={() => setPrefs({ dark: null })} className="w-full px-3 py-1.5 text-xs opacity-75 text-right hover:bg-black/5">לפי הגדרות המכשיר</button>}
+                <LockMenuItem />
                 <button onClick={() => void logout()} className="w-full flex items-center gap-2 px-3 py-2.5 hover:bg-black/5 dark:hover:bg-white/10 text-danger border-t border-black/5 dark:border-white/10"><LogOut size={17} />התנתקות</button>
               </Dropdown>
             )}

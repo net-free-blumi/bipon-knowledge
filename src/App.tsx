@@ -5,6 +5,7 @@ import { StoreProvider, useStore } from './state/store'
 import { isConfigured } from './lib/firebase'
 import TopBar from './components/TopBar'
 import { Aurora, Credit, Loader, PressLight, RouteFx } from './components/Fx'
+import { LockOffer } from './components/AppLock'
 import { PhoneLinks } from './components/Phone'
 import { Toasts } from './components/ui'
 import { DialogHost } from './components/Dialogs'
@@ -65,6 +66,7 @@ function Shell() {
         <Credit />
         <Toasts />
         <DialogHost />
+        <LockOffer />
         <LightboxHost />
       </div>
     </StoreProvider>

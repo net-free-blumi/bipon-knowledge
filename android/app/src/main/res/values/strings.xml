@@ -4,4 +4,8 @@
     <!-- מזהה ההתחברות של הפרויקט ב-Firebase (לא סודי, מופיע גם באתר) -->
     <string name="google_client_id" translatable="false">964671125904-gdh0b9ovan77bahuda2vpl6ug851r2gr.apps.googleusercontent.com</string>
     <string name="no_app_for_link">אין במכשיר אפליקציה שפותחת את הקישור הזה</string>
+    <string name="lock_unlock">כניסה עם טביעת אצבע</string>
+    <string name="lock_subtitle">כניסה לאפליקציה</string>
+    <string name="lock_google">כניסה עם חשבון Google</string>
+    <string name="lock_no_phone_lock">בטלפון כבר לא מוגדרת נעילת מסך. היכנסו עם חשבון Google.</string>
 </resources>

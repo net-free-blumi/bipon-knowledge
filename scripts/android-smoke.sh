@@ -20,7 +20,33 @@ adb shell settings put system user_rotation 0; sleep 4
 adb shell dumpsys activity activities | grep -E 'ResumedActivity|topResumed' | tee shots/activity.txt
 # פתיחה שנייה מאפס: מדידת מהירות
 adb shell am force-stop $PKG; sleep 2; timeout 60 adb shell am start -W -n $PKG/.MainActivity; sleep 8
+# כניסה עם טביעת אצבע: מדליקים את ההגדרה ישירות, מגדירים קוד לטלפון, ובודקים שהאתר נשאר נעול עד לאימות
+lock_test() {
+  local dir=/data/data/$PKG/shared_prefs own log=shots/logcat-live.txt
+  adb root; sleep 3; adb wait-for-device
+  adb shell am force-stop $PKG
+  own=$(adb shell stat -c %U /data/data/$PKG | tr -d '\r')
+  adb shell "mkdir -p $dir; echo '<map><boolean name=\"on\" value=\"true\" /></map>' > $dir/lock.xml; chown -R $own:$own $dir; restorecon -R $dir"
+  adb shell locksettings set-pin 1234
+  adb logcat > shots/logcat-lock.txt & log=shots/logcat-lock.txt
+  timeout 60 adb shell am start -W -n $PKG/.MainActivity; sleep 5
+  adb exec-out screencap -p > shots/4-lock-prompt.png
+  grep -q 'Bipon *: locked' $log || { echo 'LOCK: did not lock'; return 1; }
+  adb shell input keyevent 4; sleep 2
+  adb shell input keyevent 4; sleep 2
+  timeout 60 adb shell am start -W -n $PKG/.MainActivity; sleep 3
+  adb exec-out screencap -p > shots/5-locked.png
+  grep -q 'Bipon *: unlocked' $log && { echo 'LOCK: opened without a code'; return 1; }
+  adb shell am force-stop $PKG; timeout 60 adb shell am start -W -n $PKG/.MainActivity; sleep 5
+  adb shell input text 1234; sleep 1; adb shell input keyevent 66; sleep 4
+  adb exec-out screencap -p > shots/6-unlocked.png
+  grep ' Bipon *:' $log
+  grep -q 'Bipon *: unlocked' $log || { echo 'LOCK: code did not open the app'; return 1; }
+  echo 'LOCK OK'
+}
+lock_result=0; lock_test || lock_result=1
 adb logcat -d > shots/logcat.txt
 grep -E ' Bipon *:|chromium.*ERROR|CONSOLE' shots/logcat.txt | tail -20
 if grep -A3 'FATAL EXCEPTION' shots/logcat.txt | grep -q "$PKG"; then echo 'APP CRASHED'; grep -A25 'FATAL EXCEPTION' shots/logcat.txt; exit 1; fi
 grep -q bipon shots/activity.txt || { echo 'App not in foreground'; exit 1; }
+exit $lock_result
