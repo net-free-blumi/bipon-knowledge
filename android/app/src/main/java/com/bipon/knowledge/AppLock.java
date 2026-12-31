@@ -36,7 +36,7 @@ import androidx.core.content.ContextCompat;
  */
 final class AppLock {
     interface Host {
-        /** הנעילה עלתה או ירדה: להסתיר או להחזיר את האתר */
+        /** הנעילה עלתה או ירדה: לחסום או להחזיר את הגישה לאתר שמתחת */
         void onLockChanged(boolean locked);
         /** ביקשו להיכנס עם Google במקום: האתר מתנתק, ואז קורא ל-reset */
         void onSignOutWanted();
@@ -240,6 +240,7 @@ final class AppLock {
         ScrollView scroll = new ScrollView(activity);
         scroll.setFillViewport(true);
         scroll.setClickable(true);
+        scroll.setBackgroundColor(ContextCompat.getColor(activity, R.color.splash));
         scroll.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
         scroll.addView(col, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         return scroll;

@@ -137,7 +137,7 @@ public class MainActivity extends ComponentActivity {
         lock = new AppLock(this, root, new AppLock.Host() {
             @Override public void onLockChanged(boolean locked) {
                 if (locked && fullscreen != null) chrome.onHideCustomView();
-                web.setVisibility(locked ? View.INVISIBLE : View.VISIBLE);
+                coverWeb(locked);
                 paintBars();
             }
             // אם האתר עוד לא עלה, הוא יקבל את הבקשה ב-lockState
@@ -183,6 +183,14 @@ public class MainActivity extends ComponentActivity {
         return u != null && "https".equals(u.getScheme()) && WebFiles.HOST.equals(u.getHost()) && u.getPort() == -1;
     }
 
+    /** מתחת למסך הנעילה האטום האתר ממשיך לעלות, כדי שיהיה מוכן מיד אחרי האימות, אבל אי אפשר להגיע אליו עם מקלדת או קורא מסך */
+    private void coverWeb(boolean covered) {
+        if (covered) web.clearFocus();
+        web.setFocusable(!covered);
+        web.setFocusableInTouchMode(!covered);
+        web.setImportantForAccessibility(covered ? View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS : View.IMPORTANT_FOR_ACCESSIBILITY_AUTO);
+    }
+
     /** צבע הרקע מאחורי שורת הסטטוס ושורת הניווט: של האתר, או של מסך הנעילה */
     private void paintBars() {
         SharedPreferences ui = getSharedPreferences("ui", MODE_PRIVATE);
@@ -200,7 +208,7 @@ public class MainActivity extends ComponentActivity {
         web = new WebView(this);
         web.setBackgroundColor(Color.TRANSPARENT);
         // תמיד מתחת למסך הנעילה
-        if (lock != null && lock.locked()) web.setVisibility(View.INVISIBLE);
+        coverWeb(lock != null && lock.locked());
         root.addView(web, 0, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         WebView.setWebContentsDebuggingEnabled((getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0);
 
