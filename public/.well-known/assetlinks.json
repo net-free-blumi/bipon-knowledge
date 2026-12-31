@@ -5,7 +5,10 @@
       "namespace": "android_app",
       "package_name": "com.bipon.knowledge",
       "sha256_cert_fingerprints": [
-        "19:8E:28:11:42:24:87:EF:99:EF:B9:E0:86:68:8F:DA:16:2F:3C:CB:17:91:E6:D7:6A:3A:E0:B8:D3:65:90:E6"
+        "19:8E:28:11:42:24:87:EF:99:EF:B9:E0:86:68:8F:DA:16:2F:3C:CB:17:91:E6:D7:6A:3A:E0:B8:D3:65:90:E6",
+        "17:10:4C:DE:F8:B0:9E:35:14:60:B2:17:BA:AA:24:88:C6:EE:FD:E7:79:0D:3F:96:62:18:3D:C2:09:73:0D:20",
+        "0F:23:08:E5:B8:C9:42:C1:D3:BD:97:4A:4D:DA:A7:90:8C:DE:2B:B9:68:9B:C1:41:1A:4D:0C:EA:7B:D1:3B:B6",
+        "21:39:FE:35:7D:CC:93:25:EC:69:A2:FF:89:74:E7:8F:51:36:8A:C4:BA:FA:2C:08:F9:46:CF:72:B5:FC:42:16"
       ]
     }
   }
