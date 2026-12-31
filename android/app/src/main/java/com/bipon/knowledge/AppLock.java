@@ -76,7 +76,10 @@ final class AppLock {
         prefs = activity.getSharedPreferences("lock", Context.MODE_PRIVATE);
         keyguard = (KeyguardManager) activity.getSystemService(Context.KEYGUARD_SERVICE);
         confirmCode = activity.registerForActivityResult(new ActivityResultContracts.StartActivityForResult(),
-                r -> finish(attempt, r.getResultCode() == ComponentActivity.RESULT_OK, null));
+                r -> {
+                    Log.i(TAG, "unlock: result " + r.getResultCode() + (attempt == null ? ", not waiting" : ""));
+                    finish(attempt, r.getResultCode() == ComponentActivity.RESULT_OK, null);
+                });
     }
 
     boolean on() { return prefs.getBoolean("on", false); }
