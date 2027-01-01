@@ -4,13 +4,14 @@
  */
 import { themeFromDoc } from '../lib/applyTheme'
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { collection, doc, onSnapshot, query, where } from 'firebase/firestore'
+import { collection, doc, onSnapshot, query, where } from '../lib/fs'
 import { db } from '../lib/firebase'
 import type { ChangeOp, KNode, LockInfo, PresenceInfo, Proposal, Tag, ThemeSettings, UserPrefs } from '../lib/types'
 import { applyChange, defaultPrefs, defaultTheme, savePrefs } from '../lib/data'
 import { SearchEngine } from '../lib/search'
 import { rootOf as rootOfTree, type NodeMap } from '../lib/tree'
 import { startPresence, watchConnected, watchLocks, watchPresence, watchServerOffset } from '../lib/realtime'
+import { isDemo } from '../lib/demo'
 import { useAuth } from './auth'
 
 export interface Toast { id: number; text: string; kind: 'ok' | 'err' | 'info' }
@@ -141,7 +142,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   // זמן אמת: נעילות, נוכחות, חיבור
   useEffect(() => {
-    if (!actor) return
+    if (!actor || isDemo) return
     const offs = [
       watchServerOffset(),
       watchLocks(setLocks),

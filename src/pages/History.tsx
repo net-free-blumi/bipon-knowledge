@@ -1,7 +1,8 @@
 /** היסטוריית שינויים: סינון לפי עובד, תאריך, קטגוריה וסוג פעולה + שחזור גרסה קודמת */
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { collection, getDocs, limit, orderBy, query, startAfter, type QueryDocumentSnapshot } from 'firebase/firestore'
+import type { QueryDocumentSnapshot } from 'firebase/firestore'
+import { collection, getDocs, limit, orderBy, query, startAfter } from '../lib/fs'
 import { History as HistoryIcon, RotateCcw } from 'lucide-react'
 import { Empty, PageTitle } from '../components/ui'
 import { db } from '../lib/firebase'

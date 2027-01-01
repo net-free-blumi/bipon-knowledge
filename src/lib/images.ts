@@ -9,7 +9,7 @@
  *
  * תמונה חדשה חיה בזיכרון עד לשמירת התוכן שמשתמש בה (takeImageOps), ולכן ביטול עריכה לא משאיר זבל בשרת.
  */
-import { doc, getDoc } from 'firebase/firestore'
+import { doc, getDoc } from './fs'
 import { db } from './firebase'
 import { restCommit } from './rest'
 import { resizeImage } from './image'

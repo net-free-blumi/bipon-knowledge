@@ -4,7 +4,7 @@
  * עובד: רואה את ההצעות שלו ואת סטטוס האישור, ויכול לבטל הצעה ממתינה.
  */
 import { useEffect, useState } from 'react'
-import { collection, onSnapshot, query, where } from 'firebase/firestore'
+import { collection, onSnapshot, query, where } from '../lib/fs'
 import { Check, Inbox, X } from 'lucide-react'
 import { db } from '../lib/firebase'
 import { useStore } from '../state/store'

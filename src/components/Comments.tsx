@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { collection, onSnapshot, query, where } from 'firebase/firestore'
+import { collection, onSnapshot, query, where } from '../lib/fs'
 import { Trash2 } from 'lucide-react'
 import { db } from '../lib/firebase'
 import { addComment, deleteComment } from '../lib/data'

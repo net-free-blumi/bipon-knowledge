@@ -37,15 +37,15 @@ lock_test() {
   timeout 60 adb shell am start -W -n $PKG/.MainActivity; sleep 3
   adb exec-out screencap -p > shots/5-locked.png
   grep -q 'Bipon *: unlocked' $log && { echo 'LOCK: opened without a code'; return 1; }
-  # עדכון עצמי של שירותי Google באמולטור יכול לסגור את האפליקציה באמצע. רק אז מנסים שוב
+  # עדכון עצמי של שירותי Google באמולטור יכול לסגור את האפליקציה באמצע, ובאנדרואיד 8 ה-Enter נופל לפעמים על "ביטול" במסך הקוד. לכן עד 3 ניסיונות
   local try pid
   for try in 1 2 3; do
     adb shell am force-stop $PKG; timeout 60 adb shell am start -W -n $PKG/.MainActivity; sleep 5
     pid=$(adb shell pidof $PKG)
     echo "--- code, try $try"; adb shell date; adb shell dumpsys activity activities | grep -E 'ResumedActivity|topResumed'; adb shell dumpsys window | grep mCurrentFocus
     adb shell input text 1234; sleep 1; adb shell date; adb shell dumpsys window | grep mCurrentFocus; adb shell input keyevent 66; sleep 5
-    [ "$(adb shell pidof $PKG)" = "$pid" ] && break
-    echo 'app process was closed by the system'
+    grep -q 'Bipon *: unlocked' $log && break
+    [ "$(adb shell pidof $PKG)" = "$pid" ] && echo 'code screen was cancelled' || echo 'app process was closed by the system'
   done
   adb exec-out screencap -p > shots/6-unlocked.png; sleep 5; adb exec-out screencap -p > shots/7-unlocked-later.png
   grep ' Bipon *:' $log
