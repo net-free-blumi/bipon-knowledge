@@ -43,6 +43,13 @@ lock_test() {
     adb shell am force-stop $PKG; timeout 60 adb shell am start -W -n $PKG/.MainActivity; sleep 5
     pid=$(adb shell pidof $PKG)
     echo "--- code, try $try"; adb shell date; adb shell dumpsys activity activities | grep -E 'ResumedActivity|topResumed'; adb shell dumpsys window | grep mCurrentFocus
+    # באנדרואיד 8 הפוקוס לא תמיד על שדה הקוד, ואז Enter לוחץ על "ביטול". לכן נוגעים קודם בשדה
+    if adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; then
+      adb shell cat /sdcard/ui.xml | tr '>' '\n' > shots/code-screen.xml
+      echo "focused: $(grep 'focused="true"' shots/code-screen.xml | grep -o 'class="[^"]*"\|resource-id="[^"]*"' | tr '\n' ' ')"
+      set -- $(grep 'class="android.widget.EditText"' shots/code-screen.xml | head -1 | grep -o 'bounds="[^"]*"' | tr -c '0-9' ' ')
+      [ $# = 4 ] && adb shell input tap $((($1 + $3) / 2)) $((($2 + $4) / 2)) && sleep 1
+    fi
     adb shell input text 1234; sleep 1; adb shell date; adb shell dumpsys window | grep mCurrentFocus; adb shell input keyevent 66; sleep 5
     grep -q 'Bipon *: unlocked' $log && break
     [ "$(adb shell pidof $PKG)" = "$pid" ] && echo 'code screen was cancelled' || echo 'app process was closed by the system'
