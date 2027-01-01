@@ -13,6 +13,7 @@ import {
   ref, runTransaction, onDisconnect, remove, set, update, onValue, serverTimestamp, type Unsubscribe,
 } from 'firebase/database'
 import { rtdb } from './firebase'
+import { isDemo } from './demo'
 import { LOCK_HEARTBEAT_MS, LOCK_TTL_MS } from './config'
 import type { LockInfo } from './types'
 
@@ -101,6 +102,7 @@ export function startPresence(me: LockOwner & { photo: string }): () => void {
 }
 
 export function setPresenceWhere(uidStr: string, where: string, editing: string | null = null) {
+  if (isDemo) return
   void update(ref(rtdb, `presence/${uidStr}`), { where, editing, lastActive: serverTimestamp() }).catch(() => undefined)
 }
 

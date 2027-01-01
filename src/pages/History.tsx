@@ -1,4 +1,5 @@
 /** היסטוריית שינויים: סינון לפי עובד, תאריך, קטגוריה וסוג פעולה + שחזור גרסה קודמת */
+import { isDemo } from '../lib/demo'
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { collection, getDocs, limit, orderBy, query, startAfter, type QueryDocumentSnapshot } from 'firebase/firestore'
@@ -29,6 +30,7 @@ export default function History() {
   const [f, setF] = useState({ user: '', from: '', to: '', root: '', action: '', text: '' })
 
   const load = async (reset = false) => {
+    if (isDemo) { setMore(false); return }
     setLoading(true)
     const base = query(collection(db, 'auditLogs'), orderBy('at', 'desc'), limit(PAGE))
     const q = !reset && cursor ? query(collection(db, 'auditLogs'), orderBy('at', 'desc'), startAfter(cursor), limit(PAGE)) : base

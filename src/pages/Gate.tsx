@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { useAuth } from '../state/auth'
 import { Aurora, Credit, Loader } from '../components/Fx'
 import { isNative } from '../lib/native'
+import { setDemo } from '../lib/demo'
 import { APP_NAME, ADMIN_EMAIL } from '../lib/config'
 
 function Shell({ children }: { children: React.ReactNode }) {
@@ -33,6 +34,7 @@ export function Login() {
       </button>
       {error && <p className="text-danger text-sm">{error}</p>}
       {!isNative && <button onClick={() => void signIn('redirect')} className="text-sm text-slate-500 underline hover:text-slate-700">לא מצליחים להיכנס? כניסה בדרך אחרת</button>}
+      {isNative && <button onClick={() => setDemo(true)} dir="ltr" className="text-xs text-slate-500 underline">App review: open demo</button>}
     </Shell>
   )
 }

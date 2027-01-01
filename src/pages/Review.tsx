@@ -3,6 +3,7 @@
  * מנהל: רואה את כל ההצעות הממתינות, משווה לפני/אחרי, מאשר או דוחה עם הערה.
  * עובד: רואה את ההצעות שלו ואת סטטוס האישור, ויכול לבטל הצעה ממתינה.
  */
+import { isDemo } from '../lib/demo'
 import { useEffect, useState } from 'react'
 import { collection, onSnapshot, query, where } from 'firebase/firestore'
 import { Check, Inbox, X } from 'lucide-react'
@@ -26,7 +27,7 @@ export default function Review() {
   const [busy, setBusy] = useState('')
 
   useEffect(() => {
-    if (!actor) return
+    if (!actor || isDemo) return
     const q = isAdmin
       ? query(collection(db, 'proposals'), where('status', 'in', ['approved', 'rejected', 'cancelled']))
       : query(collection(db, 'proposals'), where('authorUid', '==', actor.uid))
