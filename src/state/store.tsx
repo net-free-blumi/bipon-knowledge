@@ -4,14 +4,14 @@
  */
 import { themeFromDoc } from '../lib/applyTheme'
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { collection, doc, onSnapshot, query, where } from 'firebase/firestore'
+import { collection, doc, onSnapshot, query, where } from '../lib/fs'
 import { db } from '../lib/firebase'
 import type { ChangeOp, KNode, LockInfo, PresenceInfo, Proposal, Tag, ThemeSettings, UserPrefs } from '../lib/types'
 import { applyChange, defaultPrefs, defaultTheme, savePrefs } from '../lib/data'
 import { SearchEngine } from '../lib/search'
 import { rootOf as rootOfTree, type NodeMap } from '../lib/tree'
 import { startPresence, watchConnected, watchLocks, watchPresence, watchServerOffset } from '../lib/realtime'
-import { demoNodes, demoTags, isDemo } from '../lib/demo'
+import { isDemo } from '../lib/demo'
 import { useAuth } from './auth'
 
 export interface Toast { id: number; text: string; kind: 'ok' | 'err' | 'info' }
@@ -57,9 +57,9 @@ export const useLive = () => useContext(LiveCtx)
 
 export function StoreProvider({ children }: { children: ReactNode }) {
   const { actor, isAdmin } = useAuth()
-  const [nodes, setNodes] = useState<NodeMap>(() => new Map(isDemo ? demoNodes.map((n) => [n.id, n]) : []))
-  const [ready, setReady] = useState(isDemo)
-  const [tags, setTags] = useState<Map<string, Tag>>(() => new Map(isDemo ? demoTags.map((t) => [t.id, t]) : []))
+  const [nodes, setNodes] = useState<NodeMap>(new Map())
+  const [ready, setReady] = useState(false)
+  const [tags, setTags] = useState<Map<string, Tag>>(new Map())
   const [theme, setTheme] = useState<ThemeSettings>(defaultTheme)
   const [prefs, setPrefsState] = useState<UserPrefs>(defaultPrefs)
   const [editMode, setEditMode] = useState(false)
@@ -82,7 +82,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, [])
 
   // כרטיסיות
-  useEffect(() => isDemo ? undefined : onSnapshot(collection(db, 'nodes'), { includeMetadataChanges: true }, (s) => {
+  useEffect(() => onSnapshot(collection(db, 'nodes'), { includeMetadataChanges: true }, (s) => {
     setPendingSync(s.metadata.hasPendingWrites)
     const changes = s.docChanges()
     if (changes.length) setNodes((prev) => {
@@ -112,24 +112,24 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     }, (e) => console.warn('privateNodes', e.code))
   }, [isAdmin])
 
-  useEffect(() => isDemo ? undefined : onSnapshot(collection(db, 'tags'), (s) => {
+  useEffect(() => onSnapshot(collection(db, 'tags'), (s) => {
     setTags(new Map(s.docs.map((d) => [d.id, { ...(d.data() as Tag), id: d.id }])))
   }), [])
 
-  useEffect(() => isDemo ? undefined : onSnapshot(doc(db, 'settings', 'theme'), (s) => {
+  useEffect(() => onSnapshot(doc(db, 'settings', 'theme'), (s) => {
     const d = themeFromDoc(s.data())
     if (!d.synonyms) delete d.synonyms
     setTheme({ ...defaultTheme, ...d })
   }), [])
 
   useEffect(() => {
-    if (!actor || isDemo) return
+    if (!actor) return
     return onSnapshot(doc(db, 'userPrefs', actor.uid), (s) => setPrefsState({ ...defaultPrefs, ...(s.data() as Partial<UserPrefs>) }))
   }, [actor])
 
   // הצעות שינוי
   useEffect(() => {
-    if (!actor || isDemo) return
+    if (!actor) return
     const q = isAdmin
       ? query(collection(db, 'proposals'), where('status', '==', 'pending'))
       : query(collection(db, 'proposals'), where('authorUid', '==', actor.uid))

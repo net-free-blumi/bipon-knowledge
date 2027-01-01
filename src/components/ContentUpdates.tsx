@@ -1,9 +1,10 @@
 /** כפתור "יש תוכן חדש" למנהל – מוסיף חבילות תוכן מהקוד בלחיצה אחת, בלי קבצים */
 import { useEffect, useState } from 'react'
-import { doc, onSnapshot } from 'firebase/firestore'
+import { doc, onSnapshot } from '../lib/fs'
 import { restCommit } from '../lib/rest'
 import { db } from '../lib/firebase'
 import { useStore } from '../state/store'
+import { isDemo } from '../lib/demo'
 import { useAuth } from '../state/auth'
 import { CONTENT_PACKS, type ContentPack } from '../content/packs'
 import { buildImportOps } from '../lib/importer'
@@ -16,7 +17,7 @@ export default function ContentUpdates() {
   const [busy, setBusy] = useState(false)
 
   useEffect(() => {
-    if (!isAdmin) return
+    if (!isAdmin || isDemo) return // תוכן אמיתי לא נכנס להדגמה
     return onSnapshot(doc(db, 'settings', 'contentPacks'), (s) => setApplied((s.data()?.applied as string[]) ?? []), () => setApplied(null))
   }, [isAdmin])
 

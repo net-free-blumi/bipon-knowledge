@@ -4,13 +4,14 @@
  * – עובד: נוצרת "הצעת שינוי" (proposals) שממתינה לאישור המנהל.
  * חוקי האבטחה ב-Firestore אוכפים זאת גם בצד השרת: רק המנהל רשאי לכתוב לתוכן החי.
  */
-import { collection, doc, getDoc, getDocs, query, where, limit } from 'firebase/firestore'
+import { collection, doc, getDoc, getDocs, query, where, limit } from './fs'
 import { newId, q, restCommit, type RestWrite } from './rest'
 import { ref, set, remove } from 'firebase/database'
 import { db, rtdb } from './firebase'
 import { isNodeCol, type AppUser, type ChangeOp, type KNode, type Proposal, type ThemeSettings, type UserPrefs, type Collection } from './types'
 import { clean, emailKey, rtdbEmailKey, uid } from './util'
 import { isAdminEmail } from './config'
+import { isDemo } from './demo'
 import { imageRefsIn, loadImage, takeImageOps, writeImages } from './images'
 
 export interface Actor {
@@ -207,6 +208,13 @@ export async function markProposalSeen(id: string) {
 
 /* ---------------- ניהול משתמשים (מנהל בלבד) ---------------- */
 
+/** מי רשאי לקרוא מ-Realtime Database (נוכחות ונעילות) */
+async function setAllowed(email: string, on: boolean) {
+  if (isDemo) return
+  const r = ref(rtdb, `allowed/${rtdbEmailKey(email)}`)
+  await (on ? set(r, true) : remove(r))
+}
+
 export async function upsertUser(email: string, name: string) {
   const id = emailKey(email)
   const existing = await getDoc(doc(db, 'users', id))
@@ -214,18 +222,17 @@ export async function upsertUser(email: string, name: string) {
     ? { ...(existing.data() as AppUser), name: (existing.data() as AppUser).name || name, status: 'active' }
     : { email: id, name, photo: '', status: 'active', role: isAdminEmail(id) ? 'admin' : 'editor', addedAt: Date.now() }
   await restCommit([{ kind: 'set', path: `users/${id}`, data: clean(base) as unknown as Record<string, unknown> }])
-  await set(ref(rtdb, `allowed/${rtdbEmailKey(id)}`), true)
+  await setAllowed(id, true)
 }
 
 export async function setUserStatus(email: string, status: 'active' | 'blocked') {
   await restCommit([{ kind: 'update', path: `users/${emailKey(email)}`, data: { status } }])
-  if (status === 'active') await set(ref(rtdb, `allowed/${rtdbEmailKey(email)}`), true)
-  else await remove(ref(rtdb, `allowed/${rtdbEmailKey(email)}`))
+  await setAllowed(email, status === 'active')
 }
 
 export async function removeUser(email: string) {
   await restCommit([{ kind: 'delete', path: `users/${emailKey(email)}` }])
-  await remove(ref(rtdb, `allowed/${rtdbEmailKey(email)}`))
+  await setAllowed(email, false)
 }
 
 /** עדכון פרטי פרופיל של המשתמש עצמו (שם/תמונה/זמן אחרון) */

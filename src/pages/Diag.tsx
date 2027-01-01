@@ -1,6 +1,7 @@
 /** בדיקת חיבור: בודק כל שירות בנפרד ומציג מה עובד ומה נחסם */
 import { useCallback, useEffect, useState } from 'react'
 import { doc, getDocFromServer, waitForPendingWrites } from 'firebase/firestore'
+import { isDemo } from '../lib/demo'
 import { restCommit } from '../lib/rest'
 import { ref, get } from 'firebase/database'
 import { auth, db, rtdb, firebaseConfig } from '../lib/firebase'
@@ -26,6 +27,7 @@ export default function Diag() {
       ['שרת Realtime Database (רשת)', async () => { await withTimeout(fetch(`${firebaseConfig.databaseURL}/.json?shallow=true`, { mode: 'no-cors' })) }],
       ['קריאה מ-Realtime Database', async () => { await withTimeout(get(ref(rtdb, 'locks'))) }],
     ]
+    if (isDemo) tests.splice(1) // בהדגמה אין שרת לבדוק
     const out: R[] = tests.map(([name]) => ({ name, ok: null }))
     setRows([...out])
     for (let i = 0; i < tests.length; i++) {

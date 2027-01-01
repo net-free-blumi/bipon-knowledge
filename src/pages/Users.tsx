@@ -1,6 +1,6 @@
 /** ניהול משתמשים, נעילות וגיבויים – מנהל ראשי בלבד (נאכף גם בחוקי האבטחה) */
 import { useEffect, useRef, useState } from 'react'
-import { collection, onSnapshot } from 'firebase/firestore'
+import { collection, onSnapshot } from '../lib/fs'
 import { db } from '../lib/firebase'
 import { useLive, useStore } from '../state/store'
 import { useAuth } from '../state/auth'

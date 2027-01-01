@@ -34,6 +34,7 @@ export interface LockOwner {
 export type LockResult = { ok: true; release: () => Promise<void> } | { ok: false; holder: LockInfo }
 
 export async function acquireLock(nodeId: string, me: LockOwner, force = false): Promise<LockResult> {
+  if (isDemo) return { ok: true, release: async () => undefined }
   const lockRef = ref(rtdb, `locks/${nodeId}`)
   // מזהה ייחודי לכל לקיחת נעילה – כך שחרור ישן לעולם לא ימחק נעילה חדשה (גם באותו משתמש/טאב אחר)
   const token = Math.random().toString(36).slice(2) + Date.now().toString(36)
@@ -74,6 +75,7 @@ export function watchLocks(cb: (locks: Record<string, LockInfo>) => void): Unsub
 
 /** שחרור נעילה תקועה (מנהל) */
 export async function forceReleaseLock(nodeId: string) {
+  if (isDemo) return
   await remove(ref(rtdb, `locks/${nodeId}`))
 }
 

@@ -4,6 +4,7 @@
  * כאן כל שמירה היא בקשה אחת: מצליחה מיד או נכשלת עם שגיאה ברורה. חוקי האבטחה חלים כרגיל.
  */
 import { isDemo } from './demo'
+import { demoCommit } from './fs'
 import { auth, firebaseConfig, useEmulators } from './firebase'
 import { uid } from './util'
 
@@ -36,7 +37,8 @@ export type RestWrite =
 export const newId = () => uid() + uid().slice(0, 4)
 
 export async function restCommit(writes: RestWrite[]): Promise<void> {
-  if (!writes.length || isDemo) return
+  if (!writes.length) return
+  if (isDemo) return demoCommit(writes)
   const user = auth.currentUser
   if (!user) throw Object.assign(new Error('לא מחובר'), { code: 'unauthenticated' })
   const token = await user.getIdToken()

@@ -5,7 +5,7 @@
  */
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { getRedirectResult, GoogleAuthProvider, onAuthStateChanged, signInWithCredential, signInWithPopup, signInWithRedirect, signOut, type User } from 'firebase/auth'
-import { doc, onSnapshot } from 'firebase/firestore'
+import { doc, onSnapshot } from '../lib/fs'
 import { auth, db, googleProvider } from '../lib/firebase'
 import { isAdminEmail } from '../lib/config'
 import { callNative, isNative } from '../lib/native'
@@ -41,12 +41,19 @@ const USE_REDIRECT_KEY = 'kb-use-redirect'
 const OK_KEY = 'kb-approved-email'
 
 const demoAuth: AuthCtx = {
-  status: 'allowed', user: null, appUser: null, actor: demoActor, isAdmin: false, isMainAdmin: false, isViewer: true,
-  nameOf: () => demoActor.name, signIn: async () => undefined, logout: async () => setDemo(false), error: '',
+  status: 'allowed', user: null, appUser: null, actor: demoActor, isAdmin: true, isMainAdmin: true, isViewer: false,
+  nameOf: (email) => email ?? '', signIn: async () => undefined, logout: async () => setDemo(false), error: '',
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  return isDemo ? <Ctx.Provider value={demoAuth}>{children}</Ctx.Provider> : <RealAuth>{children}</RealAuth>
+  return isDemo ? <DemoAuth>{children}</DemoAuth> : <RealAuth>{children}</RealAuth>
+}
+
+function DemoAuth({ children }: { children: ReactNode }) {
+  const [names, setNames] = useState<Record<string, string>>({})
+  useEffect(() => onSnapshot(doc(db, 'settings', 'people'), (s) => setNames((s.data()?.names as Record<string, string>) ?? {})), [])
+  const value = useMemo<AuthCtx>(() => ({ ...demoAuth, nameOf: (email) => (email && names[email]) || email || '' }), [names])
+  return <Ctx.Provider value={value}>{children}</Ctx.Provider>
 }
 
 function RealAuth({ children }: { children: ReactNode }) {
